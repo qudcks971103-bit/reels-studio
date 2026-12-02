@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>이직 지원 현황판</title>
+<!-- iOS Safari '홈 화면에 추가'(PWA) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="이직현황판">
+<meta name="theme-color" content="#101722" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1015" media="(prefers-color-scheme: dark)">
+<meta name="description" content="이직 지원 현황판 — 지원 현황·통근시간·연봉 비교">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101722'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' fill='none' stroke='%234e8dff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f4f5f7;
+    --bg2:#eceef2;
+    --card:#ffffff;
+    --card2:#f6f7f9;
+    --text:#151a21;
+    --text2:#3d4653;
+    --muted:#6b7685;
+    --line:#e3e6ec;
+    --line2:#eef0f4;
+    --accent:#2563eb;
+    --accent2:#1d4ed8;
+    --accent-soft:#e9f0ff;
+    --hero:#101722;
+    --hero2:#1b2534;
+    --heroText:#f2f5fa;
+    --heroMuted:#9aa7b8;
+    --good:#0d8f62;
+    --good-soft:#e4f6ee;
+    --warn:#b87300;
+    --warn-soft:#fdf1dc;
+    --bad:#c9363d;
+    --bad-soft:#fdeaea;
+    --violet:#6d3fd4;
+    --violet-soft:#efe9fe;
+    --teal:#0b7f8a;
+    --teal-soft:#e0f4f6;
+    --blue:#1c62d8;
+    --blue-soft:#e6eefd;
+    --slate:#5a6573;
+    --slate-soft:#eef1f5;
+    --shadow:0 1px 2px rgba(16,24,40,.05), 0 10px 28px rgba(16,24,40,.055);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1015;
+      --bg2:#12161d;
+      --card:#161b22;
+      --card2:#1c222b;
+      --text:#e9edf3;
+      --text2:#c3cbd7;
+      --muted:#939eae;
+      --line:#28303b;
+      --line2:#212832;
+      --accent:#6d9cff;
+      --accent2:#4b82ff;
+      --accent-soft:#1a2740;
+      --hero:#151b24;
+      --hero2:#1d2431;
+      --heroText:#f4f7fb;
+      --heroMuted:#95a2b4;
+      --good:#3ed69b;
+      --good-soft:#122e24;
+      --warn:#f5b544;
+      --warn-soft:#2e2413;
+      --bad:#ff7b7b;
+      --bad-soft:#31191b;
+      --violet:#b79bff;
+      --violet-soft:#241d3a;
+      --teal:#5ad3dd;
+      --teal-soft:#122b2e;
+      --blue:#79a9ff;
+      --blue-soft:#15233c;
+      --slate:#a3aebd;
+      --slate-soft:#232a34;
+      --shadow:0 1px 2px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",system-ui,sans-serif;
+    font-size:15px;
+    line-height:1.5;
+    letter-spacing:-0.01em;
+    padding-bottom:calc(28px + env(safe-area-inset-bottom));
+  }
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+
+  /* ---------- hero ---------- */
+  .hero{
+    background:linear-gradient(150deg,var(--hero) 0%,var(--hero2) 100%);
+    color:var(--heroText);
+    border-radius:0 0 24px 24px;
+    padding:calc(22px + env(safe-area-inset-top)) 16px 20px;
+    margin:0 -16px 18px;
+  }
+  .heroInner{max-width:1120px;margin:0 auto;display:grid;gap:16px}
+  .heroTop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+  .eyebrow{margin:0 0 2px;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--heroMuted)}
+  h1{margin:0;font-size:26px;line-height:1.2;letter-spacing:-.035em;font-weight:800}
+  .heroBadge{
+    flex:0 0 auto;font-size:11.5px;font-weight:700;color:#cfe0ff;
+    background:rgba(110,160,255,.16);border:1px solid rgba(110,160,255,.3);
+    padding:5px 10px;border-radius:999px;white-space:nowrap;
+  }
+  .baseline{
+    display:grid;gap:1px;background:rgba(255,255,255,.12);
+    border-radius:14px;overflow:hidden;
+  }
+  .bItem{
+    background:rgba(255,255,255,.045);
+    padding:11px 13px;display:grid;
+    grid-template-columns:auto 1fr;align-items:baseline;gap:4px 10px;
+  }
+  .bItem .bk{font-size:11px;font-weight:700;color:var(--heroMuted);letter-spacing:.02em}
+  .bItem strong{font-size:15.5px;font-weight:800}
+  .bItem .bs{grid-column:1 / -1;font-size:11.5px;color:var(--heroMuted)}
+
+  /* ---------- summary ---------- */
+  .summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+  .sumCard{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:13px 14px;box-shadow:var(--shadow);position:relative;overflow:hidden;
+  }
+  .sumCard .sk{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:3px}
+  .sumCard .sv{font-size:25px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+  .sumCard .sv small{font-size:12.5px;font-weight:700;margin-left:2px;color:var(--muted)}
+  .sumCard .ss{display:block;margin-top:3px;font-size:11.5px;color:var(--muted);line-height:1.35}
+  .sumCard.is-bad .sv{color:var(--bad)}
+  .sumCard.is-good .sv{color:var(--good)}
+  .sumCard.is-accent .sv{color:var(--accent)}
+
+  /* ---------- tabs ---------- */
+  .tabs{
+    display:flex;gap:4px;padding:4px;background:var(--card2);
+    border:1px solid var(--line);border-radius:14px;margin-bottom:16px;
+    position:sticky;top:0;z-index:20;
+    backdrop-filter:blur(10px);
+  }
+  .tab{
+    flex:1 1 0;min-width:0;appearance:none;border:0;background:transparent;color:var(--muted);
+    font:inherit;font-size:13px;font-weight:700;padding:10px 4px;border-radius:10px;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .tab .tcount{
+    font-size:10.5px;font-weight:800;padding:1px 5px;border-radius:999px;
+    background:var(--bg2);color:var(--muted);
+  }
+  .tab.is-on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(16,24,40,.1)}
+  .tab.is-on .tcount{background:var(--accent-soft);color:var(--accent)}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{
+    appearance:none;border:1px solid var(--line);background:var(--card);color:var(--text2);
+    font:inherit;font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:999px;
+    cursor:pointer;display:inline-flex;align-items:center;gap:5px;
+  }
+  .chip b{font-weight:800;font-size:11.5px;color:var(--muted)}
+  .chip.is-on{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .chip.is-on b{color:inherit;opacity:.7}
+  .toolbarRight{display:flex;gap:8px;align-items:center;margin-left:auto}
+  select{
+    appearance:none;-webkit-appearance:none;font:inherit;font-size:12.5px;font-weight:700;
+    color:var(--text2);background:var(--card);border:1px solid var(--line);
+    border-radius:999px;padding:7px 28px 7px 12px;cursor:pointer;
+    background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+    background-position:calc(100% - 15px) 12px,calc(100% - 10px) 12px;
+    background-size:5px 5px,5px 5px;background-repeat:no-repeat;
+  }
+  .addBtn{
+    appearance:none;border:0;background:var(--accent);color:#fff;font:inherit;
+    font-size:12.5px;font-weight:800;padding:8px 13px;border-radius:999px;cursor:pointer;
+    box-shadow:0 2px 8px rgba(37,99,235,.25);white-space:nowrap;
+  }
+  .addBtn:active{transform:translateY(1px)}
+  .hint{margin:0 0 10px;font-size:12px;color:var(--muted)}
+
+  /* ---------- list rows ---------- */
+  .list{display:grid;gap:8px}
+  .row{
+    width:100%;text-align:left;appearance:none;font:inherit;color:inherit;
+    display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:12px 13px;cursor:pointer;box-shadow:var(--shadow);
+  }
+  .row:active{background:var(--card2)}
+  .row>.dot{
+    width:8px;height:8px;border-radius:50%;margin-top:8px;background:var(--slate);
+    flex:0 0 auto;align-self:start;
+  }
+  .rowMain{min-width:0}
+  .rowTop{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .rowTop h3{margin:0;font-size:15.5px;font-weight:800;letter-spacing:-.02em}
+  .badge{
+    font-size:10.5px;font-weight:800;padding:2.5px 7px;border-radius:6px;
+    background:var(--slate-soft);color:var(--slate);white-space:nowrap;
+  }
+  .badge[data-s="1"]{background:var(--blue-soft);color:var(--blue)}
+  .badge[data-s="2"]{background:var(--teal-soft);color:var(--teal)}
+  .badge[data-s="3"]{background:var(--violet-soft);color:var(--violet)}
+  .badge[data-s="4"]{background:var(--good-soft);color:var(--good)}
+  .badge[data-s="5"]{background:var(--bad-soft);color:var(--bad)}
+  .row>.dot[data-s="1"]{background:var(--blue)}
+  .row>.dot[data-s="2"]{background:var(--teal)}
+  .row>.dot[data-s="3"]{background:var(--violet)}
+  .row>.dot[data-s="4"]{background:var(--good)}
+  .row>.dot[data-s="5"]{background:var(--bad)}
+  .rowJob{margin:1px 0 0;font-size:13px;color:var(--text2);font-weight:600;
+    overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+  .rowMeta{margin:2px 0 0;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rowNote{
+    margin:6px 0 0;font-size:12px;line-height:1.45;color:var(--muted);
+    overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  }
+  .rowNote.hasMemo{color:var(--text2)}
+  .rowNote .mk{font-weight:800;font-size:10.5px;color:var(--accent);margin-right:4px}
+  .stats{
+    grid-column:2;display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;
+  }
+  .stat{
+    flex:1 1 0;min-width:0;background:var(--card2);border-radius:9px;padding:6px 8px;
+    display:flex;align-items:baseline;justify-content:space-between;gap:6px;
+  }
+  .stat .k{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+  .stat .v{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat .v.dim{color:var(--muted);font-weight:700;font-size:12px}
+  .empty{
+    text-align:center;padding:34px 16px;color:var(--muted);font-size:13.5px;
+    background:var(--card);border:1px dashed var(--line);border-radius:14px;
+  }
+
+  /* ---------- closing ---------- */
+  .panelLead{
+    margin:0 0 12px;padding:11px 13px;border-radius:12px;
+    background:var(--warn-soft);color:var(--warn);font-size:12.5px;font-weight:700;line-height:1.45;
+  }
+  .closingList{display:grid;gap:10px}
+  .closeCard{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px;box-shadow:var(--shadow);
+  }
+  .closeCard.is-today{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad) inset}
+  .closeTop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .closeTop h3{margin:0;font-size:16px;font-weight:800;letter-spacing:-.02em}
+  .closeJob{margin:1px 0 0;font-size:12.5px;color:var(--text2);font-weight:600}
+  .dday{
+    flex:0 0 auto;font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:8px;
+    background:var(--card2);color:var(--muted);white-space:nowrap;
+  }
+  .dday.is-soon{background:var(--warn-soft);color:var(--warn)}
+  .dday.is-today{background:var(--bad-soft);color:var(--bad)}
+  .dday.is-past{background:var(--card2);color:var(--muted);text-decoration:line-through}
+  .deadline{margin:8px 0 0;font-size:12.5px;font-weight:700;color:var(--text2);display:flex;align-items:center;gap:6px}
+  .deadline .clock{font-size:13px}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+  .tag{
+    font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;
+    background:var(--accent-soft);color:var(--accent);
+  }
+  .tag.warn{background:var(--warn-soft);color:var(--warn)}
+  .tag.bad{background:var(--bad-soft);color:var(--bad)}
+  .tag.good{background:var(--good-soft);color:var(--good)}
+  .closeStats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:11px}
+  .closeNote{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
+  .closeLinks{margin-top:11px;display:flex;gap:8px;flex-wrap:wrap}
+  .linkBtn{
+    display:inline-flex;align-items:center;gap:4px;text-decoration:none;
+    font-size:12px;font-weight:800;color:var(--accent);
+    border:1px solid var(--accent);border-radius:9px;padding:7px 11px;
+  }
+
+  /* ---------- compare ---------- */
+  .compareHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .compareHead h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.025em}
+  .compareHead p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+  .compareHead p b{color:var(--text2);font-weight:800}
+  .compareGrid{display:grid;gap:12px;align-items:start}
+  .chartPanel{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px;box-shadow:var(--shadow);
+  }
+  .chartHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+  .chartHead h3{margin:0;font-size:14.5px;font-weight:800}
+  .chartHead .unit{font-size:11px;font-weight:700;color:var(--muted)}
+  .seg{display:flex;gap:2px;padding:2px;background:var(--card2);border-radius:9px}
+  .seg button{
+    appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;
+    font-size:11.5px;font-weight:800;padding:5px 9px;border-radius:7px;cursor:pointer;
+  }
+  .seg button.is-on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(16,24,40,.12)}
+  .chartNote{margin:5px 0 12px;font-size:11.5px;color:var(--muted);line-height:1.45}
+  .chartNote b{color:var(--text2)}
+  .bars{display:grid;gap:9px}
+  .barRow{display:grid;gap:3px}
+  .barHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .barName{font-size:12.5px;font-weight:700;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .barVal{font-size:11.5px;font-weight:800;white-space:nowrap;flex:0 0 auto}
+  .barVal i{font-style:normal;font-weight:700;color:var(--muted);margin-left:3px}
+  .barVal i.up{color:var(--bad)}
+  .barVal i.down{color:var(--good)}
+  .barTrack{
+    position:relative;height:9px;border-radius:5px;background:var(--card2);
+  }
+  .barFill{
+    position:absolute;left:0;top:0;bottom:0;border-radius:5px;
+    background:linear-gradient(90deg,var(--accent),#5b8cf5);
+  }
+  .barRow.is-cur .barFill{background:linear-gradient(90deg,var(--good),#3fc79a)}
+  .barRow.is-past .barName{text-decoration:line-through;color:var(--muted)}
+  .band{position:absolute;top:-6px;bottom:-6px;background:var(--warn);opacity:.3}
+  .baseLine{position:absolute;top:-6px;bottom:-6px;width:0;border-left:1.5px dashed var(--warn)}
+  .chartMissing{margin:11px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
+  .chartMissing b{color:var(--text2);font-weight:800}
+  .nw{white-space:nowrap}
+  .chartFoot{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line2);font-size:11px;line-height:1.5;color:var(--muted)}
+
+  /* ---------- footer ---------- */
+  .foot{margin-top:24px;display:grid;gap:12px}
+  .promptLink{
+    display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;
+    background:var(--accent-soft);color:var(--accent);border:1px solid transparent;
+    font-size:13px;font-weight:800;padding:13px 14px;border-radius:14px;text-align:center;
+  }
+  .fineprint{margin:0;font-size:11px;line-height:1.6;color:var(--muted);text-align:center}
+
+  /* ---------- sheet ---------- */
+  .sheetWrap{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center}
+  .sheetBackdrop{position:absolute;inset:0;background:rgba(9,13,19,.5);backdrop-filter:blur(2px)}
+  .sheet{
+    position:relative;width:100%;max-width:560px;max-height:92vh;overflow:auto;
+    background:var(--card);border-radius:22px 22px 0 0;
+    padding:18px 18px calc(20px + env(safe-area-inset-bottom));
+    box-shadow:0 -8px 40px rgba(0,0,0,.28);
+    animation:up .22s ease-out;
+  }
+  @keyframes up{from{transform:translateY(18px);opacity:.6}to{transform:translateY(0);opacity:1}}
+  .sheetTop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .sheetTop h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.03em;line-height:1.25}
+  .sheetTop p{margin:3px 0 0;font-size:12.5px;color:var(--muted);line-height:1.4}
+  .iconBtn{
+    appearance:none;border:0;background:var(--card2);color:var(--muted);
+    width:32px;height:32px;border-radius:50%;font-size:14px;cursor:pointer;flex:0 0 auto;
+  }
+  .facts{
+    display:grid;grid-template-columns:88px minmax(0,1fr);gap:0;
+    margin:0 0 16px;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  }
+  .facts dt{
+    font-size:11.5px;font-weight:700;color:var(--muted);padding:8px 10px;
+    border-bottom:1px solid var(--line2);background:var(--card2);
+  }
+  .facts dd{
+    margin:0;font-size:12.5px;font-weight:600;padding:8px 10px;color:var(--text2);
+    border-bottom:1px solid var(--line2);overflow-wrap:anywhere;
+  }
+  .facts dt:last-of-type,.facts dd:last-of-type{border-bottom:0}
+  .facts dd .sub{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-top:1px}
+  .field{margin-bottom:16px}
+  .flabel{display:block;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:7px}
+  .statusGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .sBtn{
+    appearance:none;font:inherit;font-size:12px;font-weight:700;padding:9px 4px;border-radius:10px;
+    border:1px solid var(--line);background:var(--card);color:var(--text2);cursor:pointer;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .sBtn.is-on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:800}
+  .sBtn.is-on[data-s="5"]{background:var(--bad);border-color:var(--bad);color:#fff}
+  .sBtn.is-on[data-s="4"]{background:var(--good);border-color:var(--good);color:#fff}
+  textarea,input{
+    width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--card2);
+    border:1px solid var(--line);border-radius:11px;padding:11px 12px;outline:none;resize:vertical;
+  }
+  textarea:focus,input:focus{border-color:var(--accent);background:var(--card)}
+  textarea::placeholder,input::placeholder{color:var(--muted)}
+  .memoRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+  .saveHint{font-size:11.5px;font-weight:700;color:var(--good)}
+  .saveBtn{
+    appearance:none;border:0;background:var(--accent);color:#fff;font:inherit;font-size:13px;
+    font-weight:800;padding:10px 16px;border-radius:11px;cursor:pointer;
+  }
+  .ghostBtn{
+    appearance:none;border:1px solid var(--line);background:transparent;color:var(--text2);
+    font:inherit;font-size:13px;font-weight:700;padding:10px 16px;border-radius:11px;cursor:pointer;
+  }
+  .delBtn{
+    appearance:none;border:1px solid var(--line);background:transparent;color:var(--bad);
+    font:inherit;font-size:12px;font-weight:700;padding:9px 12px;border-radius:10px;cursor:pointer;
+  }
+  .sheetFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+  .formRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fld{margin-bottom:12px}
+  .fld .flabel{margin-bottom:5px}
+  .formErr{margin:0 0 10px;font-size:12px;font-weight:700;color:var(--bad)}
+  .toast{
+    position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:var(--hero);color:var(--heroText);font-size:12.5px;font-weight:700;
+    padding:10px 16px;border-radius:999px;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.25);
+    max-width:88vw;text-align:center;
+  }
+
+  /* ---------- wide ---------- */
+  @media (min-width:600px){
+    .wrap{padding:0 22px}
+    .hero{margin:0 -22px 20px;padding:calc(26px + env(safe-area-inset-top)) 22px 22px;border-radius:0 0 28px 28px}
+    h1{font-size:30px}
+    .baseline{grid-template-columns:repeat(3,1fr)}
+    .bItem{grid-template-columns:1fr}
+    .bItem .bk,.bItem strong,.bItem .bs{grid-column:1}
+    .summary{grid-template-columns:repeat(4,1fr);gap:12px}
+    .sumCard{padding:15px 16px}
+    .sumCard .sv{font-size:28px}
+    .tab{font-size:13.5px;padding:11px 10px}
+    .row{
+      grid-template-columns:auto minmax(0,1fr) 210px;align-items:center;
+      gap:6px 14px;padding:13px 16px;
+    }
+    .stats{grid-column:3;grid-row:1 / span 3;margin-top:0;flex-direction:column;gap:4px}
+    .stat{padding:5px 8px}
+    .compareGrid{grid-template-columns:1fr 1fr;gap:14px}
+    .closingList{grid-template-columns:1fr 1fr;gap:12px}
+    .sheetWrap{align-items:center}
+    .sheet{border-radius:22px;max-height:88vh;padding:22px 22px calc(22px + env(safe-area-inset-bottom))}
+  }
+  @media (min-width:1000px){
+    .row{grid-template-columns:auto minmax(0,1fr) 240px}
+    .rowTop h3{font-size:16px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="heroInner">
+      <div class="heroTop">
+        <div>
+          <p class="eyebrow">2026-12-02 기준</p>
+          <h1>이직 지원 현황판</h1>
+        </div>
+        <span class="heroBadge">대리 5년 차 · 생산관리</span>
+      </div>
+      <div class="baseline">
+        <div class="bItem">
+          <span class="bk">현 직장</span>
+          <strong>오리온 청주5공장</strong>
+          <span class="bs">생산관리 대리 5년 차</span>
+        </div>
+        <div class="bItem">
+          <span class="bk">현 연봉</span>
+          <strong class="num">7,600~8,000만</strong>
+          <span class="bs">비교 기준선</span>
+        </div>
+        <div class="bItem">
+          <span class="bk">출퇴근</span>
+          <strong class="num">자차 100분</strong>
+          <span class="bs">동탄 목동 486 → 청주 · 약 1시간 40분</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="summary" id="summary" aria-label="요약"></section>
+
+  <nav class="tabs" role="tablist" aria-label="화면 전환">
+    <button class="tab is-on" data-tab="list" role="tab" aria-selected="true">지원 현황 <span class="tcount" id="cApplied">0</span></button>
+    <button class="tab" data-tab="closing" role="tab" aria-selected="false">마감·관심 공고 <span class="tcount" id="cClosing">0</span></button>
+    <button class="tab" data-tab="compare" role="tab" aria-selected="false">연봉·거리 비교</button>
+  </nav>
+
+  <main>
+    <section id="panel-list" class="panel">
+      <div class="toolbar">
+        <div class="chips" id="filterChips">
+          <button class="chip is-on" data-filter="all">전체 <b id="fAll">0</b></button>
+          <button class="chip" data-filter="open">검토·열람 <b id="fOpen">0</b></button>
+          <button class="chip" data-filter="closed">불합격·마감 <b id="fClosed">0</b></button>
+        </div>
+        <div class="toolbarRight">
+          <select id="sortSel" aria-label="정렬 기준">
+            <option value="commute">자차 빠른 순</option>
+            <option value="salary">연봉 높은 순</option>
+            <option value="recent">최신 지원순</option>
+          </select>
+          <button class="addBtn" id="addBtn">＋ 기업 추가</button>
+        </div>
+      </div>
+      <p class="hint">카드를 누르면 진행 상태를 바꾸고 메모를 남길 수 있어요.</p>
+      <div class="list" id="list"></div>
+    </section>
+
+    <section id="panel-closing" class="panel" hidden>
+      <p class="panelLead" id="closingLead">12/6(일) 마감 4곳 — BGF에코머티리얼즈만 <b>23:00</b> 마감입니다. 경신전선은 <b>오늘 23:59</b>.</p>
+      <div class="closingList" id="closingList"></div>
+    </section>
+
+    <section id="panel-compare" class="panel" hidden>
+      <div class="compareHead">
+        <div>
+          <h2>현 직장 기준선과 비교</h2>
+          <p>현 연봉 <b>7,600~8,000만</b> · 현 자차 <b>100분</b> 기준</p>
+        </div>
+        <div class="chips" id="scopeChips">
+          <button class="chip is-on" data-scope="applied">지원 완료</button>
+          <button class="chip" data-scope="closing">관심 공고</button>
+          <button class="chip" data-scope="all">전체</button>
+        </div>
+      </div>
+      <div class="compareGrid">
+        <section class="chartPanel">
+          <div class="chartHead">
+            <h3>연봉</h3>
+            <div class="seg" id="salaryBasis">
+              <button class="is-on" data-basis="est">대리 추정</button>
+              <button data-basis="avg">회사 평균</button>
+            </div>
+          </div>
+          <p class="chartNote" id="salaryNote"></p>
+          <div class="bars" id="salaryChart"></div>
+          <p class="chartFoot">주황 띠 = 현재 연봉 7,600~8,000만. 대리 추정은 잡조로의 직급 배수 추정치, 회사 평균은 사업보고서·국민연금 공시 기준이라 서로 다른 값입니다.</p>
+        </section>
+        <section class="chartPanel">
+          <div class="chartHead">
+            <h3>자차 출퇴근</h3>
+            <span class="unit">편도 · 분</span>
+          </div>
+          <p class="chartNote" id="commuteNote"></p>
+          <div class="bars" id="commuteChart"></div>
+          <p class="chartFoot">점선 = 현 직장 자차 100분(동탄 → 청주). 08:00 출발 TMAP 교통예측 기준, 미조회 항목은 비어 있습니다.</p>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <a class="promptLink" href="prompt:이직지원현황판에 새로 추가한 기업 연봉이랑 출퇴근 시간 조사해 줘">새로 추가한 기업 연봉·출퇴근 조사 맡기기</a>
+    <p class="fineprint"><span id="footCount">지원 20곳</span> · 관심 공고 7곳 · 2026-12-02 조사분<br>연봉은 대리 5년차 추정 또는 회사 평균이며 실제 제안액과 다를 수 있어요.</p>
+  </footer>
+</div>
+
+<!-- 상태·메모 시트 -->
+<div class="sheetWrap" id="sheetWrap" hidden>
+  <div class="sheetBackdrop" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheetTop">
+      <div>
+        <h2 id="sheetTitle">회사</h2>
+        <p id="sheetSub">직무</p>
+      </div>
+      <button class="iconBtn" data-close aria-label="닫기">✕</button>
+    </div>
+    <div class="sheetBody">
+      <dl class="facts" id="sheetFacts"></dl>
+      <div class="field">
+        <span class="flabel">진행 상태</span>
+        <div class="statusGrid" id="statusGrid"></div>
+      </div>
+      <div class="field">
+        <span class="flabel">메모</span>
+        <textarea id="memoInput" rows="4" placeholder="면접 후기, 처우 확인한 내용, 연락 온 일정 등을 적어 두세요."></textarea>
+        <div class="memoRow">
+          <span class="saveHint" id="saveHint"></span>
+          <button class="saveBtn" id="memoSave">메모 저장</button>
+        </div>
+      </div>
+      <div class="sheetFoot">
+        <span id="deleteWrap"></span>
+        <button class="ghostBtn" data-close>닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 기업 추가 시트 -->
+<div class="sheetWrap" id="addWrap" hidden>
+  <div class="sheetBackdrop" data-closeadd></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+    <div class="sheetTop">
+      <div>
+        <h2 id="addTitle">기업 추가</h2>
+        <p>지원했거나 지원할 곳을 직접 넣어 두세요.</p>
+      </div>
+      <button class="iconBtn" data-closeadd aria-label="닫기">✕</button>
+    </div>
+    <div class="sheetBody">
+      <div class="fld">
+        <span class="flabel">회사명 *</span>
+        <input id="fName" placeholder="예: 삼화콘덴서공업" autocomplete="off">
+      </div>
+      <div class="fld">
+        <span class="flabel">직무·공고</span>
+        <input id="fTitle" placeholder="예: 생산관리" autocomplete="off">
+      </div>
+      <div class="formRow">
+        <div class="fld">
+          <span class="flabel">지원 경로</span>
+          <input id="fSource" placeholder="사람인 / 리멤버" autocomplete="off">
+        </div>
+        <div class="fld">
+          <span class="flabel">지원일</span>
+          <input id="fDate" type="date">
+        </div>
+      </div>
+      <div class="fld">
+        <span class="flabel">근무지</span>
+        <input id="fPlace" placeholder="예: 평택 청북" autocomplete="off">
+      </div>
+      <div class="formRow">
+        <div class="fld">
+          <span class="flabel">자차 (분)</span>
+          <input id="fCar" type="number" min="0" inputmode="numeric" placeholder="45">
+        </div>
+        <div class="fld">
+          <span class="flabel">연봉 (만원)</span>
+          <input id="fSalary" type="number" min="0" inputmode="numeric" placeholder="5500">
+        </div>
+      </div>
+      <p class="formErr" id="formErr" hidden>회사명을 입력해 주세요.</p>
+      <div class="sheetFoot">
+        <span></span>
+        <button class="saveBtn" id="addSave">추가하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- 데이터 ---------------- */
+  var BASE = [
+    {id:"battek", name:"바텍", title:"생산관리 (동탄)", source:"리멤버", date:"2026-11-28", area:"동탄",
+     place:"경기 화성시 동탄구 삼성1로2길 13", car:30, transit:44, est:5047, avg:5584, avgBasis:"2025 사업보고서",
+     status:"접수 완료",
+     note:"자차 30분으로 가장 가까움. 대리 추정 5,047만으로 현재보다 2,000만 이상 낮아 유지·철회 고민."},
+    {id:"next", name:"넥스트커리어솔루션", title:"[삼성전자·SK하이닉스 협력사] 반도체 품질 담당", source:"사람인", date:"2026-11-28", area:"용인 기흥",
+     place:"경기 용인시 기흥구 (협력사, 상세 주소 비공개)", car:34, transit:43, est:null, avg:null,
+     status:"이력서 열람",
+     note:"헤드헌팅사 경유(파견 아님). 실제 고용주·연봉은 반도체 협력사가 결정. 11/28 열람."},
+    {id:"imein", name:"이미인", title:"신공장 증축 화장품 품질·생산관리", source:"사람인", date:"2026-11-20", area:"오산",
+     place:"경기 오산시 가장산업서북로 40-37", car:44, transit:97, est:4454, avg:5000, avgBasis:"국민연금",
+     status:"접수 완료",
+     note:"집에서 12.2km로 가까움. 대리 추정 4,454만으로 연봉 메리트는 낮음."},
+    {id:"gastron", name:"가스트론", title:"구매자재그룹 (신입·경력)", source:"사람인", date:"2026-11-27", area:"군포",
+     place:"경기 군포시 군포첨단산업1로 23", car:60, transit:118, est:null, avg:5066, avgBasis:"잡조로·국민연금",
+     status:"이력서 열람",
+     note:"사이트별 편차 큼(5,066~7,150만). 11/30 열람. 면접에서 직급·호봉 기준 확인 필요."},
+    {id:"sungji", name:"성지알펙스", title:"이천공장 생산관리팀", source:"잡코리아", date:"2026-11-25", area:"이천",
+     place:"경기 이천시 모가면 대월로 106", car:74, transit:183, est:null, avg:5243, avgBasis:"국민연금 추정",
+     status:"이력서 열람",
+     note:"11/26 열람. 최근 1년 퇴사율 66%, 가입자 28→14명. 공고는 12/1 마감."},
+    {id:"mscience", name:"머티어리얼사이언스", title:"생산관리", source:"잡코리아", date:"2026-11-23", area:"화성 서신",
+     place:"경기 화성시 서신면 전곡산단4길 31", car:78, transit:261, est:null, avg:5550, avgBasis:"잡조로·국민연금",
+     status:"이력서 열람",
+     note:"직원 34명 소규모. 의왕 R&D센터 근무라면 자차 55분 수준. 2024년 순손실 50억."},
+    {id:"cosmax", name:"코스맥스비티아이", title:"품질팀", source:"리멤버", date:"2026-11-19", area:"평택",
+     place:"경기 평택시 청북읍 고렴산단로 106", car:57, transit:243, est:6337, avg:9932, avgBasis:"2025 사업보고서",
+     status:"접수 완료",
+     note:"20곳 중 연봉 최고(공시 평균 9,932만). 다만 대중교통 사실상 불가, 2024년 대비 평균 -10.2%."},
+    {id:"celltrion", name:"셀트리온스킨큐어", title:"뷰티브랜드 SCM(구매)", source:"리멤버", date:"2026-11-19", area:"서초",
+     place:"서울 서초구 강남대로 601", car:96, transit:93, est:4492, avg:4931, avgBasis:"2025 사업보고서",
+     status:"접수 완료",
+     note:"성과급 비중이 큰 회사라 총보상 기준. 자차 96분·대중교통 93분."},
+    {id:"prosearch", name:"프로써치코리아", title:"R&D·품질·생산 오퍼레이션 컨설턴트", source:"리멤버", date:"2026-11-19", area:"강남",
+     place:"서울 강남구 테헤란로 333", car:90, transit:81, est:null, avg:5467, avgBasis:"인크루트·공공데이터",
+     status:"접수 완료",
+     note:"서치펌 — 근무지는 자사 사무실. 고객사 포지션을 다루는 컨설턴트 직무."},
+    {id:"qualitec", name:"퀄리텍코리아", title:"재고관리팀 / 영업·마케팅팀", source:"사람인", date:"2026-11-25", area:"강남",
+     place:"서울 강남구 도산대로100길 25 (서초 주소도 있음)", car:93, transit:102, est:null, avg:6090, avgBasis:"국민연금",
+     status:"접수 완료",
+     note:"최종 근무지 확인 필요(강남 청담 vs 서초). 정밀·과학기기 도매, 2015 설립."},
+    {id:"taehyung", name:"태형리싸이클링", title:"각 사업소 신입·경력", source:"사람인", date:"2026-11-20", area:"김천",
+     place:"경북 김천시 남면 농남로 1284-82", car:163, transit:396, est:null, avg:5056, avgBasis:"잡코리아",
+     status:"접수 완료",
+     note:"206.9km로 통근 불가. 공고는 11/30 마감, 결과 없음."},
+    {id:"seogwang", name:"서광", title:"각 부문별 신입 및 경력 채용", source:"사람인", date:"2026-11-30", area:"화성 장안",
+     place:"경기 화성시 장안면 포승장안로 1107", car:null, transit:null, est:null, avg:null,
+     status:"이력서 열람",
+     note:"12/1 열람. 공고 마감 12/6. 동명 법인이 여럿이라 연봉 공시 귀속이 불확실."},
+    {id:"topcareer", name:"탑커리어인사이트", title:"삼성전자 협력사 반도체장비 품질", source:"인크루트", date:"2026-11-30", area:"",
+     place:"", car:null, transit:null, est:null, avg:null,
+     status:"이력서 열람",
+     note:"12/1 열람. 공고 표기 '5년 이상 / MAX 8천'. 지원자 2명."},
+    {id:"toobi", name:"투비파트너즈", title:"반도체 검사장비 생산관리 (대리급)", source:"사람인", date:"2026-11-30", area:"화성",
+     place:"경기 화성 (서치펌 경유, 고용주 비공개)", car:null, transit:null, est:null, avg:null,
+     status:"접수 완료",
+     note:"서치펌 경유 — 실제 고용주 비공개. 공고 마감 12/15."},
+    {id:"inscape", name:"인스케이프", title:"영업 / PM / 구매 / 자재", source:"인크루트", date:"2026-11-30", area:"",
+     place:"", car:null, transit:null, est:null, avg:null,
+     status:"접수 완료",
+     note:"지원자 2명. 직무가 생산관리와 거리가 있어 우선순위 낮음."},
+    {id:"headhunt", name:"헤드헌트", title:"평택 자동차부품사 품질", source:"인크루트", date:"2026-11-30", area:"평택",
+     place:"경기 평택 (자동차부품사)", car:null, transit:null, est:null, avg:null,
+     status:"접수 완료",
+     note:"지원자 2명. 실제 고용주 비공개."},
+    {id:"newemtech", name:"뉴엠텍", title:"화성 정남 생산관리", source:"사람인", date:"2026-11-25", area:"화성 정남",
+     place:"경기 화성시 정남면 정남동로 33-28", car:53, transit:94, est:5847, avg:6384, avgBasis:"국민연금", post:7977,
+     status:"불합격/취소",
+     note:"12/1 불합격 확정. 공고 표시 7,977만은 상한 금액으로 보임(국민연금 평균 6,384만)."},
+    {id:"coupang", name:"쿠팡 이천2센터", title:"물류센터 운영·공정 관리자", source:"사람인", date:"2026-11-25", area:"이천",
+     place:"경기 이천시 마장면 이장로 329-38", car:68, transit:194, est:4635, avg:3597, avgBasis:"국민연금(현장직 포함)",
+     status:"불합격/취소",
+     note:"11/27 채용 마감. 실제 고용주는 쿠팡풀필먼트서비스."},
+    {id:"boosters", name:"부스터스", title:"Branden 생산·운영 담당자", source:"", date:"2026-11-19", area:"강남",
+     place:"서울 강남구 논현로 508 GS타워", car:90, transit:113, est:null, avg:5279, avgBasis:"국민연금",
+     status:"불합격/취소",
+     note:"11/24 불합격. 사이트별 평균 5,279~6,136만으로 편차 큼."},
+    {id:"hansol", name:"한솔아이원스", title:"ASML사업팀 (생산기술)", source:"", date:"2026-11-19", area:"안성",
+     place:"경기 안성시 고삼면 안성대로 2061", car:50, transit:292, est:5705, avg:6462, avgBasis:"2025 사업보고서",
+     status:"불합격/취소",
+     note:"11/23 불합격. 대중교통은 배차 대기로 사실상 불가."}
+  ];
+
+  var CLOSING = [
+    {id:"samwha", name:"삼화콘덴서공업", title:"구매팀 (외 3개 부문) 신입·경력", closes:"2026-12-06T23:59",
+     place:"경기 용인시 처인구 남사읍 경기동로 227", car:33, transit:100, est:5483, avg:6294, avgBasis:"2025 사업보고서",
+     tags:[{t:"영어 소통 필수", c:"warn"},{t:"경력 상한 없음", c:"good"}],
+     note:"5곳 중 자차가 가장 짧음(33분). 다만 구매 직무로의 전환이고 영어 소통이 필수, 대리 추정은 현재보다 2,100만 이상 낮음.",
+     link:"https://samwhacapacitor.applyin.co.kr/jobs/23747"},
+    {id:"hdhydrogen", name:"HD하이드로젠", title:"생산관리 (2026 하반기 신입·경력)", closes:"2026-12-06T23:59",
+     place:"경기 평택시 포승읍 평택항로156번길 82", car:63, transit:246, est:null, avg:null,
+     tags:[{t:"경력 3년↑", c:"good"},{t:"정통 생산관리", c:"good"}],
+     note:"마감 4곳 중 유일하게 직무가 정통 생산관리(MRP·재고·출하). 연봉 정보가 없어 협상 결과가 관건.",
+     link:"https://recruit.hd.com/kr/mainLayout/applyDetail/271607"},
+    {id:"bgf", name:"BGF에코머티리얼즈", title:"품질팀 품질검사·분석", closes:"2026-12-06T23:00",
+     place:"경기 화성시 만세구 장안면 상두원길 142", car:71, transit:270, est:4993, avg:4844, avgBasis:"2025 사업보고서",
+     tags:[{t:"⚠️ 23:00 마감", c:"bad"},{t:"전공·자격증 무관", c:"good"},{t:"기숙사 제공", c:"good"}],
+     note:"자격 문턱이 가장 낮음(전공·자격증 무관, 경력 상한 없음). 대리 추정 4,993만, 화성 장안이라 차량 필수.",
+     link:"https://bgf.recruiter.co.kr/career/jobs/135136"},
+    {id:"kwangdong", name:"광동제약", title:"생산본부 품질관리2팀 (QC)", closes:"2026-12-06T23:59",
+     place:"경기 평택시 산단로 114 (GMP공장)", car:51, transit:155, est:6118, avg:7838, avgBasis:"2025 사업보고서",
+     tags:[{t:"자연계열 전공 필수", c:"warn"},{t:"경력 5년 이하", c:"warn"}],
+     note:"대리 추정 6,118만으로 마감 4곳 중 최고. 다만 화학·화학공학·생명공학 등 전공 요건 충족 여부를 먼저 확인해야 함.",
+     link:"https://kwangdong.recruiter.co.kr/app/jobnotice/view?jobnoticeSn=273773&systemKindCode=MRS2"},
+    {id:"kyungshin", name:"경신전선", title:"26년 4분기 생산 (선재·압출)", closes:"2026-12-02T23:59",
+     place:"충남 서산 오토밸리 (천안 9개월 OJT 후 배치)", car:null, transit:null, est:7022, avg:9319, avgBasis:"잡조로 총보상 추정",
+     tags:[{t:"오늘 마감", c:"bad"},{t:"소방·기계기사 필수", c:"warn"},{t:"경력 5년 이하", c:"warn"}],
+     note:"대리 추정 7,022만으로 현재 연봉에 가장 근접. 다만 서산 신규 사업장 배치라 통근 불가 수준이고, 기사 자격이 필수.",
+     link:"https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=55627359"},
+    {id:"eotech", name:"이오테크닉스", title:"생산관리 담당자", closes:"2026-12-31T23:59",
+     place:"경기 안양시 동안구", car:null, transit:null, est:5675, avg:7175, avgBasis:"2025 사업보고서",
+     tags:[{t:"신입·경력", c:"good"},{t:"마감 여유", c:"good"}],
+     note:"마감까지 시간이 있음. 다만 잡플래닛·블라인드 평판은 '낮은 편', 경영진 평가 최저.",
+     link:""},
+    {id:"parksystems", name:"파크시스템스", title:"제조품질센터 생산관리", closes:"2026-12-30T23:59",
+     place:"경기 수원시 영통구 광교로 109", car:null, transit:null, est:5234, avg:6423, avgBasis:"2025 사업보고서",
+     tags:[{t:"경력 3년↑", c:"good"},{t:"코스닥", c:"good"}],
+     note:"생산계획·진도·Capacity·MRP로 직무 적합도 높음. 내근 100%, 야근 없음(인담자 답변). 대리 추정 5,234만.",
+     link:"https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=55702182"}
+  ];
+
+  var STATUSES = ["접수 완료","이력서 열람","서류 합격","면접","최종 합격","불합격/취소"];
+  var OPEN = {"접수 완료":1,"이력서 열람":1,"서류 합격":1,"면접":1};
+  var KEY = {
+    status:function(id){ return "job_status_" + id; },
+    memo:function(id){ return "job_memo_" + id; },
+    custom:"job_custom_list"
+  };
+
+  /* ---------------- 저장소 ---------------- */
+  function lsGet(k){ try{ return window.localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ window.localStorage.setItem(k,v); }catch(e){} }
+  function lsDel(k){ try{ window.localStorage.removeItem(k); }catch(e){} }
+  function ssGet(k){ try{ return window.sessionStorage.getItem(k); }catch(e){ return null; } }
+  function ssSet(k,v){ try{ window.sessionStorage.setItem(k,v); }catch(e){} }
+
+  function getCustom(){
+    try{
+      var raw = lsGet(KEY.custom);
+      if(!raw) return [];
+      var arr = JSON.parse(raw);
+      if(!Array.isArray(arr)) return [];
+      return arr.filter(function(x){ return x && typeof x.id === "string" && x.name; });
+    }catch(e){ return []; }
+  }
+  function setCustom(list){ lsSet(KEY.custom, JSON.stringify(list)); }
+
+  function appliedAll(){
+    var base = BASE.map(function(x){ return Object.assign({}, x, {custom:false}); });
+    var custom = getCustom().map(function(c){
+      return Object.assign({status:"접수 완료", car:null, transit:null, est:null, avg:null, note:""}, c, {custom:true});
+    });
+    return base.concat(custom);
+  }
+  function statusOf(it){ return lsGet(KEY.status(it.id)) || it.status || "접수 완료"; }
+  function memoOf(it){ return lsGet(KEY.memo(it.id)) || ""; }
+  function statusIndex(s){ var i = STATUSES.indexOf(s); return i < 0 ? 0 : i; }
+
+  /* ---------------- 유틸 ---------------- */
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function won(v){ return v == null ? null : Number(v).toLocaleString("ko-KR") + "만"; }
+  function mins(v){
+    if(v == null) return null;
+    v = Number(v);
+    if(v < 60) return v + "분";
+    var h = Math.floor(v/60), m = v % 60;
+    return h + "시간" + (m ? " " + m + "분" : "");
+  }
+  function mdy(d){
+    if(!d) return "";
+    var p = String(d).split("-");
+    return p.length === 3 ? Number(p[1]) + "/" + Number(p[2]) : d;
+  }
+  function todayISO(){
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function closeInfo(iso){
+    var end = new Date(iso), now = new Date();
+    var ms = end.getTime() - now.getTime();
+    var diff = Math.round((startOfDay(end) - startOfDay(now)) / 86400000);
+    if(ms < 0) return {d:"마감", cls:"is-past"};
+    if(diff <= 0) return {d:"오늘 마감", cls:"is-today"};
+    return {d:"D-" + diff, cls: diff <= 4 ? "is-soon" : ""};
+  }
+  function closeText(iso){
+    var d = new Date(iso);
+    var days = ["일","월","화","수","목","금","토"];
+    var hh = String(d.getHours()).padStart(2,"0");
+    var mm = String(d.getMinutes()).padStart(2,"0");
+    return (d.getMonth()+1) + "/" + d.getDate() + "(" + days[d.getDay()] + ") " + hh + ":" + mm;
+  }
+  var toastTimer = null;
+  function toast(msg){
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.hidden = false;
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.hidden = true; }, 1900);
+  }
+
+  /* ---------------- 상태 ---------------- */
+  var state = {
+    tab: ssGet("jobboard_tab") || "list",
+    filter: ssGet("jobboard_filter") || "all",
+    sort: ssGet("jobboard_sort") || "commute",
+    scope: ssGet("jobboard_scope") || "applied",
+    basis: ssGet("jobboard_basis") || "est"
+  };
+
+  /* ---------------- 요약 ---------------- */
+  function renderSummary(){
+    var items = appliedAll();
+    var open = 0, closed = 0, final = 0, sum = 0, cnt = 0;
+    items.forEach(function(it){
+      var s = statusOf(it);
+      if(s === "최종 합격") final++;
+      if(OPEN[s]) open++; else closed++;
+      if(it.car != null){ sum += Number(it.car); cnt++; }
+    });
+    var avg = cnt ? Math.round(sum / cnt) : null;
+    var avgTxt = avg == null ? "–" : String(avg);
+    var diff = avg == null ? "" : "확인 " + cnt + "곳 · 현 직장 " + (avg <= 100 ? "−" : "+") + Math.abs(avg - 100) + "분";
+
+    document.getElementById("summary").innerHTML =
+      '<div class="sumCard is-accent"><span class="sk">전체 지원</span><span class="sv num">' + items.length + '<small>곳</small></span><span class="ss">관심 공고 ' + CLOSING.length + '곳 별도</span></div>' +
+      '<div class="sumCard"><span class="sk">열람·검토</span><span class="sv num">' + open + '<small>곳</small></span><span class="ss">결과 대기 중</span></div>' +
+      '<div class="sumCard is-bad"><span class="sk">불합격·마감</span><span class="sv num">' + closed + '<small>곳</small></span><span class="ss">최종 합격 ' + final + '곳</span></div>' +
+      '<div class="sumCard is-good"><span class="sk">평균 자차 출퇴근</span><span class="sv num">' + avgTxt + '<small>분</small></span><span class="ss">' + diff + '</span></div>';
+
+    document.getElementById("fAll").textContent = items.length;
+    document.getElementById("fOpen").textContent = open;
+    document.getElementById("fClosed").textContent = closed;
+    document.getElementById("cApplied").textContent = items.length;
+    document.getElementById("cClosing").textContent = CLOSING.length;
+    var fc = document.getElementById("footCount");
+    if(fc) fc.textContent = "지원 " + items.length + "곳";
+
+    var lead = document.getElementById("closingLead");
+    if(lead){
+      var todayCnt = CLOSING.filter(function(c){ return closeInfo(c.closes).cls === "is-today"; }).length;
+      var soon = CLOSING.filter(function(c){ var i = closeInfo(c.closes); return i.cls === "is-soon"; }).length;
+      lead.innerHTML = '12/6(일) 마감 4곳 — BGF에코머티리얼즈만 <b>23:00</b> 마감입니다.' +
+        (todayCnt ? ' 경신전선은 <b>오늘 23:59</b>.' : '') +
+        (soon ? ' 마감 임박 ' + soon + '곳.' : '');
+    }
+  }
+
+  /* ---------------- 지원 현황 ---------------- */
+  function salaryOf(it){ return it.est != null ? it.est : (it.avg != null ? it.avg : -1); }
+
+  function sortItems(arr, sort){
+    if(sort === "commute"){
+      arr.sort(function(a,b){
+        var av = a.car == null ? 99999 : Number(a.car);
+        var bv = b.car == null ? 99999 : Number(b.car);
+        if(av !== bv) return av - bv;
+        return a.name.localeCompare(b.name, "ko");
+      });
+    } else if(sort === "salary"){
+      arr.sort(function(a,b){ return salaryOf(b) - salaryOf(a); });
+    } else {
+      arr.sort(function(a,b){ return String(b.date||"").localeCompare(String(a.date||"")); });
+    }
+    return arr;
+  }
+
+  function rowHTML(it){
+    var s = statusOf(it), si = statusIndex(s), memo = memoOf(it);
+    var meta = [];
+    if(it.source) meta.push(it.source);
+    if(it.date) meta.push(mdy(it.date) + " 지원");
+    if(it.area) meta.push(it.area);
+    var noteHTML = "";
+    if(memo){
+      noteHTML = '<p class="rowNote hasMemo"><span class="mk">메모</span>' + esc(memo) + '</p>';
+    } else if(it.note){
+      noteHTML = '<p class="rowNote">' + esc(it.note) + '</p>';
+    }
+    var carTxt = it.car == null ? "미확인" : mins(it.car);
+    var salTxt = it.est != null ? won(it.est) : (it.avg != null ? won(it.avg) + "" : "미확인");
+    var salKey = it.est != null ? "대리 추정" : (it.avg != null ? "회사 평균" : "연봉");
+    return '<button class="row" type="button" data-id="' + esc(it.id) + '">' +
+        '<span class="dot" data-s="' + si + '"></span>' +
+        '<div class="rowMain">' +
+          '<div class="rowTop"><h3>' + esc(it.name) + '</h3><span class="badge" data-s="' + si + '">' + esc(s) + '</span></div>' +
+          (it.title ? '<p class="rowJob">' + esc(it.title) + '</p>' : '') +
+          '<p class="rowMeta">' + esc(meta.join(" · ")) + '</p>' +
+          noteHTML +
+        '</div>' +
+        '<div class="stats">' +
+          '<div class="stat"><span class="k">자차</span><span class="v' + (it.car == null ? " dim" : "") + '">' + esc(carTxt) + '</span></div>' +
+          '<div class="stat"><span class="k">' + salKey + '</span><span class="v' + (it.est == null && it.avg == null ? " dim" : "") + '">' + esc(salTxt) + '</span></div>' +
+        '</div>' +
+      '</button>';
+  }
+
+  function renderList(){
+    var items = appliedAll();
+    var view = items.filter(function(it){
+      var s = statusOf(it);
+      if(state.filter === "open") return !!OPEN[s];
+      if(state.filter === "closed") return !OPEN[s];
+      return true;
+    });
+    sortItems(view, state.sort);
+    var box = document.getElementById("list");
+    box.innerHTML = view.length
+      ? view.map(rowHTML).join("")
+      : '<div class="empty">조건에 맞는 지원 기록이 없어요.<br>오른쪽 위 <b>＋ 기업 추가</b>로 새로 넣을 수 있어요.</div>';
+    Array.prototype.forEach.call(document.querySelectorAll("#filterChips .chip"), function(c){
+      c.classList.toggle("is-on", c.getAttribute("data-filter") === state.filter);
+    });
+    document.getElementById("sortSel").value = state.sort;
+  }
+
+  /* ---------------- 마감·관심 공고 ---------------- */
+  function closingHTML(c){
+    var ci = closeInfo(c.closes);
+    var tags = (c.tags || []).map(function(t){
+      return '<span class="tag ' + esc(t.c || "") + '">' + esc(t.t) + '</span>';
+    }).join("");
+    var salTxt = c.est != null ? won(c.est) + " <span style=\"font-weight:600;opacity:.7\">대리 추정</span>" : (c.avg != null ? won(c.avg) + " <span style=\"font-weight:600;opacity:.7\">평균</span>" : "연봉 미확인");
+    var carTxt = c.car == null ? "출퇴근 미조회" : "자차 " + mins(c.car);
+    var link = c.link ? '<a class="linkBtn" href="' + esc(c.link) + '" target="_blank" rel="noopener">공고 열기 ↗</a>' : "";
+    return '<article class="closeCard' + (ci.cls === "is-today" ? " is-today" : "") + '">' +
+        '<div class="closeTop">' +
+          '<div><h3>' + esc(c.name) + '</h3><p class="closeJob">' + esc(c.title) + '</p></div>' +
+          '<span class="dday ' + ci.cls + '">' + esc(ci.d) + '</span>' +
+        '</div>' +
+        '<p class="deadline"><span class="clock">⏰</span>' + esc(closeText(c.closes)) + ' 마감' +
+          (c.closes.indexOf("T23:00") > -1 ? ' · <span style="color:var(--bad)">1시간 이르게</span>' : '') + '</p>' +
+        (tags ? '<div class="tags">' + tags + '</div>' : '') +
+        '<div class="closeStats">' +
+          '<div class="stat"><span class="k">자차</span><span class="v' + (c.car == null ? " dim" : "") + '">' + esc(carTxt) + '</span></div>' +
+          '<div class="stat"><span class="k">연봉</span><span class="v">' + salTxt + '</span></div>' +
+        '</div>' +
+        '<p class="closeNote">' + esc(c.note) + '</p>' +
+        (link ? '<div class="closeLinks">' + link + '</div>' : '') +
+      '</article>';
+  }
+
+  function renderClosing(){
+    var list = CLOSING.slice().sort(function(a,b){ return new Date(a.closes) - new Date(b.closes); });
+    document.getElementById("closingList").innerHTML = list.map(closingHTML).join("");
+  }
+
+  /* ---------------- 비교 차트 ---------------- */
+  function compareItems(){
+    if(state.scope === "closing") return CLOSING.map(function(c){ return Object.assign({__closing:true}, c); });
+    if(state.scope === "all"){
+      return appliedAll().map(function(c){ return Object.assign({__closing:false}, c); })
+        .concat(CLOSING.map(function(c){ return Object.assign({__closing:true}, c); }));
+    }
+    return appliedAll().map(function(c){ return Object.assign({__closing:false}, c); });
+  }
+
+  function renderSalaryChart(){
+    var items = compareItems();
+    var basis = state.basis;
+    var scaleMax = 10000;
+    var rows = [], missing = 0;
+    items.forEach(function(it){
+      var v = it[basis];
+      if(v == null){ missing++; rows.push({it:it, v:null}); }
+      else rows.push({it:it, v:Number(v)});
+    });
+    rows.sort(function(a,b){
+      if(a.v == null && b.v == null) return a.it.name.localeCompare(b.it.name, "ko");
+      if(a.v == null) return 1;
+      if(b.v == null) return -1;
+      return b.v - a.v;
+    });
+    var html = rows.filter(function(r){ return r.v != null; }).map(function(r){
+      var tag = r.it.__closing ? " · 관심" : "";
+      var name = r.it.name + tag;
+      var pct = Math.max(1.5, Math.min(100, r.v / scaleMax * 100));
+      var delta = r.v - 7600;
+      var dCls = delta >= 0 ? "up" : "";
+      var sign = delta >= 0 ? "+" : "−";
+      return '<div class="barRow' + (r.it.id === "newemtech" ? "" : "") + '">' +
+        '<div class="barHead"><span class="barName" title="' + esc(name) + '">' + esc(name) + '</span>' +
+        '<span class="barVal num">' + won(r.v) + '<i class="' + dCls + '">' + sign + Math.abs(delta).toLocaleString("ko-KR") + '</i></span></div>' +
+        '<div class="barTrack">' +
+          (basis === "est" ? '<span class="band" style="left:76%;width:4%"></span>' : '<span class="band" style="left:76%;width:4%"></span>') +
+          '<span class="barFill" style="width:' + pct.toFixed(2) + '%"></span>' +
+        '</div></div>';
+    }).join("");
+    var missNames = rows.filter(function(r){ return r.v == null; }).map(function(r){ return r.it.name + (r.it.__closing ? "·관심" : ""); });
+    if(missNames.length){
+      html += '<p class="chartMissing"><b>자료 없음 ' + missNames.length + '곳</b> · ' + esc(missNames.join(", ")) + '</p>';
+    }
+    document.getElementById("salaryChart").innerHTML = html;
+
+    var vals = rows.filter(function(r){ return r.v != null; }).map(function(r){ return r.v; });
+    var top = vals.length ? Math.max.apply(null, vals) : null;
+    var over = vals.filter(function(v){ return v >= 7600; }).length;
+    var note;
+    if(!vals.length){
+      note = "이 묶음에는 연봉 자료가 없습니다.";
+    } else {
+      note = (basis === "est" ? "대리 5년차 추정" : "회사 평균") + " " + vals.length + "곳 · " +
+        "현재 7,600만 이상 <b>" + over + "곳</b> · 최고 <b>" + won(top) + "</b> <span class=\"nw\">(" +
+        (top >= 7600 ? "+" : "−") + Math.abs(top - 7600).toLocaleString("ko-KR") + "만)</span>";
+    }
+    document.getElementById("salaryNote").innerHTML = note;
+    Array.prototype.forEach.call(document.querySelectorAll("#salaryBasis button"), function(b){
+      b.classList.toggle("is-on", b.getAttribute("data-basis") === basis);
+    });
+  }
+
+  function renderCommuteChart(){
+    var items = compareItems();
+    var scaleMax = 175;
+    var rows = [], missing = 0;
+    items.forEach(function(it){
+      if(it.car == null){ missing++; rows.push({it:it, v:null}); }
+      else rows.push({it:it, v:Number(it.car)});
+    });
+    rows.sort(function(a,b){
+      if(a.v == null && b.v == null) return a.it.name.localeCompare(b.it.name, "ko");
+      if(a.v == null) return 1;
+      if(b.v == null) return -1;
+      return a.v - b.v;
+    });
+    var html = rows.filter(function(r){ return r.v != null; }).map(function(r){
+      var tag = r.it.__closing ? " · 관심" : "";
+      var name = r.it.name + tag;
+      var pct = Math.max(1.5, Math.min(100, r.v / scaleMax * 100));
+      var delta = r.v - 100;
+      var cls = delta > 0 ? "up" : "down";
+      var sign = delta > 0 ? "+" : "−";
+      return '<div class="barRow">' +
+        '<div class="barHead"><span class="barName" title="' + esc(name) + '">' + esc(name) + '</span>' +
+        '<span class="barVal num">' + mins(r.v) + '<i class="' + cls + '">' + sign + Math.abs(delta) + '</i></span></div>' +
+        '<div class="barTrack">' +
+          '<span class="baseLine" style="left:57.14%"></span>' +
+          '<span class="barFill" style="width:' + pct.toFixed(2) + '%"></span>' +
+        '</div></div>';
+    }).join("");
+    var missNames = rows.filter(function(r){ return r.v == null; }).map(function(r){ return r.it.name + (r.it.__closing ? "·관심" : ""); });
+    if(missNames.length){
+      html += '<p class="chartMissing"><b>조회 안 됨 ' + missNames.length + '곳</b> · ' + esc(missNames.join(", ")) + '</p>';
+    }
+    document.getElementById("commuteChart").innerHTML = html;
+
+    var vals = rows.filter(function(r){ return r.v != null; }).map(function(r){ return r.v; });
+    var nearer = vals.filter(function(v){ return v < 100; }).length;
+    var farther = vals.filter(function(v){ return v > 100; }).length;
+    document.getElementById("commuteNote").innerHTML =
+      "확인 <b>" + vals.length + "곳</b> · 현 직장보다 가까운 곳 <b>" + nearer + "곳</b>, 먼 곳 <b>" + farther + "곳</b>";
+    Array.prototype.forEach.call(document.querySelectorAll("#scopeChips .chip"), function(c){
+      c.classList.toggle("is-on", c.getAttribute("data-scope") === state.scope);
+    });
+  }
+
+  function renderCompare(){ renderSalaryChart(); renderCommuteChart(); }
+
+  function renderAll(){ renderSummary(); renderList(); renderClosing(); renderCompare(); }
+
+  /* ---------------- 탭 ---------------- */
+  function setTab(tab){
+    state.tab = tab;
+    ssSet("jobboard_tab", tab);
+    ["list","closing","compare"].forEach(function(t){
+      var panel = document.getElementById("panel-" + t);
+      var btn = document.querySelector('.tab[data-tab="' + t + '"]');
+      var on = (t === tab);
+      if(panel) panel.hidden = !on;
+      if(btn){ btn.classList.toggle("is-on", on); btn.setAttribute("aria-selected", on ? "true" : "false"); }
+    });
+    if(tab === "compare") renderCompare();
+  }
+
+  /* ---------------- 시트 ---------------- */
+  var currentId = null;
+  var memoDirty = false;
+
+  function factsHTML(it){
+    var rows = [];
+    function add(k, v){ if(v) rows.push("<dt>" + k + "</dt><dd>" + v + "</dd>"); }
+    if(it.source || it.date) add("지원", esc([it.source, it.date ? mdy(it.date) + " 지원" : ""].filter(Boolean).join(" · ")));
+    if(it.place) add("근무지", esc(it.place));
+    if(it.car != null) add("자차", esc(mins(it.car)) + (it.transit != null ? '<span class="sub">대중교통 ' + esc(mins(it.transit)) + '</span>' : ""));
+    else if(it.transit != null) add("대중교통", esc(mins(it.transit)));
+    if(it.est != null) add("대리 추정", esc(won(it.est)));
+    if(it.avg != null) add("회사 평균", esc(won(it.avg)) + (it.avgBasis ? '<span class="sub">' + esc(it.avgBasis) + "</span>" : ""));
+    if(it.post != null) add("공고 표시", esc(won(it.post)));
+    if(it.note) add("조사 메모", esc(it.note));
+    return rows.length ? rows.join("") : "<dt>정보</dt><dd>아직 정리된 정보가 없어요.</dd>";
+  }
+
+  function openSheet(id){
+    var it = appliedAll().filter(function(x){ return x.id === id; })[0];
+    if(!it) return;
+    currentId = id;
+    memoDirty = false;
+    document.getElementById("sheetTitle").textContent = it.name;
+    document.getElementById("sheetSub").textContent = it.title || "직무 정보 없음";
+    document.getElementById("sheetFacts").innerHTML = factsHTML(it);
+
+    var s = statusOf(it);
+    document.getElementById("statusGrid").innerHTML = STATUSES.map(function(st, i){
+      return '<button class="sBtn' + (st === s ? " is-on" : "") + '" type="button" data-s="' + i + '" data-status="' + esc(st) + '">' + esc(st) + "</button>";
+    }).join("");
+
+    var memo = document.getElementById("memoInput");
+    memo.value = memoOf(it);
+    document.getElementById("saveHint").textContent = memoOf(it) ? "저장된 메모 있음" : "";
+
+    var del = document.getElementById("deleteWrap");
+    if(it.custom){
+      del.innerHTML = '<button class="delBtn" type="button" id="delBtn">이 기업 삭제</button>';
+      document.getElementById("delBtn").addEventListener("click", function(){ deleteCustom(id); });
+    } else {
+      del.innerHTML = "";
+    }
+    document.getElementById("sheetWrap").hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeSheet(){
+    if(currentId && memoDirty) saveMemo(false);
+    document.getElementById("sheetWrap").hidden = true;
+    document.body.style.overflow = "";
+    currentId = null;
+    memoDirty = false;
+  }
+
+  function setStatus(st){
+    if(!currentId) return;
+    lsSet(KEY.status(currentId), st);
+    Array.prototype.forEach.call(document.querySelectorAll("#statusGrid .sBtn"), function(b){
+      b.classList.toggle("is-on", b.getAttribute("data-status") === st);
+    });
+    renderAll();
+    toast('상태를 "' + st + '"(으)로 저장했어요');
+  }
+
+  function saveMemo(showToast){
+    if(!currentId) return;
+    var v = document.getElementById("memoInput").value.trim();
+    if(v) lsSet(KEY.memo(currentId), v);
+    else lsDel(KEY.memo(currentId));
+    memoDirty = false;
+    document.getElementById("saveHint").textContent = v ? "메모 저장됨" : "메모 지움";
+    renderAll();
+    if(showToast !== false) toast(v ? "메모를 저장했어요" : "메모를 비웠어요");
+  }
+
+  function deleteCustom(id){
+    var list = getCustom().filter(function(x){ return x.id !== id; });
+    setCustom(list);
+    lsDel(KEY.status(id));
+    lsDel(KEY.memo(id));
+    closeSheet();
+    renderAll();
+    toast("목록에서 삭제했어요");
+  }
+
+  /* ---------------- 추가 시트 ---------------- */
+  function openAdd(){
+    document.getElementById("formErr").hidden = true;
+    var d = document.getElementById("fDate");
+    if(!d.value) d.value = todayISO();
+    document.getElementById("addWrap").hidden = false;
+    document.body.style.overflow = "hidden";
+    setTimeout(function(){ document.getElementById("fName").focus(); }, 120);
+  }
+  function closeAdd(){
+    document.getElementById("addWrap").hidden = true;
+    document.body.style.overflow = "";
+  }
+  function addCompany(){
+    var name = document.getElementById("fName").value.trim();
+    if(!name){
+      document.getElementById("formErr").hidden = false;
+      document.getElementById("fName").focus();
+      return;
+    }
+    var carV = document.getElementById("fCar").value.trim();
+    var salV = document.getElementById("fSalary").value.trim();
+    var item = {
+      id: "custom-" + Date.now().toString(36),
+      name: name,
+      title: document.getElementById("fTitle").value.trim(),
+      source: document.getElementById("fSource").value.trim(),
+      date: document.getElementById("fDate").value || todayISO(),
+      place: document.getElementById("fPlace").value.trim(),
+      area: "",
+      car: carV === "" ? null : Number(carV),
+      est: salV === "" ? null : Number(salV),
+      avg: null,
+      note: ""
+    };
+    var list = getCustom();
+    list.push(item);
+    setCustom(list);
+
+    ["fName","fTitle","fSource","fPlace","fCar","fSalary"].forEach(function(id){ document.getElementById(id).value = ""; });
+    document.getElementById("fDate").value = todayISO();
+    closeAdd();
+    state.filter = "all";
+    ssSet("jobboard_filter", "all");
+    renderAll();
+    setTab("list");
+    toast(name + " 추가했어요. 카드를 눌러 메모를 남겨 보세요.");
+  }
+
+  /* ---------------- 이벤트 ---------------- */
+  document.getElementById("tabs") && null;
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(btn){
+    btn.addEventListener("click", function(){ setTab(btn.getAttribute("data-tab")); });
+  });
+
+  document.getElementById("filterChips").addEventListener("click", function(e){
+    var b = e.target.closest(".chip");
+    if(!b) return;
+    state.filter = b.getAttribute("data-filter");
+    ssSet("jobboard_filter", state.filter);
+    renderList();
+  });
+
+  document.getElementById("sortSel").addEventListener("change", function(e){
+    state.sort = e.target.value;
+    ssSet("jobboard_sort", state.sort);
+    renderList();
+  });
+
+  document.getElementById("list").addEventListener("click", function(e){
+    var row = e.target.closest(".row");
+    if(row) openSheet(row.getAttribute("data-id"));
+  });
+
+  document.getElementById("scopeChips").addEventListener("click", function(e){
+    var b = e.target.closest(".chip");
+    if(!b) return;
+    state.scope = b.getAttribute("data-scope");
+    ssSet("jobboard_scope", state.scope);
+    renderCompare();
+  });
+
+  document.getElementById("salaryBasis").addEventListener("click", function(e){
+    var b = e.target.closest("button");
+    if(!b) return;
+    state.basis = b.getAttribute("data-basis");
+    ssSet("jobboard_basis", state.basis);
+    renderSalaryChart();
+  });
+
+  document.getElementById("memoInput").addEventListener("input", function(){
+    memoDirty = true;
+    document.getElementById("saveHint").textContent = "저장 안 됨";
+  });
+  document.getElementById("memoSave").addEventListener("click", function(){ saveMemo(true); });
+
+  document.getElementById("statusGrid").addEventListener("click", function(e){
+    var b = e.target.closest(".sBtn");
+    if(!b) return;
+    setStatus(b.getAttribute("data-status"));
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("#sheetWrap [data-close]"), function(el){
+    el.addEventListener("click", closeSheet);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#addWrap [data-closeadd]"), function(el){
+    el.addEventListener("click", closeAdd);
+  });
+  document.getElementById("addBtn").addEventListener("click", openAdd);
+  document.getElementById("addSave").addEventListener("click", addCompany);
+
+  document.addEventListener("keydown", function(e){
+    if(e.key !== "Escape") return;
+    if(!document.getElementById("addWrap").hidden){ closeAdd(); return; }
+    if(!document.getElementById("sheetWrap").hidden){ closeSheet(); }
+  });
+
+  ["fName","fTitle","fSource","fPlace","fCar","fSalary"].forEach(function(id){
+    document.getElementById(id).addEventListener("keydown", function(e){
+      if(e.key === "Enter"){ e.preventDefault(); addCompany(); }
+    });
+  });
+
+  /* ---------------- 시작 ---------------- */
+  renderAll();
+  setTab(state.tab);
+})();
+</script>
+</body>
+</html>
