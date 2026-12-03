@@ -647,6 +647,7 @@
   "use strict";
 
   /* ---------------- 데이터 ---------------- */
+  /* 출퇴근은 2026-12-03부터 자차 기준으로 통일. transit 값은 조사 기록으로만 남겨 두고 화면에는 쓰지 않는다. */
   var BASE = [
     {id:"battek", name:"바텍", title:"생산관리 (동탄)", source:"리멤버", date:"2026-11-28", area:"동탄",
      place:"경기 화성시 동탄구 삼성1로2길 13", car:30, transit:44, est:5047, avg:5584, avgBasis:"2025 사업보고서",
@@ -675,11 +676,11 @@
     {id:"cosmax", name:"코스맥스비티아이", title:"품질팀", source:"리멤버", date:"2026-11-19", area:"평택",
      place:"경기 평택시 청북읍 고렴산단로 106", car:57, transit:243, est:6337, avg:9932, avgBasis:"2025 사업보고서",
      status:"이력서 열람",
-     note:"20곳 중 연봉 최고(공시 평균 9,932만). 12/3 리멤버에서 열람 확인. 다만 대중교통 사실상 불가, 2024년 대비 평균 -10.2%."},
+     note:"20곳 중 연봉 최고(공시 평균 9,932만). 12/3 리멤버에서 열람 확인. 다만 2024년 대비 평균 -10.2%."},
     {id:"celltrion", name:"셀트리온스킨큐어", title:"뷰티브랜드 SCM(구매)", source:"리멤버", date:"2026-11-19", area:"서초",
      place:"서울 서초구 강남대로 601", car:96, transit:93, est:4492, avg:4931, avgBasis:"2025 사업보고서",
      status:"접수 완료",
-     note:"성과급 비중이 큰 회사라 총보상 기준. 자차 96분·대중교통 93분."},
+     note:"성과급 비중이 큰 회사라 총보상 기준. 자차 96분."},
     {id:"prosearch", name:"프로써치코리아", title:"R&D·품질·생산 오퍼레이션 컨설턴트", source:"리멤버", date:"2026-11-19", area:"강남",
      place:"서울 강남구 테헤란로 333", car:90, transit:81, est:null, avg:5467, avgBasis:"인크루트·공공데이터",
      status:"접수 완료",
@@ -727,7 +728,7 @@
     {id:"hansol", name:"한솔아이원스", title:"ASML사업팀 (생산기술)", source:"", date:"2026-11-19", area:"안성",
      place:"경기 안성시 고삼면 안성대로 2061", car:50, transit:292, est:5705, avg:6462, avgBasis:"2025 사업보고서",
      status:"불합격/취소",
-     note:"11/23 불합격. 대중교통은 배차 대기로 사실상 불가."}
+     note:"11/23 불합격. 자차 50분으로 통근은 가능한 거리."}
   ];
 
   var CLOSING = [
@@ -780,13 +781,13 @@
      link:"https://career.rememberapp.co.kr/job/posting/323347"},
     {id:"sweetbio", name:"스위트바이오", title:"생산관리자 (계약직, 그릭데이)", closes:null,
      place:"세종 전의면 미래산단4로 105 (그릭데이 공장)", car:87, transit:270, est:3693, avg:3993, avgBasis:"국민연금 60명",
-     tags:[{t:"리멤버 제안", c:"good"},{t:"5~7년 차", c:"good"},{t:"3개월 계약직", c:"bad"},{t:"대중교통 4시간30분", c:"bad"}],
-     note:"리멤버가 제안한 곳. 식품 생산관리 5~7년 요건은 맞지만 대리 추정 3,693만으로 현재의 절반 수준이고 3개월 계약직 후 전환 심사. 세종 공장이라 자차 87분·대중교통 4시간30분.",
+     tags:[{t:"리멤버 제안", c:"good"},{t:"5~7년 차", c:"good"},{t:"3개월 계약직", c:"bad"},{t:"자차 87분", c:"bad"}],
+     note:"리멤버가 제안한 곳. 식품 생산관리 5~7년 요건은 맞지만 대리 추정 3,693만으로 현재의 절반 수준이고 3개월 계약직 후 전환 심사. 세종 공장이라 자차 87분.",
      link:"https://career.rememberapp.co.kr/job/posting/349550"},
     {id:"itgreen", name:"잇그린", title:"품질관리 및 생산성개선 관리자", closes:null,
      place:"서울 강남구 봉은사로24길 46 (강남 세척센터)", car:78, transit:122, est:3379, avg:3746, avgBasis:"국민연금 48명",
      tags:[{t:"리멤버 제안", c:"good"},{t:"5년 이상", c:"good"},{t:"세척센터 현장", c:"warn"},{t:"6개월 수습", c:"warn"}],
-     note:"리멤버가 제안한 곳. 다회용기 세척센터 품질·생산성 개선으로 현장 근무·센터 간 출장·주말 행사 대응이 필요. 대리 추정 3,379만, 자차 78분·대중교통 122분.",
+     note:"리멤버가 제안한 곳. 다회용기 세척센터 품질·생산성 개선으로 현장 근무·센터 간 출장·주말 행사 대응이 필요. 대리 추정 3,379만, 자차 78분.",
      link:"https://career.rememberapp.co.kr/job/posting/352320"},
     {id:"vitamed", name:"비타메디컬", title:"글로벌 SCM (Junior Position)", closes:null,
      place:"서울 강남구 (공고 표기 · 상세 주소 미확인)", car:81, transit:113, est:null, avg:null, postTxt:"6,000~8,000만",
@@ -1171,8 +1172,7 @@
     function add(k, v){ if(v) rows.push("<dt>" + k + "</dt><dd>" + v + "</dd>"); }
     if(it.source || it.date) add("지원", esc([it.source, it.date ? mdy(it.date) + " 지원" : ""].filter(Boolean).join(" · ")));
     if(it.place) add("근무지", esc(it.place));
-    if(it.car != null) add("자차", esc(mins(it.car)) + (it.transit != null ? '<span class="sub">대중교통 ' + esc(mins(it.transit)) + '</span>' : ""));
-    else if(it.transit != null) add("대중교통", esc(mins(it.transit)));
+    add("자차", it.car == null ? "미확인" : esc(mins(it.car)));
     if(it.est != null) add("대리 추정", esc(won(it.est)));
     if(it.avg != null) add("회사 평균", esc(won(it.avg)) + (it.avgBasis ? '<span class="sub">' + esc(it.avgBasis) + "</span>" : ""));
     if(it.post != null) add("공고 표시", esc(won(it.post)));
