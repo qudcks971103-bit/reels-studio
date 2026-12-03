@@ -255,7 +255,7 @@
   .closingList{display:grid;gap:10px}
   .closeCard{
     background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:14px;box-shadow:var(--shadow);
+    padding:14px;box-shadow:var(--shadow);cursor:pointer;
   }
   .closeCard.is-today{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad) inset}
   .closeTop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
@@ -285,6 +285,28 @@
     display:inline-flex;align-items:center;gap:4px;text-decoration:none;
     font-size:12px;font-weight:800;color:var(--accent);
     border:1px solid var(--accent);border-radius:9px;padding:7px 11px;
+  }
+
+  /* ---------- 리뷰(블라인드·잡플래닛) ---------- */
+  .revChips{display:inline-flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+  .revChip{
+    font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px;
+    background:var(--violet-soft);color:var(--violet);white-space:nowrap;
+  }
+  .revWrap{display:grid;gap:8px;margin:0 0 16px}
+  .revLabel{margin:0 0 1px;font-size:12px;font-weight:800;color:var(--muted)}
+  .revBox{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--card2)}
+  .revTop{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .revName{font-size:12.5px;font-weight:800;color:var(--text)}
+  .revName small{font-size:10.5px;font-weight:700;color:var(--muted);margin-left:4px}
+  .revScore{font-size:14px;font-weight:800;color:var(--accent);white-space:nowrap}
+  .revScore.none{font-size:11.5px;font-weight:700;color:var(--muted)}
+  .revSub{margin:3px 0 0;font-size:10.5px;font-weight:700;color:var(--muted)}
+  .revBody{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--text2)}
+  .revLink{
+    display:inline-flex;align-items:center;gap:3px;margin-top:8px;text-decoration:none;
+    font-size:11.5px;font-weight:800;color:var(--accent);
+    border:1px solid var(--accent);border-radius:8px;padding:5px 9px;
   }
 
   /* ---------- compare ---------- */
@@ -506,7 +528,7 @@
     </section>
 
     <section id="panel-closing" class="panel" hidden>
-      <p class="panelLead" id="closingLead">12/6(일) 마감 4곳 — BGF에코머티리얼즈만 <b>23:00</b> 마감입니다. 도루코는 12/27, 나머지는 채용 시 마감.</p>
+      <p class="panelLead" id="closingLead">12/6(일) 마감 4곳 — BGF에코머티리얼즈만 <b>23:00</b> 마감입니다. 도루코는 12/27, 한섬은 12/31, 나머지는 채용 시 마감.</p>
       <div class="closingList" id="closingList"></div>
     </section>
 
@@ -550,7 +572,7 @@
 
   <footer class="foot">
     <a class="promptLink" href="prompt:이직지원현황판에 새로 추가한 기업 연봉이랑 출퇴근 시간 조사해 줘">새로 추가한 기업 연봉·출퇴근 조사 맡기기</a>
-    <p class="fineprint"><span id="footCount">지원 20곳</span> · 관심 공고 <span id="footClosing">12곳</span> · 2026-12-03 조사분<br>연봉은 대리 5년차 추정 또는 회사 평균이며 실제 제안액과 다를 수 있어요.</p>
+    <p class="fineprint"><span id="footCount">지원 20곳</span> · 관심 공고 <span id="footClosing">13곳</span> · 2026-12-03 조사분<br>연봉은 대리 5년차 추정 또는 회사 평균이며 실제 제안액과 다를 수 있어요.</p>
   </footer>
 </div>
 
@@ -567,11 +589,12 @@
     </div>
     <div class="sheetBody">
       <dl class="facts" id="sheetFacts"></dl>
-      <div class="field">
+      <div class="revWrap" id="sheetReviews"></div>
+      <div class="field" id="statusField">
         <span class="flabel">진행 상태</span>
         <div class="statusGrid" id="statusGrid"></div>
       </div>
-      <div class="field">
+      <div class="field" id="memoField">
         <span class="flabel">메모</span>
         <textarea id="memoInput" rows="4" placeholder="면접 후기, 처우 확인한 내용, 연락 온 일정 등을 적어 두세요."></textarea>
         <div class="memoRow">
@@ -773,27 +796,66 @@
      place:"경기 용인시 처인구 경안천로 350 (용인사업장)", car:39, transit:95, est:6266, avg:8519, avgBasis:"2025 사업보고서",
      tags:[{t:"경력 2~4년", c:"bad"},{t:"자차 39분", c:"good"},{t:"사택 지원", c:"good"}],
      note:"품질보증 직무(생산관리 아님). 자격이 경력 2~4년이라 5년 차는 상한 초과 — 인사팀 확인 필요. 이공계 전공 요건(동물자원과학 인정 여부)도 확인. 같은 상시채용에 채용전환형 인턴(3개월·경력 무관)도 열려 있음. 잡조로 대리 6,266만·평균 8,519만.",
+     blind:{score:3.6, count:224, rec:72, wlb:4.7, culture:2.7,
+       summary:"워라밸 4.7로 최상위·급여복지 3.7. '정시 퇴근·PC오프·3끼 제공' 호평이 많고, 단점은 커리어 2.8·경영진 2.5와 '조용하고 보수적인 분위기'.",
+       url:"https://www.teamblind.com/kr/company/%EB%8F%84%EB%A3%A8%EC%BD%94/reviews"},
+     jobplanet:{score:3.1, count:194, rec:56, ceo:48,
+       summary:"워라밸 4.0·복지/급여 3.2가 높고 사내문화 2.5·승진 2.9·경영진 2.4가 낮음. 개별 후기 본문은 멤버십 잠금.",
+       url:"https://www.jobplanet.co.kr/companies/86716/reviews/%EB%8F%84%EB%A3%A8%EC%BD%94"},
      link:"https://dorco.recruiter.co.kr/career/jobs/127718"},
     {id:"indongfn", name:"인동에프엔", title:"생산MD_대리급 (생산개발본부)", closes:null,
      place:"서울 서초구 남부순환로 2477 GS건설 서초타워", car:68, transit:89, est:5342, avg:5838, avgBasis:"국민연금 358명",
      tags:[{t:"리멤버 제안", c:"good"},{t:"경력 4~8년", c:"good"},{t:"패션 생산MD", c:"warn"}],
      note:"리멤버가 제안한 곳. 여성복 생산·해외생산(MDP)·부자재 구매·품질 총괄로, 식품 생산관리와 업종이 다름(동종 패션 경력 우대). 잡조로 대리 5,342만으로 현재보다 2,200만 이상 낮음.",
+     blind:{score:3.1, count:175, rec:64, wlb:3.7, benefit:3.8,
+       summary:"블라인드 표기는 '인동FN'. 급여·복지 3.8, 워라밸 3.7(현금 복지·수·금 4:30 퇴근). 단점은 사내문화 2.7·경영진 2.4로 '수직적 문화·오너 회사·정치질' 지적.",
+       url:"https://www.teamblind.com/kr/company/%EC%9D%B8%EB%8F%99FN/reviews"},
+     jobplanet:{score:2.5, count:449, rec:35, ceo:41,
+       summary:"복지/급여 3.3·워라밸 3.0은 보통이나 사내문화 2.1·경영진 1.9, 성장 가능성 16%로 낮음. 본문은 멤버십 잠금.",
+       url:"https://www.jobplanet.co.kr/companies/58129/reviews/%EC%9D%B8%EB%8F%99%EC%97%90%ED%94%84%EC%97%94"},
      link:"https://career.rememberapp.co.kr/job/posting/323347"},
     {id:"sweetbio", name:"스위트바이오", title:"생산관리자 (계약직, 그릭데이)", closes:null,
      place:"세종 전의면 미래산단4로 105 (그릭데이 공장)", car:87, transit:270, est:3693, avg:3993, avgBasis:"국민연금 60명",
      tags:[{t:"리멤버 제안", c:"good"},{t:"5~7년 차", c:"good"},{t:"3개월 계약직", c:"bad"},{t:"자차 87분", c:"bad"}],
      note:"리멤버가 제안한 곳. 식품 생산관리 5~7년 요건은 맞지만 대리 추정 3,693만으로 현재의 절반 수준이고 3개월 계약직 후 전환 심사. 세종 공장이라 자차 87분.",
+     blind:{score:3.3, count:19, rec:null, wlb:3.0, benefit:2.4,
+       summary:"리뷰 19건으로 적음. 유연근무·슬랙·자사몰 포인트는 호평, '야근 보상 없음·3개월 수습 후 정규직 전환 반반·텃세' 지적.",
+       url:"https://www.teamblind.com/kr/company/%EC%8A%A4%EC%9C%84%ED%8A%B8%EB%B0%94%EC%9D%B4%EC%98%A4/reviews"},
+     jobplanet:{score:2.6, count:74, rec:36, ceo:51,
+       summary:"복지/급여 2.6·사내문화 2.4·승진 2.4·경영진 2.5로 전반 낮움. 워라밸 2.9. 본문은 멤버십 잠금.",
+       url:"https://www.jobplanet.co.kr/companies/379056/reviews/%EC%8A%A4%EC%9C%84%ED%8A%B8%EB%B0%94%EC%9D%B4%EC%98%A4"},
      link:"https://career.rememberapp.co.kr/job/posting/349550"},
     {id:"itgreen", name:"잇그린", title:"품질관리 및 생산성개선 관리자", closes:null,
      place:"서울 강남구 봉은사로24길 46 (강남 세척센터)", car:78, transit:122, est:3379, avg:3746, avgBasis:"국민연금 48명",
      tags:[{t:"리멤버 제안", c:"good"},{t:"5년 이상", c:"good"},{t:"세척센터 현장", c:"warn"},{t:"6개월 수습", c:"warn"}],
      note:"리멤버가 제안한 곳. 다회용기 세척센터 품질·생산성 개선으로 현장 근무·센터 간 출장·주말 행사 대응이 필요. 대리 추정 3,379만, 자차 78분.",
+     blind:{score:2.5, count:8, rec:null, wlb:2.8, benefit:2.1,
+       summary:"리뷰 8건으로 적고 1~2점이 63%. '월요일 오후 출근 4.5일제'만 장점, 급여·복지 2.1로 최저 수준·연봉 동결·복지 축소 지적.",
+       url:"https://www.teamblind.com/kr/company/%EC%9E%87%EA%B7%B8%EB%A6%B0/reviews"},
+     jobplanet:{score:2.5, count:49, rec:39, ceo:39,
+       summary:"워라밸 2.3·복지/급여 2.3·경영진 2.3·사내문화 2.5. 성장 가능성 37%. 본문은 멤버십 잠금.",
+       url:"https://www.jobplanet.co.kr/companies/394175/reviews/%EC%9E%87%EA%B7%B8%EB%A6%B0"},
      link:"https://career.rememberapp.co.kr/job/posting/352320"},
     {id:"vitamed", name:"비타메디컬", title:"글로벌 SCM (Junior Position)", closes:null,
      place:"서울 강남구 (공고 표기 · 상세 주소 미확인)", car:81, transit:113, est:null, avg:null, postTxt:"6,000~8,000만",
      tags:[{t:"공고 연봉 6~8천", c:"good"},{t:"생산관리 아님", c:"warn"},{t:"경력 무관", c:"warn"}],
      note:"리멤버 '지원 중인 공고'에 남아 있던 건(미제출). 공고에 연봉 6,000~8,000만을 적은 유일한 곳이지만 직무는 글로벌 SCM(수출입·물류)이고 'Junior Position', 2024년 설립 8명 규모 벤처.",
-     link:"https://career.rememberapp.co.kr/job/posting/308708"}
+     blind:{score:null, count:0, summary:"블라인드에 기업 페이지가 없어 평점·리뷰가 없음(미등록).", url:null},
+     jobplanet:{score:null, count:0, summary:"잡플래닛 기업 정보가 없어 평점·리뷰가 없음(미등록).", url:null},
+     link:"https://career.rememberapp.co.kr/job/posting/308708"},
+
+    /* ---- 2026-12-03 추가: 한섬 ---- */
+    {id:"handsome", name:"한섬", title:"생산관리팀 니트 생산 (3~7년)", closes:"2026-12-31T22:00",
+     place:"서울 강남구 도산대로 523 한섬빌딩 (청담역 800m)", car:80, transit:null, est:6933, avg:7790, avgBasis:"2025 사업보고서",
+     tags:[{t:"경력 3~7년", c:"good"},{t:"전공·업종 제한 없음", c:"good"},{t:"자차 80분", c:"good"},{t:"니트 생산·QC", c:"warn"}],
+     note:"담당 브랜드 니트 생산관리(시즌 일정·납기·협력사·QC). 4년제졸·경력 3~7년이면 전공·업종 제한 없고 패션사 경험은 우대. 잡조로 대리 6,933만으로 현재보다 700~1,100만 낮음. 사람인 55728712·홈페이지 지원.",
+     blind:{score:2.8, count:633, rec:45, wlb:3.1, culture:2.1,
+       summary:"워라밸 3.1·커리어 3.0이나 사내문화 2.1·경영진 2.1. '부서바이부서·의사결정 느림', '고인물·저연차 대거 퇴사' 지적과 '워라밸 보장' 호평이 함께 나옴.",
+       url:"https://www.teamblind.com/kr/company/%ED%95%9C%EC%84%AC/reviews"},
+     jobplanet:{score:2.8, count:789, rec:43, ceo:42,
+       summary:"복지/급여 3.0·워라밸 2.8, 사내문화 2.4·승진 2.5·경영진 2.3. 성장 가능성 19%. 본문은 멤버십 잠금.",
+       url:"https://www.jobplanet.co.kr/companies/48302/reviews/%ED%95%9C%EC%84%AC"},
+     link:"https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=55728712"}
   ];
 
   var STATUSES = ["접수 완료","이력서 열람","서류 합격","면접","최종 합격","불합격/취소"];
@@ -925,7 +987,7 @@
       var todayCnt = CLOSING.filter(function(c){ return c.closes && closeInfo(c.closes).cls === "is-today"; }).length;
       var soon = CLOSING.filter(function(c){ return c.closes && closeInfo(c.closes).cls === "is-soon"; }).length;
       var rolling = CLOSING.filter(function(c){ return !c.closes; }).length;
-      lead.innerHTML = '12/6(일) 마감 4곳 — BGF에코머티리얼즈만 <b>23:00</b> 마감입니다. 도루코는 <b>12/27</b>, 나머지 ' + rolling + '곳은 채용 시 마감.' +
+      lead.innerHTML = '12/6(일) 마감 4곳 — BGF에코머티리얼즈만 <b>23:00</b> 마감입니다. 도루코는 <b>12/27</b>, 한섬은 <b>12/31</b>, 나머지 ' + rolling + '곳은 채용 시 마감.' +
         (todayCnt ? ' <b>오늘 마감 ' + todayCnt + '곳</b>.' : '') +
         (soon ? ' 마감 임박 ' + soon + '곳.' : '');
     }
@@ -968,7 +1030,7 @@
     return '<button class="row" type="button" data-id="' + esc(it.id) + '">' +
         '<span class="dot" data-s="' + si + '"></span>' +
         '<div class="rowMain">' +
-          '<div class="rowTop"><h3>' + esc(it.name) + '</h3><span class="badge" data-s="' + si + '">' + esc(s) + '</span></div>' +
+          '<div class="rowTop"><h3>' + esc(it.name) + '</h3><span class="badge" data-s="' + si + '">' + esc(s) + '</span>' + revChipsHTML(it) + '</div>' +
           (it.title ? '<p class="rowJob">' + esc(it.title) + '</p>' : '') +
           '<p class="rowMeta">' + esc(meta.join(" · ")) + '</p>' +
           noteHTML +
@@ -1008,9 +1070,9 @@
     var salTxt = c.est != null ? won(c.est) + " <span style=\"font-weight:600;opacity:.7\">대리 추정</span>" : (c.avg != null ? won(c.avg) + " <span style=\"font-weight:600;opacity:.7\">평균</span>" : (c.postTxt ? '<span style=\"font-weight:700\">' + esc(c.postTxt) + '</span> <span style=\"font-weight:600;opacity:.7\">공고 표시</span>' : "연봉 미확인"));
     var carTxt = c.car == null ? "출퇴근 미조회" : "자차 " + mins(c.car);
     var link = c.link ? '<a class="linkBtn" href="' + esc(c.link) + '" target="_blank" rel="noopener">공고 열기 ↗</a>' : "";
-    return '<article class="closeCard' + (ci.cls === "is-today" ? " is-today" : "") + '">' +
+    return '<article class="closeCard' + (ci.cls === "is-today" ? " is-today" : "") + '" data-id="' + esc(c.id) + '">' +
         '<div class="closeTop">' +
-          '<div><h3>' + esc(c.name) + '</h3><p class="closeJob">' + esc(c.title) + '</p></div>' +
+          '<div><h3>' + esc(c.name) + '</h3><p class="closeJob">' + esc(c.title) + '</p>' + revChipsHTML(c) + '</div>' +
           '<span class="dday ' + ci.cls + '">' + esc(ci.d) + '</span>' +
         '</div>' +
         (c.closes ? '<p class="deadline"><span class="clock">⏰</span>' + esc(closeText(c.closes)) + ' 마감' +
@@ -1025,7 +1087,6 @@
         (link ? '<div class="closeLinks">' + link + '</div>' : '') +
       '</article>';
   }
-
   function renderClosing(){
     var list = CLOSING.slice().sort(function(a,b){
       if(!a.closes && !b.closes) return 0;
@@ -1180,14 +1241,53 @@
     return rows.length ? rows.join("") : "<dt>정보</dt><dd>아직 정리된 정보가 없어요.</dd>";
   }
 
+  /* ---------------- 리뷰(블라인드·잡플래닛) ---------------- */
+  function revChipsHTML(it){
+    var out = [];
+    if(it.blind && it.blind.score != null) out.push('<span class="revChip">블라인드 ' + it.blind.score.toFixed(1) + '</span>');
+    if(it.jobplanet && it.jobplanet.score != null) out.push('<span class="revChip">잡플래닛 ' + it.jobplanet.score.toFixed(1) + '</span>');
+    return out.length ? '<span class="revChips">' + out.join("") + '</span>' : "";
+  }
+
+  function reviewSheetHTML(it){
+    if(!it.blind && !it.jobplanet) return "";
+    function box(key, label){
+      var d = it[key];
+      if(!d) return "";
+      var has = d.score != null;
+      var score = has ? "★ " + d.score.toFixed(1) + " / 5.0" : "미집계";
+      var sub = has
+        ? (d.count ? "리뷰 " + d.count + "건" : "") + (d.rec != null ? (d.count ? " · " : "") + "추천 " + d.rec + "%" : "")
+        : "등록된 리뷰 없음";
+      return '<div class="revBox">' +
+          '<div class="revTop"><span class="revName">' + label + '</span>' +
+            '<span class="revScore' + (has ? "" : " none") + '">' + esc(score) + '</span></div>' +
+          (sub ? '<p class="revSub">' + esc(sub) + '</p>' : '') +
+          '<p class="revBody">' + esc(d.summary || "") + '</p>' +
+          (d.url ? '<a class="revLink" href="' + esc(d.url) + '" target="_blank" rel="noopener">후기 보러가기 ↗</a>' : '') +
+        '</div>';
+    }
+    return '<p class="revLabel">기업 리뷰 — 블라인드 · 잡플래닛</p>' + box("blind", "블라인드") + box("jobplanet", "잡플래닛");
+  }
+
+  function findAny(id){
+    var hit = appliedAll().filter(function(x){ return x.id === id; })[0];
+    if(hit) return hit;
+    return CLOSING.filter(function(x){ return x.id === id; })[0] || null;
+  }
+
   function openSheet(id){
-    var it = appliedAll().filter(function(x){ return x.id === id; })[0];
+    var it = findAny(id);
     if(!it) return;
+    var isClosing = !appliedAll().filter(function(x){ return x.id === id; }).length;
     currentId = id;
     memoDirty = false;
     document.getElementById("sheetTitle").textContent = it.name;
     document.getElementById("sheetSub").textContent = it.title || "직무 정보 없음";
     document.getElementById("sheetFacts").innerHTML = factsHTML(it);
+    document.getElementById("sheetReviews").innerHTML = reviewSheetHTML(it);
+    document.getElementById("statusField").hidden = isClosing;
+    document.getElementById("memoField").hidden = isClosing;
 
     var s = statusOf(it);
     document.getElementById("statusGrid").innerHTML = STATUSES.map(function(st, i){
@@ -1320,6 +1420,12 @@
   document.getElementById("list").addEventListener("click", function(e){
     var row = e.target.closest(".row");
     if(row) openSheet(row.getAttribute("data-id"));
+  });
+
+  document.getElementById("closingList").addEventListener("click", function(e){
+    if(e.target.closest("a")) return;
+    var card = e.target.closest(".closeCard");
+    if(card) openSheet(card.getAttribute("data-id"));
   });
 
   document.getElementById("scopeChips").addEventListener("click", function(e){
