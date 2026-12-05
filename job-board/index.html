@@ -176,7 +176,7 @@
     display:grid;place-items:center;flex:0 0 auto}
   .xBtn:active{background:var(--mist)}
   .pickStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--hair);
-    border:1px solid var(--hair);border-radius:12px;overflow:hidden;margin:11px 0 0}
+    border:1px solid var(--hair);border-radius:12px;overflow:hidden;margin:11px 0 0 36px}
   .pickStats>div{background:var(--paper);padding:8px 8px 9px;min-width:0}
   .pickStats dt{font-size:9px;font-weight:800;color:var(--faint);letter-spacing:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pickStats dd{margin:2px 0 0;font-size:13px;font-weight:900;letter-spacing:-.045em;line-height:1.25;
@@ -184,9 +184,9 @@
   .pickStats dd.dim{color:var(--faint);font-weight:700;font-size:11px;letter-spacing:-.02em}
   .pickStats dd small{display:block;font-size:9.5px;font-weight:700;color:var(--muted);letter-spacing:0;margin-top:1px}
   .pickStats dd.rate{font-size:10px;font-weight:800;letter-spacing:-.02em;line-height:1.45;white-space:normal;overflow:visible}
-  .pickNote{margin:9px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);font-weight:600}
+  .pickNote{margin:9px 0 0 36px;font-size:11.5px;line-height:1.55;color:var(--muted);font-weight:600}
   .pickNote b{color:var(--ink-soft);font-weight:800}
-  .pickFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+  .pickFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 0 36px}
   .due{font-size:11px;font-weight:800;color:var(--ink-soft);letter-spacing:-.01em;
     display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
   .due em{font-style:normal;font-weight:900;color:var(--muted)}
@@ -340,8 +340,8 @@
   /* ---------- 하단 고정 바 ---------- */
   .pickBar{position:fixed;left:0;right:0;bottom:0;z-index:60;
     background:var(--paper);border-top:1px solid var(--ink);
-    padding:10px 18px calc(10px + env(safe-area-inset-bottom));
-    display:flex;align-items:center;justify-content:space-between;gap:12px}
+    padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+  .pickBarIn{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .pickBar .cnt{font-size:11.5px;font-weight:800;color:var(--muted);line-height:1.35}
   .pickBar .cnt b{font-size:16px;font-weight:900;color:var(--ink);letter-spacing:-.04em;
     font-variant-numeric:tabular-nums;margin-right:1px}
@@ -411,7 +411,7 @@
     .kpiV{font-size:32px}
     .row{grid-template-columns:auto minmax(0,1fr) 240px;align-items:center;padding:14px 0}
     .stats{grid-column:3;justify-self:end;margin-top:0;flex-direction:column;gap:3px;align-items:flex-end}
-    .pickStats{grid-template-columns:repeat(4,1fr)}
+    .pickStats{grid-template-columns:repeat(4,minmax(0,148px));width:max-content;max-width:100%}
     .compareGrid{grid-template-columns:1fr 1fr;gap:14px}
     .closingList{grid-template-columns:1fr 1fr;gap:12px}
     .sheetWrap{align-items:center}
@@ -549,8 +549,10 @@
 
 <!-- 하단 고정 바 (선별함) -->
 <div class="pickBar" id="pickBar" hidden>
-  <span class="cnt"><b id="barPicked">0</b>곳 선택<em> · </em>지움 <span id="barDeleted">0</span> · 남은 <span id="barLeft">40</span></span>
-  <a class="handBtn" href="prompt:이제 이직지원현황판으로 넘겨줘">이제 이직지원현황판으로 넘겨줘 <span class="arrow">→</span></a>
+  <div class="wrap pickBarIn">
+    <span class="cnt"><b id="barPicked">0</b>곳 선택<em> · </em>지움 <span id="barDeleted">0</span> · 남은 <span id="barLeft">40</span></span>
+    <a class="handBtn" href="prompt:이제 이직지원현황판으로 넘겨줘">이제 이직지원현황판으로 넘겨줘 <span class="arrow">→</span></a>
+  </div>
 </div>
 
 <!-- 상태·메모 시트 -->
