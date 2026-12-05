@@ -1404,11 +1404,13 @@ const Battle = {
         for (let i = 0; i < px.length; i += 4) { r += px[i]; gg += px[i + 1]; bb += px[i + 2]; n++; }
         if (n) { r0 = r / n; g0 = gg / n; b0 = bb / n; }
       } catch (e) { }
-      const gnd = c.createLinearGradient(0, y1, 0, vh);
-      gnd.addColorStop(0, 'rgb(' + Math.round(r0) + ',' + Math.round(g0) + ',' + Math.round(b0) + ')');
-      gnd.addColorStop(0.5, 'rgb(' + Math.round(r0 * .55) + ',' + Math.round(g0 * .53) + ',' + Math.round(b0 * .5) + ')');
-      gnd.addColorStop(1, 'rgb(' + Math.round(r0 * .16) + ',' + Math.round(g0 * .16) + ',' + Math.round(b0 * .18) + ')');
-      c.fillStyle = gnd; c.fillRect(0, y1, vw, need);
+      const R = Math.round(r0), G = Math.round(g0), B = Math.round(b0);
+      const gnd = c.createLinearGradient(0, y1 - 14, 0, vh);
+      gnd.addColorStop(0, 'rgba(' + R + ',' + G + ',' + B + ',0)');
+      gnd.addColorStop(0.1, 'rgba(' + R + ',' + G + ',' + B + ',0.92)');
+      gnd.addColorStop(0.45, 'rgba(' + Math.round(r0 * .55) + ',' + Math.round(g0 * .53) + ',' + Math.round(b0 * .5) + ',1)');
+      gnd.addColorStop(1, 'rgba(' + Math.round(r0 * .16) + ',' + Math.round(g0 * .16) + ',' + Math.round(b0 * .18) + ',1)');
+      c.fillStyle = gnd; c.fillRect(0, y1 - 14, vw, need + 14);
     }
     /* 4) 위아래만 살짝 어둡게 (HUD 가독성) — 원작처럼 밝기를 유지한다 */
     const gr = c.createLinearGradient(0, 0, 0, vh);
