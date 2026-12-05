@@ -1573,7 +1573,8 @@ const Battle = {
     const gr = AT.grave;
     if (!gr || !IMG.mon) return;
     const r = gr.frames[fi % gr.frames.length];
-    const sc = Math.min((size - 8) / r[2], (size - 8) / r[3]);
+    /* 묘비는 몬스터보다 작게 (원작에서도 무덤 표식은 절반 남짓) */
+    const sc = Math.min((size * 0.52) / r[3], (size * 0.62) / r[2]);
     const w = r[2] * sc, h = r[3] * sc;
     g.drawImage(IMG.mon, r[0], r[1], r[2], r[3], (size - w) / 2, size - h - 4, w, h);
   },
