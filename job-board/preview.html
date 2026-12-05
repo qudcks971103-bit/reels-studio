@@ -471,8 +471,8 @@
   .srRep{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .srRepBox{border:1px solid var(--hair);border-radius:12px;padding:10px 11px;background:var(--paper)}
   .srRepBox .t{font-size:11px;font-weight:900;color:var(--muted)}
-  .srRepBox .s{margin-top:2px;font-family:var(--latin);font-size:21px;font-weight:900;letter-spacing:-.04em;line-height:1.1}
-  .srRepBox .s em{font-style:normal;font-size:10.5px;font-weight:800;color:var(--faint);margin-left:4px;letter-spacing:0}
+  .srRepBox .s{margin-top:2px;font-family:var(--latin);font-size:21px;font-weight:900;letter-spacing:-.04em;line-height:1.1;white-space:nowrap}
+  .srRepBox .c{display:block;margin-top:1px;font-size:10.5px;font-weight:800;color:var(--faint);letter-spacing:-.01em}
   .srRepBox .s.none{font-family:var(--font);font-size:12px;font-weight:800;color:var(--faint);letter-spacing:-.01em}
   .srSubs{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
   .srSub{font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:var(--mist);color:var(--ink-soft);white-space:nowrap}
@@ -756,7 +756,7 @@
     <div class="sheetTop">
       <div>
         <h2 id="searchTitle">연봉 조사</h2>
-        <p>잡조로에서 지금 받아 온 대리 추정·직급별 연봉이에요.</p>
+        <p>잡조로에서 받아 온 대리 추정·직급별 연봉이에요.</p>
       </div>
       <button class="iconBtn" data-closesearch aria-label="닫기">✕</button>
     </div>
@@ -770,7 +770,6 @@
 </div>
 
 <script>
-/* 미리보기 전용 — 백엔드 대신 미리 받아 둔 응답을 준다(검증용, 배포 전 삭제) */
 (function(){
   var FIX = {"도루코": {"blind": null, "cached": false, "links": {"blind": "https://www.teamblind.com/kr/company/%EB%8F%84%EB%A3%A8%EC%BD%94/reviews", "catch": "https://www.catch.co.kr/Comp/ReviewInfo/382655", "jobplanet": "https://www.jobplanet.co.kr/companies/86716/reviews", "saramin": "https://www.saramin.co.kr/zf_user/search/recruit?searchword=%EB%8F%84%EB%A3%A8%EC%BD%94", "zorro": "https://job.jobzorro.kr/salary/co/%EB%8F%84%EB%A3%A8%EC%BD%94/"}, "local": {"avg": 8519, "avgBasis": "2025 사업보고서", "blind": {"count": 224, "culture": 2.7, "rec": 72, "score": 3.6, "summary": "워라밸 4.7로 최상위·급여복지 3.7. '정시 퇴근·PC오프·3끼 제공' 호평이 많고, 단점은 커리어 2.8·경영진 2.5와 '조용하고 보수적인 분위기'.", "url": "https://www.teamblind.com/kr/company/%EB%8F%84%EB%A3%A8%EC%BD%94/reviews", "wlb": 4.7}, "car": 39, "cat": "closing", "closes": "2026-12-27T23:59", "est": 6266, "jobplanet": {"ceo": 48, "count": 194, "rec": 56, "score": 3.1, "summary": "워라밸 4.0·복지/급여 3.2가 높고 사내문화 2.5·승진 2.9·경영진 2.4가 낮음. 개별 후기 본문은 멤버십 잠금.", "url": "https://www.jobplanet.co.kr/companies/86716/reviews/%EB%8F%84%EB%A3%A8%EC%BD%94"}, "link": "https://dorco.recruiter.co.kr/career/jobs/127718", "name": "도루코", "note": "품질보증 직무(생산관리 아님). 자격이 경력 2~4년이라 5년 차는 상한 초과 — 인사팀 확인 필요. 이공계 전공 요건(동물자원과학 인정 여부)도 확인. 같은 상시채용에 채용전환형 인턴(3개월·경력 무관)도 열려 있음. 잡조로 대리 6,266만·평균 8,519만.", "place": "경기 용인시 처인구 경안천로 350 (용인사업장)", "title": "품질보증 (경력)", "transit": 95}, "name": "도루코", "ok": true, "q": "도루코", "shown": "도루코", "source": "live", "suggestions": [], "took_ms": 308, "via": "local", "zorro": {"age": 71, "fin": {"ni": 1164.7, "op": 1017.2, "rev": 5032.7, "source": "감사보고서", "year": "2025"}, "grades": {"성장성": {"letter": "S", "score": null}, "수익성": {"letter": "S", "score": null}, "안정성": {"letter": "S", "score": null}, "연봉": {"letter": "A+", "score": null}, "평판": {"letter": "A+", "score": 3.43}}, "name": "도루코", "rep": {"blind": {"count": 223, "score": 3.6, "subs": {"경영진": 2.5, "급여 및 복지": 3.7, "사내 문화": 2.7, "업무와 삶의 균형": 4.7, "커리어 향상": 2.7}, "url": "https://www.teamblind.com/kr/company/%EB%8F%84%EB%A3%A8%EC%BD%94/reviews"}, "catch": {"count": 31, "score": 4.1, "subs": {"경영진": 4.1, "급여&복지": 4.2, "워라밸": 4.2, "조직문화": 4.1, "커리어": 4.1}, "url": "https://www.catch.co.kr/Comp/ReviewInfo/382655"}, "date": "2026-10-22", "jobplanet": {"count": 189, "score": 3.1, "subs": {"경영진": 2.4, "복지/급여": 3.2, "사내문화": 2.5, "승진 기회": 2.8, "워라밸": 3.9}, "url": "https://www.jobplanet.co.kr/companies/86716/reviews"}}, "salary": {"allTop": 6, "avg": 8544, "avgSrc": "총보상 추정", "group": "기계·장비", "hireAvg": 5721, "industry": "톱 및 호환성 공구 제조업", "industryTop": 4, "members": 259, "newHire": 5081, "peerN": 1136, "ranks": {"과장": 7439, "대리": 6257, "부장": 9991, "사원": 5646, "차장": 8767}, "tenure": 8.5, "turnover": 0.117, "url": "https://job.jobzorro.kr/salary/co/도루코/", "yoy": 7.8}, "type": "일반", "verdict": "무조건 가세요", "zorro": "이 카드 놓치면 두고두고 이불킥합니다. 가세요."}}, "삼성전자": {"blind": null, "cached": true, "links": {"blind": "https://www.teamblind.com/kr/company/%EC%82%BC%EC%84%B1%EC%A0%84%EC%9E%90/reviews", "catch": "https://www.catch.co.kr/Comp/ReviewInfo/380725", "jobplanet": "https://www.jobplanet.co.kr/companies/30139/reviews", "saramin": "https://www.saramin.co.kr/zf_user/search/recruit?searchword=%EC%82%BC%EC%84%B1%EC%A0%84%EC%9E%90", "zorro": "https://job.jobzorro.kr/salary/co/%EC%82%BC%EC%84%B1%EC%A0%84%EC%9E%90/"}, "local": null, "name": "삼성전자", "ok": true, "q": "삼성전자", "shown": "삼성전자", "source": "cache", "suggestions": ["삼성전자판매", "삼성전자서비스", "삼성전자로지텍", "삼성전자어린이집", "삼성전자새마을금고", "삼성전자2어린이집"], "took_ms": 63, "via": "index", "zorro": {"age": 57, "fin": {"ni": 336866.0, "op": 236036.2, "rev": 2380430.1, "source": "사업보고서", "year": "2025"}, "grades": {"성장성": {"letter": "B", "score": null}, "수익성": {"letter": "A", "score": null}, "안정성": {"letter": "A+", "score": null}, "연봉": {"letter": "S", "score": null}, "평판": {"letter": "A+", "score": 3.22}}, "name": "삼성전자", "rep": {"blind": {"count": 23256, "score": 2.8, "subs": {"경영진": 2.1, "급여 및 복지": 3.0, "사내 문화": 2.7, "업무와 삶의 균형": 2.6, "커리어 향상": 2.7}, "url": "https://www.teamblind.com/kr/company/%EC%82%BC%EC%84%B1%EC%A0%84%EC%9E%90/reviews"}, "catch": {"count": 1502, "score": 4.2, "subs": {"경영진": 4.1, "급여&복지": 4.4, "워라밸": 4.3, "조직문화": 4.2, "커리어": 4.3}, "url": "https://www.catch.co.kr/Comp/ReviewInfo/380725"}, "date": "2026-10-20", "jobplanet": {"count": 11438, "score": 3.8, "subs": {"경영진": 3.1, "복지/급여": 4.2, "사내문화": 3.5, "승진 기회": 3.5, "워라밸": 3.1}, "url": "https://www.jobplanet.co.kr/companies/30139/reviews"}}, "salary": {"allTop": 1, "avg": 15363, "avgSrc": "2025 사업보고서", "group": "반도체·전자", "hireAvg": 6686, "industry": "메모리용 전자집적회로 제조업", "industryTop": 1, "members": 126239, "newHire": 6686, "peerN": 1461, "ranks": {"과장": 13808, "대리": 10659, "부장": 17509, "사원": 7749, "차장": 15592}, "tenure": 13.7, "turnover": 0.049, "url": "https://job.jobzorro.kr/salary/co/삼성전자/", "yoy": 4.1}, "type": "보수적", "verdict": "무조건 가세요", "zorro": "삼성전자는 고민할 회사가 아니에요. 다만 부문마다 분위기가 달라서 아래 DS·DX를 따로 보세요."}}, "없는회사zzz": {"error": "not-found", "links": {"blind": "https://www.teamblind.com/kr/company/%EC%97%86%EB%8A%94%ED%9A%8C%EC%82%ACzzz/reviews", "jobplanet": "https://www.jobplanet.co.kr/search?query=%EC%97%86%EB%8A%94%ED%9A%8C%EC%82%ACzzz", "saramin": "https://www.saramin.co.kr/zf_user/search/recruit?searchword=%EC%97%86%EB%8A%94%ED%9A%8C%EC%82%ACzzz", "zorro": "https://job.jobzorro.kr/company/list/"}, "message": "잡조로 회사 목록에서 '없는회사zzz'를 찾지 못했습니다.", "ok": false, "q": "없는회사zzz", "suggestions": [], "took_ms": 46}};
   var orig = window.fetch;
@@ -2807,7 +2806,8 @@
       reps.forEach(function(r){
         var subs = r.d.subs || {}, ks = Object.keys(subs);
         h += '<div class="srRepBox"><span class="t">' + esc(REP_LABEL[r.k] || r.k) + '</span>' +
-             '<span class="s">★ ' + sc(r.d.score) + (r.d.count ? '<em>' + num(r.d.count).toLocaleString("ko-KR") + '개</em>' : '') + '</span>';
+             '<span class="s">★ ' + sc(r.d.score) + '</span>' +
+             (r.d.count ? '<span class="c">리뷰 ' + num(r.d.count).toLocaleString("ko-KR") + '개</span>' : '');
         if(ks.length){
           h += '<div class="srSubs">';
           ks.slice(0, 5).forEach(function(sk){ h += '<span class="srSub">' + esc(sk) + ' ' + sc(subs[sk]) + '</span>'; });
@@ -2849,7 +2849,7 @@
 
     h += linksHTML(res.links || guessLinks(name));
     h += '<a class="srPrompt" href="' + PROMPT_HREF + '">피클한테 잡플래닛·블라인드·자차 조사 요청 <span class="arrow">→</span></a>';
-    h += '<p class="srNote">연봉은 잡조로 추정치(직급 배수·음사 보고서·국민연금 기반)라 실제 제안액과 다를 수 있어요.</p>';
+    h += '<p class="srNote">연봉은 잡조로 추정치(직급 배수·사업보고서·국민연금 기반)라 실제 제안액과 다를 수 있어요.</p>';
     box.innerHTML = h;
   }
 
