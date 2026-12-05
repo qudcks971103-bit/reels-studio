@@ -79,6 +79,27 @@ const ITEM_TX = {
   hyper: '원작 최상급 성능의 특급 몬스터볼.',
   potion: '내 몬스터의 HP를 회복시키는 포션.',
 };
+/* 지도 이웃 링크 정리 — 원작 mini.mmi 는 이웃이 양방향이지만 디코딩본에 자기 자신을 가리키는
+   값(예: 엠페론신전2.w = 40)이 섞여 있어 BFS 길찾기가 끊긴다. 자기 링크를 지우고 역방향을 채운다. */
+(function fixMapLinks() {
+  const M = MK.maps || {};
+  const INV = { n: 's', s: 'n', e: 'w', w: 'e' };
+  const DIRS = ['n', 'e', 's', 'w'];
+  Object.keys(M).forEach((k) => {
+    const m = M[k];
+    DIRS.forEach((d) => { if (m[d] != null && String(m[d]) === String(k)) m[d] = null; });
+  });
+  Object.keys(M).forEach((k) => {
+    const m = M[k];
+    DIRS.forEach((d) => {
+      const v = m[d];
+      if (v == null) return;
+      const o = M[v];
+      if (!o) { m[d] = null; return; }
+      if (o[INV[d]] == null) o[INV[d]] = +k;
+    });
+  });
+})();
 const MON = MK.monsters;
 const monOf = (no) => MON[no - 1];
 function withWa(name) {
@@ -3144,11 +3165,21 @@ const Panels = {
       box.appendChild(el('<div class="qd-line"><b>' + String(c.e[2] || '목적지에서 몬스터 처치').split(' 0/')[0] + '</b><span style="color:#8fd6ff">' + p + ' / ' + n + '</span></div>'));
       box.appendChild(el('<div class="qd-sec">목적지</div>'));
       box.appendChild(el('<div class="qd-line">' + STORY.where(c.i) + '</div>'));
-      const go = el('<button class="sitem" style="margin-top:6px;width:100%">안내 켜기 · 필드에 방향 표시</button>');
+      const go = el('<button class="sitem" style="margin-top:6px;width:100%">이 목적지로 길 안내</button>');
       go.onclick = () => {
         const a = STORY.areas(c.i);
-        S.gq = a.length ? a[0] : null; save(); UI.hud();
-        UI.topToast(a.length && MK.maps[a[0]] ? ('목적지 · ' + MK.maps[a[0]].name) : '목적지 없음');
+        if (!a.length) { UI.topToast('이 이벤트는 목적지가 따로 없다'); return; }
+        S.gq = a[0]; save();
+        const path = QS.route(a[0]);
+        if (!path.length) { UI.topToast('목적지 · ' + STORY.where(c.i) + ' (다른 지역이라 지도에서 확인)'); return; }
+        if (path.length === 1) { UI.topToast('지금 여기가 목적지다 · ' + STORY.where(c.i)); return; }
+        const nxt = path[1], cur = MK.maps[S.area], nm = MK.maps[nxt];
+        let d = '';
+        if (cur) {
+          if (cur.n === nxt) d = '북쪽'; else if (cur.s === nxt) d = '남쪽';
+          else if (cur.e === nxt) d = '동쪽'; else if (cur.w === nxt) d = '서쪽';
+        }
+        UI.topToast('목적지까지 ' + (path.length - 1) + '칸 · ' + (d ? d + ' ' : '') + (nm ? nm.name : '') + ' 방면');
       };
       box.appendChild(go);
       body.appendChild(box);
