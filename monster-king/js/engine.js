@@ -217,7 +217,8 @@ function monCanvas(no, back, size, slot, fi) {
   c.imageSmoothingEnabled = false;
   const rec = (back && AT.back) ? AT.back[no] : AT.front[no];
   if (!rec) return cv;
-  let s = back ? { w: rec.w, h: rec.h, f: rec.f } : (rec.slots[slot || rec.pose - 1] || rec.slots[0]);
+  /* slot 0(정면)을 명시적으로 넘긴 경우 0이 falsy라 pose 슬롯으로 밀리던 버그 수정 */
+  let s = back ? { w: rec.w, h: rec.h, f: rec.f } : (rec.slots[slot == null ? (rec.pose - 1) : slot] || rec.slots[0]);
   if (!s) return cv;
   const r = s.f[(fi || 0) % s.f.length];
   const sc = Math.min((size - 4) / r[2], (size - 4) / r[3]);
@@ -847,9 +848,14 @@ function storyOf(key) {
   const raw = ST[key] || [];
   if (!raw.length) return [];
   const who = (spk) => (spk === 0 ? '루엔' : (NPCN[spk] || ''));
+  /* .cht 페이지 = [u16 초상화ID][u8 스피커][u8 면][u8 플래그][u16 예약][u16 길이][텍스트]
+     이름과 초상화는 스피커 번호로 고른다(fc<번호>.fbm = 그 인물 초상화).
+     초상화가 없는 인물은 그림 없이 이름만 띄운다. */
   const mk = (i, pause) => {
-    const spk = raw[i][0], text = raw[i][1];
-    const portrait = (AT.portrait && AT.portrait[spk] != null) ? spk : (AT.portrait && AT.portrait[0] != null ? 0 : null);
+    const rec = raw[i];
+    const spk = rec.length > 2 ? rec[1] : rec[0];
+    const text = rec.length > 2 ? rec[2] : rec[1];
+    const portrait = (AT.portrait && AT.portrait[spk] != null) ? spk : null;
     return { who: who(spk), text, portrait, side: (spk === 0 || spk === 1) ? 'left' : 'right', pause: pause || 0 };
   };
   const ev = EVT[key];
@@ -890,7 +896,7 @@ function npcScript(name) {
     const nm = NPCN[i];
     if (nm && (name.indexOf(nm) >= 0 || nm.indexOf(name) >= 0)) {
       const k = 'npc' + String(i).padStart(4, '0');
-      if (NPCHT[k] && NPCHT[k].length) return NPCHT[k].map((l) => ({ who: name, portrait: l[0], side: 'right', text: l[1] }));
+      if (NPCHT[k] && NPCHT[k].length) return NPCHT[k].map((l) => ({ who: name, portrait: (AT.portrait && AT.portrait[l.length > 2 ? l[1] : l[0]] != null) ? (l.length > 2 ? l[1] : l[0]) : null, side: 'right', text: l.length > 2 ? l[2] : l[1] }));
     }
   }
   return null;
@@ -898,7 +904,7 @@ function npcScript(name) {
 
 const NPCS = {
   0: [
-    { id: 'chief', name: '촌장 메이', sprite: 2, portrait: 46, fx: 0.5, fy: 0.35, role: 'chief' },
+    { id: 'chief', name: '촌장 메이', sprite: 2, portrait: 2, fx: 0.5, fy: 0.35, role: 'chief' },
     { id: 'kid', name: '마을 아이', sprite: 5, portrait: 3, fx: 0.31, fy: 0.55, role: 'hint' },
     { id: 'shop', name: '상인 벨라', sprite: 8, portrait: 4, fx: 0.68, fy: 0.6, role: 'shop' },
   ],
@@ -1751,13 +1757,25 @@ const Battle = {
     else tn.classList.add('hide');
   },
 
-  /* 전투 스프라이트: 원작 m_b_*.ani 슬롯을 그대로 재생한다.
-     idle = slot0(대기) · atk = slot3(공격) · hit = slot1/2(피격) · ko = slot7(기절) */
-  drawBat(g, no, kind, fi, size) {
+  /* 전투 스프라이트: 원작 m_f 슬롯0(정면) 프레임을 그대로 재생한다.
+     원작 전투 화면(APK 10_battle3)도 적·아군 모두 정면 모습이다.
+     m_b_* 는 누운 자세로 저장돼 있어 전투에 쓰면 옆으로 쓰러진 것처럼 보인다. */
+  drawBat(g, no, kind, fi, size, back = false) {
     if (!IMG.mon) return;
-    const rec = AT.bat[no];
+    const rec = (AT.batf && AT.batf[no]) || null;
     const front = AT.front[no];
     const sl = (front && (front.slots[front.pose - 1] || front.slots[0])) || null;
+    const fl = (rec && rec.idle && rec.idle.length) ? rec.idle : (sl && sl.f) || null;
+    if (fl && fl.length) {
+      const r = fl[fi % fl.length];
+      const sc = Math.min((size - 8) / r[2], (size - 8) / r[3]);
+      const w = r[2] * sc, h = r[3] * sc;
+      /* 원작 정면 스프라이트에는 공격 모션이 없어, 공격 순간에는 상대 쪽으로 몸을 날린다 */
+      const lunge = kind === 'atk' ? (back ? -1 : 1) * size * 0.07 : 0;
+      const jog = kind === 'atk' ? -size * 0.02 : 0;
+      g.drawImage(IMG.mon, r[0], r[1], r[2], r[3], (size - w) / 2 + lunge, size - h - 6 + jog, w, h);
+      return;
+    }
     if (!rec) { if (sl && IMG.mon && sl.f.length) { const r = sl.f[fi % sl.f.length]; const sc = Math.min((size - 6) / r[2], (size - 6) / r[3]); g.drawImage(IMG.mon, r[0], r[1], r[2], r[3], (size - r[2] * sc) / 2, size - r[3] * sc - 4, r[2] * sc, r[3] * sc); } return; }
     let list = null, box = null;
     if (kind === 'atk' && rec.atk && rec.atk.length) { list = rec.atk; box = [rec.aw, rec.ah]; }
@@ -1808,14 +1826,14 @@ const Battle = {
       if (m.hp <= 0) { this.drawGrave(g, Math.floor(t / 160) + i, cv.width); return; }
       const a = this.actOf('enemy', i, t);
       if (a && a.kind === 'atk') {
-        const rec = AT.bat[m.no];
-        const n = (rec && rec.atk && rec.atk.length) || 8;
+        const rec = (AT.batf && AT.batf[m.no]) || null;
+        const n = (rec && rec.idle && rec.idle.length) || 8;
         const fi = Math.min(n - 1, Math.floor((t - a.t0) / Math.max(45, a.dur / n)));
-        this.drawBat(g, m.no, 'atk', fi, cv.width);
+        this.drawBat(g, m.no, 'atk', fi, cv.width, false);
       } else if (a && a.kind === 'hit') {
-        this.drawBat(g, m.no, 'hit', 0, cv.width);
+        this.drawBat(g, m.no, 'hit', 0, cv.width, false);
       } else {
-        this.drawBat(g, m.no, 'idle', Math.floor(t / 130 + i * 2), cv.width);
+        this.drawBat(g, m.no, 'idle', Math.floor(t / 130 + i * 2), cv.width, false);
       }
     });
     document.querySelectorAll('.mon.ally canvas').forEach((cv, i) => {
@@ -1827,8 +1845,8 @@ const Battle = {
       if (m.hp <= 0) { this.drawGrave(g, Math.floor(t / 160) + i, cv.width); return; }
       const a = this.actOf('ally', i, t);
       if (a && a.kind === 'atk') {
-        const rec = AT.bat[m.no];
-        const n = (rec && rec.atk && rec.atk.length) || 8;
+        const rec = (AT.batf && AT.batf[m.no]) || null;
+        const n = (rec && rec.idle && rec.idle.length) || 8;
         const fi = Math.min(n - 1, Math.floor((t - a.t0) / Math.max(45, a.dur / n)));
         this.drawBat(g, m.no, 'atk', fi, cv.width);
       } else if (a && a.kind === 'hit') {
