@@ -2750,6 +2750,7 @@
            '<span class="v">' + num(daeri).toLocaleString("ko-KR") + '<small>만</small></span>' +
            '<span class="s">' + basis +
            (sal && sal.avg != null ? ' · 전체 평균 ' + wonTxt(sal.avg) + (sal.avgSrc ? '(' + esc(sal.avgSrc) + ')' : '') : '') +
+           (!sal && local && local.avg != null ? ' · 전체 평균 ' + wonTxt(local.avg) + (local.avgBasis ? '(' + esc(local.avgBasis) + ')' : '') : '') +
            '</span></div>';
       var right = [];
       if(sal && sal.members != null) right.push('<span class="d">직원 ' + num(sal.members).toLocaleString("ko-KR") + '명</span>');
