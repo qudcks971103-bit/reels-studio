@@ -8,513 +8,482 @@
 <!-- iOS Safari '홈 화면에 추가'(PWA) -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="이직현황판">
-<meta name="theme-color" content="#101722" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d1015" media="(prefers-color-scheme: dark)">
-<meta name="description" content="이직 지원 현황판 — 지원 현황·통근시간·연봉 비교">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<meta name="description" content="이직 지원 현황판 — 신규 공고 선별·지원 현황·통근시간·연봉 비교">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101722'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' fill='none' stroke='%234e8dff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0b0b'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' fill='none' stroke='%23c6ff3d' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
+  /* 취업이직연구소(잡조로) 톤: 흰 종이 · 검정 잉크 · 라임 형광펜 · 헤어라인 */
   :root{
-    --bg:#f4f5f7;
-    --bg2:#eceef2;
-    --card:#ffffff;
-    --card2:#f6f7f9;
-    --text:#151a21;
-    --text2:#3d4653;
-    --muted:#6b7685;
-    --line:#e3e6ec;
-    --line2:#eef0f4;
-    --accent:#2563eb;
-    --accent2:#1d4ed8;
-    --accent-soft:#e9f0ff;
-    --hero:#101722;
-    --hero2:#1b2534;
-    --heroText:#f2f5fa;
-    --heroMuted:#9aa7b8;
-    --good:#0d8f62;
-    --good-soft:#e4f6ee;
-    --warn:#b87300;
-    --warn-soft:#fdf1dc;
-    --bad:#c9363d;
-    --bad-soft:#fdeaea;
-    --violet:#6d3fd4;
-    --violet-soft:#efe9fe;
-    --teal:#0b7f8a;
-    --teal-soft:#e0f4f6;
-    --blue:#1c62d8;
-    --blue-soft:#e6eefd;
-    --slate:#5a6573;
-    --slate-soft:#eef1f5;
-    --shadow:0 1px 2px rgba(16,24,40,.05), 0 10px 28px rgba(16,24,40,.055);
-    --radius:16px;
+    --ink:#0b0b0b;
+    --ink-soft:#3a3a3a;
+    --muted:#666666;
+    --faint:#a3a3a3;
+    --paper:#ffffff;
+    --mist:#f4f4f4;
+    --hair:#e9e9e9;
+    --hair2:#d2d2d2;
+    --lime:#c6ff3d;
+    --mark:#c6ff3d;
+    --green:#15754f;
+    --amber:#8f5e00;
+    --red:#a83d33;
+    --radius:18px;
   }
   @media (prefers-color-scheme: dark){
     :root{
-      --bg:#0d1015;
-      --bg2:#12161d;
-      --card:#161b22;
-      --card2:#1c222b;
-      --text:#e9edf3;
-      --text2:#c3cbd7;
-      --muted:#939eae;
-      --line:#28303b;
-      --line2:#212832;
-      --accent:#6d9cff;
-      --accent2:#4b82ff;
-      --accent-soft:#1a2740;
-      --hero:#151b24;
-      --hero2:#1d2431;
-      --heroText:#f4f7fb;
-      --heroMuted:#95a2b4;
-      --good:#3ed69b;
-      --good-soft:#122e24;
-      --warn:#f5b544;
-      --warn-soft:#2e2413;
-      --bad:#ff7b7b;
-      --bad-soft:#31191b;
-      --violet:#b79bff;
-      --violet-soft:#241d3a;
-      --teal:#5ad3dd;
-      --teal-soft:#122b2e;
-      --blue:#79a9ff;
-      --blue-soft:#15233c;
-      --slate:#a3aebd;
-      --slate-soft:#232a34;
-      --shadow:0 1px 2px rgba(0,0,0,.35);
+      --ink:#f3f3f3;
+      --ink-soft:#cfcfcf;
+      --muted:#8f8f8f;
+      --faint:#6a6a6a;
+      --paper:#0b0b0b;
+      --mist:#161616;
+      --hair:#242424;
+      --hair2:#3a3a3a;
+      --mark:rgba(198,255,61,.34);
+      --green:#3fbf8a;
+      --amber:#d9a441;
+      --red:#e0796c;
     }
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none !important}
-  html{-webkit-text-size-adjust:100%}
+  html{-webkit-text-size-adjust:100%;background:var(--paper)}
   body{
     margin:0;
-    background:var(--bg);
-    color:var(--text);
+    background:var(--paper);
+    color:var(--ink);
     font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",system-ui,sans-serif;
     font-size:15px;
     line-height:1.5;
-    letter-spacing:-0.01em;
-    padding-bottom:calc(28px + env(safe-area-inset-bottom));
+    letter-spacing:-0.012em;
+    padding-bottom:calc(30px + env(safe-area-inset-bottom));
+    -webkit-font-smoothing:antialiased;
   }
+  body.hasBar{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
   .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
-  .wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+  a{color:inherit}
 
   /* ---------- hero ---------- */
-  .hero{
-    background:linear-gradient(150deg,var(--hero) 0%,var(--hero2) 100%);
-    color:var(--heroText);
-    border-radius:0 0 24px 24px;
-    padding:calc(22px + env(safe-area-inset-top)) 16px 20px;
-    margin:0 -16px 18px;
-  }
-  .heroInner{max-width:1120px;margin:0 auto;display:grid;gap:16px}
-  .heroTop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-  .eyebrow{margin:0 0 2px;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--heroMuted)}
-  h1{margin:0;font-size:26px;line-height:1.2;letter-spacing:-.035em;font-weight:800}
-  .heroBadge{
-    flex:0 0 auto;font-size:11.5px;font-weight:700;color:#cfe0ff;
-    background:rgba(110,160,255,.16);border:1px solid rgba(110,160,255,.3);
-    padding:5px 10px;border-radius:999px;white-space:nowrap;
-  }
-  .baseline{
-    display:grid;gap:1px;background:rgba(255,255,255,.12);
-    border-radius:14px;overflow:hidden;
-  }
-  .bItem{
-    background:rgba(255,255,255,.045);
-    padding:11px 13px;display:grid;
-    grid-template-columns:auto 1fr;align-items:baseline;gap:4px 10px;
-  }
-  .bItem .bk{font-size:11px;font-weight:700;color:var(--heroMuted);letter-spacing:.02em}
-  .bItem strong{font-size:15.5px;font-weight:800}
-  .bItem .bs{grid-column:1 / -1;font-size:11.5px;color:var(--heroMuted)}
+  .hero{padding-top:calc(14px + env(safe-area-inset-top))}
+  .heroTop{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding-bottom:12px;border-bottom:1px solid var(--hair)}
+  .brand{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;letter-spacing:-.03em}
+  .brandMark{width:23px;height:23px;border-radius:7px;background:var(--ink);color:var(--paper);
+    display:grid;place-items:center;font-size:11px;font-weight:900;flex:0 0 auto}
+  .heroDate{font-size:11px;font-weight:700;color:var(--faint);letter-spacing:.04em}
+  .heroBody{padding:22px 0 0}
+  .eyebrow{margin:0 0 10px;font-size:10.5px;font-weight:800;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--faint)}
+  h1{margin:0;font-size:37px;line-height:1.02;letter-spacing:-.055em;font-weight:900}
+  h1 mark{background:linear-gradient(transparent 56%, var(--mark) 56%);color:inherit;padding:0 .02em}
+  .heroSub{margin:13px 0 0;font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.55}
+  .heroSub b{color:var(--ink);font-weight:800}
 
-  /* ---------- summary ---------- */
-  .summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
-  .sumCard{
-    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:13px 14px;box-shadow:var(--shadow);position:relative;overflow:hidden;
-  }
-  .sumCard .sk{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:3px}
-  .sumCard .sv{font-size:25px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
-  .sumCard .sv small{font-size:12.5px;font-weight:700;margin-left:2px;color:var(--muted)}
-  .sumCard .ss{display:block;margin-top:3px;font-size:11.5px;color:var(--muted);line-height:1.35}
-  .sumCard.is-bad .sv{color:var(--bad)}
-  .sumCard.is-good .sv{color:var(--good)}
-  .sumCard.is-accent .sv{color:var(--accent)}
+  /* ---------- 검정 띠 ---------- */
+  .strip{margin:20px -18px 0;background:var(--ink);color:var(--paper);
+    display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:2px;white-space:nowrap;
+    padding:9px 18px;font-size:11.5px;font-weight:700;letter-spacing:-.01em}
+  .strip::-webkit-scrollbar{display:none}
+  .strip span{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
+  .strip b{font-weight:900;font-variant-numeric:tabular-nums}
+  .strip .sep{color:var(--lime);font-size:9px;flex:0 0 auto}
 
-  /* ---------- tabs ---------- */
-  .tabs{
-    display:flex;gap:4px;padding:4px;background:var(--card2);
-    border:1px solid var(--line);border-radius:14px;margin-bottom:16px;
-    position:sticky;top:0;z-index:20;
-    backdrop-filter:blur(10px);
-  }
-  .tab{
-    flex:1 1 0;min-width:0;appearance:none;border:0;background:transparent;color:var(--muted);
-    font:inherit;font-size:13px;font-weight:700;padding:10px 4px;border-radius:10px;
-    cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  }
-  .tab .tcount{
-    font-size:10.5px;font-weight:800;padding:1px 5px;border-radius:999px;
-    background:var(--bg2);color:var(--muted);
-  }
-  .tab.is-on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(16,24,40,.1)}
-  .tab.is-on .tcount{background:var(--accent-soft);color:var(--accent)}
+  /* ---------- KPI 카드 ---------- */
+  .summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
+  .kpi{border:1px solid var(--hair);border-radius:var(--radius);background:var(--paper);
+    padding:13px 14px 14px;text-align:left;font:inherit;color:inherit;
+    display:flex;flex-direction:column;justify-content:space-between;min-height:92px}
+  button.kpi{cursor:pointer;appearance:none}
+  .kpiK{display:flex;align-items:center;justify-content:space-between;gap:6px;
+    font-size:11px;font-weight:700;color:var(--muted);letter-spacing:-.01em}
+  .kpiK .arr{color:var(--faint);font-size:12px;font-weight:700}
+  .kpiV{margin-top:9px;font-size:29px;font-weight:900;letter-spacing:-.055em;line-height:1.05;
+    font-variant-numeric:tabular-nums}
+  .kpiV small{font-size:12.5px;font-weight:800;letter-spacing:-.02em;margin-left:2px}
+  .kpiS{display:block;margin-top:5px;font-size:10.5px;font-weight:600;color:var(--muted);line-height:1.4}
+  .kpi.is-lime{background:var(--lime);border-color:var(--lime);color:#0b0b0b}
+  .kpi.is-lime .kpiK,.kpi.is-lime .kpiS{color:rgba(11,11,11,.7)}
+  .kpi.is-lime .kpiK .arr{color:rgba(11,11,11,.5)}
+  .kpi.is-alert .kpiV{color:var(--red)}
 
-  /* ---------- toolbar ---------- */
-  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  /* ---------- 탭 ---------- */
+  .tabs{position:sticky;top:0;z-index:30;display:flex;gap:5px;overflow-x:auto;
+    padding:12px 0 11px;margin-top:14px;background:var(--paper);border-bottom:1px solid var(--hair);
+    scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;appearance:none;font:inherit;cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+    border:1px solid var(--hair);background:var(--paper);color:var(--ink-soft);
+    border-radius:999px;padding:7px 11px;font-size:12px;font-weight:800;letter-spacing:-.02em}
+  .tab .n{font-size:10.5px;font-weight:900;color:var(--faint);font-variant-numeric:tabular-nums}
+  .tab.is-on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .tab.is-on .n{color:var(--lime)}
+  .tab .dotLive{width:6px;height:6px;border-radius:50%;background:var(--lime);flex:0 0 auto}
+
+  /* ---------- 공통 ---------- */
+  .panel{padding-top:16px}
+  .lead{margin:0 0 14px;font-size:12px;line-height:1.6;color:var(--muted);font-weight:600}
+  .lead b{color:var(--ink);font-weight:800}
+  .sectionHead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:0 0 10px}
+  .sectionHead h2{margin:0;font-size:15px;font-weight:900;letter-spacing:-.04em}
+  .sectionHead .cap{font-size:10.5px;font-weight:700;color:var(--faint);letter-spacing:.02em}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
   .chips{display:flex;gap:6px;flex-wrap:wrap}
-  .chip{
-    appearance:none;border:1px solid var(--line);background:var(--card);color:var(--text2);
-    font:inherit;font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:999px;
-    cursor:pointer;display:inline-flex;align-items:center;gap:5px;
-  }
-  .chip b{font-weight:800;font-size:11.5px;color:var(--muted)}
-  .chip.is-on{background:var(--text);color:var(--bg);border-color:var(--text)}
-  .chip.is-on b{color:inherit;opacity:.7}
-  .toolbarRight{display:flex;gap:8px;align-items:center;margin-left:auto}
-  select{
-    appearance:none;-webkit-appearance:none;font:inherit;font-size:12.5px;font-weight:700;
-    color:var(--text2);background:var(--card);border:1px solid var(--line);
-    border-radius:999px;padding:7px 28px 7px 12px;cursor:pointer;
-    background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
-    background-position:calc(100% - 15px) 12px,calc(100% - 10px) 12px;
-    background-size:5px 5px,5px 5px;background-repeat:no-repeat;
-  }
-  .addBtn{
-    appearance:none;border:0;background:var(--accent);color:#fff;font:inherit;
-    font-size:12.5px;font-weight:800;padding:8px 13px;border-radius:999px;cursor:pointer;
-    box-shadow:0 2px 8px rgba(37,99,235,.25);white-space:nowrap;
-  }
-  .addBtn:active{transform:translateY(1px)}
-  .hint{margin:0 0 10px;font-size:12px;color:var(--muted)}
+  .chip{appearance:none;font:inherit;cursor:pointer;
+    border:1px solid var(--hair);background:var(--paper);color:var(--ink-soft);
+    font-size:11.5px;font-weight:800;padding:6px 11px;border-radius:999px;
+    display:inline-flex;align-items:center;gap:5px;letter-spacing:-.02em}
+  .chip b{font-weight:900;font-size:10.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .chip.is-on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .chip.is-on b{color:var(--lime)}
+  select{appearance:none;-webkit-appearance:none;font:inherit;cursor:pointer;
+    font-size:11.5px;font-weight:800;color:var(--ink-soft);background:var(--paper);
+    border:1px solid var(--hair);border-radius:999px;padding:6px 26px 6px 11px;
+    background-image:linear-gradient(45deg,transparent 50%,var(--faint) 50%),linear-gradient(135deg,var(--faint) 50%,transparent 50%);
+    background-position:calc(100% - 14px) 11px,calc(100% - 9px) 11px;
+    background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+  .addBtn{appearance:none;border:0;cursor:pointer;font:inherit;
+    background:var(--lime);color:#0b0b0b;font-size:11.5px;font-weight:900;
+    padding:8px 13px;border-radius:999px;white-space:nowrap;letter-spacing:-.02em}
+  .empty{text-align:center;padding:30px 16px;color:var(--muted);font-size:12.5px;
+    border:1px dashed var(--hair2);border-radius:var(--radius);line-height:1.6}
 
-  /* ---------- list rows ---------- */
-  .list{display:grid;gap:8px}
-  .row{
-    width:100%;text-align:left;appearance:none;font:inherit;color:inherit;
-    display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;
-    background:var(--card);border:1px solid var(--line);border-radius:14px;
-    padding:12px 13px;cursor:pointer;box-shadow:var(--shadow);
-  }
-  .row:active{background:var(--card2)}
-  .row>.dot{
-    width:8px;height:8px;border-radius:50%;margin-top:8px;background:var(--slate);
-    flex:0 0 auto;align-self:start;
-  }
+  /* ---------- 선별함(ledger) ---------- */
+  .ledger{border-top:1px solid var(--ink)}
+  .pick{position:relative;padding:14px 0 15px;border-bottom:1px solid var(--hair)}
+  .pick.is-picked{background:linear-gradient(90deg,var(--mark) 0 3px,transparent 3px)}
+  .pickHead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start}
+  .tick{appearance:none;cursor:pointer;width:26px;height:26px;margin-top:1px;border-radius:50%;
+    border:1.5px solid var(--hair2);background:var(--paper);color:transparent;
+    font-size:13px;font-weight:900;line-height:1;display:grid;place-items:center;padding:0;flex:0 0 auto}
+  .pick.is-picked .tick{background:var(--lime);border-color:var(--lime);color:#0b0b0b}
+  .pickMain{min-width:0}
+  .pickGrp{display:inline-block;vertical-align:1px;margin-right:6px;font-size:9.5px;font-weight:900;
+    letter-spacing:.02em;padding:2px 5px;border-radius:5px;border:1px solid var(--hair2);color:var(--muted)}
+  .pickGrp.a{background:var(--lime);border-color:var(--lime);color:#0b0b0b}
+  .pickName{margin:0;font-size:16.5px;font-weight:900;letter-spacing:-.045em;line-height:1.25;
+    display:inline;overflow-wrap:anywhere}
+  .pick.is-picked .pickName{background:linear-gradient(transparent 62%,var(--mark) 62%)}
+  .pickJob{margin:4px 0 0;font-size:12px;font-weight:600;color:var(--ink-soft);line-height:1.45}
+  .pickMeta{margin:5px 0 0;font-size:10.5px;font-weight:700;color:var(--faint);letter-spacing:.01em}
+  .xBtn{appearance:none;cursor:pointer;width:26px;height:26px;border-radius:50%;border:1px solid var(--hair);
+    background:var(--paper);color:var(--faint);font-size:12px;line-height:1;padding:0;
+    display:grid;place-items:center;flex:0 0 auto}
+  .xBtn:active{background:var(--mist)}
+  .pickStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--hair);
+    border:1px solid var(--hair);border-radius:12px;overflow:hidden;margin:11px 0 0}
+  .pickStats>div{background:var(--paper);padding:8px 8px 9px;min-width:0}
+  .pickStats dt{font-size:9px;font-weight:800;color:var(--faint);letter-spacing:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pickStats dd{margin:2px 0 0;font-size:13px;font-weight:900;letter-spacing:-.045em;line-height:1.25;
+    font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pickStats dd.dim{color:var(--faint);font-weight:700;font-size:11px;letter-spacing:-.02em}
+  .pickStats dd small{display:block;font-size:9.5px;font-weight:700;color:var(--muted);letter-spacing:0;margin-top:1px}
+  .pickStats dd.rate{font-size:10px;font-weight:800;letter-spacing:-.02em;line-height:1.45;white-space:normal;overflow:visible}
+  .pickNote{margin:9px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);font-weight:600}
+  .pickNote b{color:var(--ink-soft);font-weight:800}
+  .pickFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+  .due{font-size:11px;font-weight:800;color:var(--ink-soft);letter-spacing:-.01em;
+    display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .due em{font-style:normal;font-weight:900;color:var(--muted)}
+  .due em.soon{color:var(--red)}
+  .due em.past{color:var(--faint);text-decoration:line-through}
+  .go{display:inline-flex;align-items:center;gap:4px;text-decoration:none;white-space:nowrap;
+    border:1px solid var(--ink);color:var(--ink);border-radius:999px;padding:6px 11px;
+    font-size:11px;font-weight:900;letter-spacing:-.02em;background:var(--paper)}
+  .go:active{background:var(--mist)}
+  .go.q{border-color:var(--hair2);color:var(--muted)}
+  .trashLine{margin:14px 0 0;font-size:11.5px;font-weight:700;color:var(--muted);
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .linkish{appearance:none;border:0;background:none;font:inherit;font-size:11.5px;font-weight:900;
+    color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0}
+
+  /* ---------- 지원 현황 행 ---------- */
+  .list{border-top:1px solid var(--ink)}
+  .row{width:100%;text-align:left;appearance:none;font:inherit;color:inherit;cursor:pointer;
+    display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;
+    background:transparent;border:0;border-bottom:1px solid var(--hair);padding:13px 0 14px}
+  .row:active{background:var(--mist)}
+  .row>.dotWrap{display:grid;place-items:start center;padding-top:7px;align-self:start}
+  .row>.dotWrap .dot{width:6px;height:6px;border-radius:50%;background:var(--faint);display:block}
   .rowMain{min-width:0}
   .rowTop{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-  .rowTop h3{margin:0;font-size:15.5px;font-weight:800;letter-spacing:-.02em}
-  .badge{
-    font-size:10.5px;font-weight:800;padding:2.5px 7px;border-radius:6px;
-    background:var(--slate-soft);color:var(--slate);white-space:nowrap;
-  }
-  .badge[data-s="1"]{background:var(--blue-soft);color:var(--blue)}
-  .badge[data-s="2"]{background:var(--teal-soft);color:var(--teal)}
-  .badge[data-s="3"]{background:var(--violet-soft);color:var(--violet)}
-  .badge[data-s="4"]{background:var(--good-soft);color:var(--good)}
-  .badge[data-s="5"]{background:var(--bad-soft);color:var(--bad)}
-  .row>.dot[data-s="1"]{background:var(--blue)}
-  .row>.dot[data-s="2"]{background:var(--teal)}
-  .row>.dot[data-s="3"]{background:var(--violet)}
-  .row>.dot[data-s="4"]{background:var(--good)}
-  .row>.dot[data-s="5"]{background:var(--bad)}
-  .rowJob{margin:1px 0 0;font-size:13px;color:var(--text2);font-weight:600;
+  .rowTop h3{margin:0;font-size:16px;font-weight:900;letter-spacing:-.045em;line-height:1.25}
+  .badge{font-size:9.5px;font-weight:900;padding:3px 7px;border-radius:999px;
+    border:1px solid var(--hair2);color:var(--muted);white-space:nowrap;letter-spacing:-.01em}
+  .badge[data-s="1"]{background:var(--mist);border-color:var(--hair2);color:var(--ink-soft)}
+  .badge[data-s="2"]{background:transparent;border-color:var(--ink);color:var(--ink)}
+  .badge[data-s="3"]{background:var(--lime);border-color:var(--lime);color:#0b0b0b}
+  .badge[data-s="4"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+  .badge[data-s="5"]{background:transparent;border-color:var(--hair2);color:var(--faint)}
+  .row>.dotWrap .dot[data-s="4"]{background:var(--green)}
+  .row>.dotWrap .dot[data-s="5"]{background:var(--faint)}
+  .row>.dotWrap .dot[data-s="3"]{background:var(--ink)}
+  .rowJob{margin:3px 0 0;font-size:12px;color:var(--ink-soft);font-weight:600;
     overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
-  .rowMeta{margin:2px 0 0;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rowNote{
-    margin:6px 0 0;font-size:12px;line-height:1.45;color:var(--muted);
-    overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
-  }
-  .rowNote.hasMemo{color:var(--text2)}
-  .rowNote .mk{font-weight:800;font-size:10.5px;color:var(--accent);margin-right:4px}
-  .stats{
-    grid-column:2;display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;
-  }
-  .stat{
-    flex:1 1 0;min-width:0;background:var(--card2);border-radius:9px;padding:6px 8px;
-    display:flex;align-items:baseline;justify-content:space-between;gap:6px;
-  }
-  .stat .k{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap}
-  .stat .v{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .stat .v.dim{color:var(--muted);font-weight:700;font-size:12px}
-  .empty{
-    text-align:center;padding:34px 16px;color:var(--muted);font-size:13.5px;
-    background:var(--card);border:1px dashed var(--line);border-radius:14px;
-  }
+  .rowMeta{margin:4px 0 0;font-size:10.5px;font-weight:700;color:var(--faint);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rowNote{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);font-weight:600;
+    overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .rowNote.hasMemo{color:var(--ink-soft)}
+  .rowNote .mk{font-weight:900;font-size:9.5px;color:var(--ink);border-bottom:2px solid var(--mark);margin-right:4px}
+  .stats{grid-column:2;display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
+  .stat{display:inline-flex;align-items:baseline;gap:5px;min-width:0}
+  .stat .k{font-size:9.5px;font-weight:800;color:var(--faint);letter-spacing:.02em}
+  .stat .v{font-size:12.5px;font-weight:900;letter-spacing:-.03em;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .stat .v.dim{color:var(--faint);font-weight:700}
 
-  /* ---------- closing ---------- */
-  .panelLead{
-    margin:0 0 12px;padding:11px 13px;border-radius:12px;
-    background:var(--warn-soft);color:var(--warn);font-size:12.5px;font-weight:700;line-height:1.45;
-  }
+  /* ---------- 마감·관심 카드 ---------- */
+  .panelLead{margin:0 0 14px;padding:12px 14px;border-radius:14px;
+    background:var(--mist);color:var(--ink-soft);font-size:12px;font-weight:700;line-height:1.55}
+  .panelLead b{color:var(--ink);font-weight:900}
   .closingList{display:grid;gap:10px}
-  .closeCard{
-    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:14px;box-shadow:var(--shadow);cursor:pointer;
-  }
-  .closeCard.is-today{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad) inset}
+  .closeCard{background:var(--paper);border:1px solid var(--hair);border-radius:var(--radius);
+    padding:15px;cursor:pointer}
+  .closeCard.is-today{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
   .closeTop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-  .closeTop h3{margin:0;font-size:16px;font-weight:800;letter-spacing:-.02em}
-  .closeJob{margin:1px 0 0;font-size:12.5px;color:var(--text2);font-weight:600}
-  .dday{
-    flex:0 0 auto;font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:8px;
-    background:var(--card2);color:var(--muted);white-space:nowrap;
-  }
-  .dday.is-soon{background:var(--warn-soft);color:var(--warn)}
-  .dday.is-today{background:var(--bad-soft);color:var(--bad)}
-  .dday.is-past{background:var(--card2);color:var(--muted);text-decoration:line-through}
-  .deadline{margin:8px 0 0;font-size:12.5px;font-weight:700;color:var(--text2);display:flex;align-items:center;gap:6px}
-  .deadline .clock{font-size:13px}
-  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
-  .tag{
-    font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;
-    background:var(--accent-soft);color:var(--accent);
-  }
-  .tag.warn{background:var(--warn-soft);color:var(--warn)}
-  .tag.bad{background:var(--bad-soft);color:var(--bad)}
-  .tag.good{background:var(--good-soft);color:var(--good)}
-  .closeStats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:11px}
-  .closeNote{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
+  .closeTop h3{margin:0;font-size:17px;font-weight:900;letter-spacing:-.045em;line-height:1.25}
+  .closeJob{margin:3px 0 0;font-size:11.5px;color:var(--ink-soft);font-weight:600}
+  .dday{flex:0 0 auto;font-size:10.5px;font-weight:900;padding:4px 9px;border-radius:999px;
+    border:1px solid var(--hair2);color:var(--muted);white-space:nowrap}
+  .dday.is-soon{background:var(--lime);border-color:var(--lime);color:#0b0b0b}
+  .dday.is-today{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+  .dday.is-past{color:var(--faint);text-decoration:line-through}
+  .deadline{margin:10px 0 0;font-size:11.5px;font-weight:800;color:var(--ink-soft);
+    display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .deadline .clock{font-size:11px;color:var(--faint)}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+  .tag{font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;
+    background:var(--mist);color:var(--ink-soft);letter-spacing:-.01em}
+  .tag.good{border:1px solid var(--ink);background:transparent}
+  .tag.warn{background:transparent;border:1px dashed var(--hair2);color:var(--muted)}
+  .tag.bad{background:transparent;border:1px solid var(--hair2);color:var(--faint);text-decoration:line-through}
+  .closeStats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--hair);
+    border:1px solid var(--hair);border-radius:12px;overflow:hidden;margin-top:11px}
+  .closeStats>div{background:var(--paper);padding:8px 10px}
+  .closeStats .k{display:block;font-size:9.5px;font-weight:800;color:var(--faint);letter-spacing:.02em}
+  .closeStats .v{display:block;margin-top:2px;font-size:13px;font-weight:900;letter-spacing:-.04em;
+    font-variant-numeric:tabular-nums}
+  .closeStats .v.dim{color:var(--faint);font-weight:700}
+  .closeNote{margin:10px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted);font-weight:600}
   .closeLinks{margin-top:11px;display:flex;gap:8px;flex-wrap:wrap}
-  .linkBtn{
-    display:inline-flex;align-items:center;gap:4px;text-decoration:none;
-    font-size:12px;font-weight:800;color:var(--accent);
-    border:1px solid var(--accent);border-radius:9px;padding:7px 11px;
-  }
+  .linkBtn{display:inline-flex;align-items:center;gap:4px;text-decoration:none;
+    font-size:11px;font-weight:900;color:var(--ink);border:1px solid var(--ink);
+    border-radius:999px;padding:6px 11px}
 
-  /* ---------- 리뷰(블라인드·잡플래닛) ---------- */
-  .revChips{display:inline-flex;gap:4px;flex-wrap:wrap;margin-top:6px}
-  .revChip{
-    font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px;
-    background:var(--violet-soft);color:var(--violet);white-space:nowrap;
-  }
+  /* ---------- 리뷰 ---------- */
+  .revChips{display:inline-flex;gap:4px;flex-wrap:wrap;margin-top:5px;width:100%}
+  .revChip{font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;
+    background:var(--mist);color:var(--ink-soft);white-space:nowrap}
   .revWrap{display:grid;gap:8px;margin:0 0 16px}
-  .revLabel{margin:0 0 1px;font-size:12px;font-weight:800;color:var(--muted)}
-  .revBox{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--card2)}
+  .revLabel{margin:0 0 2px;font-size:10.5px;font-weight:900;color:var(--faint);letter-spacing:.06em}
+  .revBox{border:1px solid var(--hair);border-radius:12px;padding:11px 12px;background:var(--paper)}
   .revTop{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-  .revName{font-size:12.5px;font-weight:800;color:var(--text)}
-  .revName small{font-size:10.5px;font-weight:700;color:var(--muted);margin-left:4px}
-  .revScore{font-size:14px;font-weight:800;color:var(--accent);white-space:nowrap}
-  .revScore.none{font-size:11.5px;font-weight:700;color:var(--muted)}
-  .revSub{margin:3px 0 0;font-size:10.5px;font-weight:700;color:var(--muted)}
-  .revBody{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--text2)}
-  .revLink{
-    display:inline-flex;align-items:center;gap:3px;margin-top:8px;text-decoration:none;
-    font-size:11.5px;font-weight:800;color:var(--accent);
-    border:1px solid var(--accent);border-radius:8px;padding:5px 9px;
-  }
+  .revName{font-size:12px;font-weight:900;color:var(--ink)}
+  .revScore{font-size:13px;font-weight:900;color:var(--ink);white-space:nowrap}
+  .revScore.none{font-size:11px;font-weight:700;color:var(--faint)}
+  .revSub{margin:3px 0 0;font-size:10px;font-weight:700;color:var(--faint)}
+  .revBody{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--ink-soft);font-weight:600}
+  .revLink{display:inline-flex;align-items:center;gap:3px;margin-top:8px;text-decoration:none;
+    font-size:10.5px;font-weight:900;color:var(--ink);border-bottom:1.5px solid var(--mark);
+    padding-bottom:1px}
 
-  /* ---------- compare ---------- */
+  /* ---------- 비교 ---------- */
   .compareHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-  .compareHead h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.025em}
-  .compareHead p{margin:3px 0 0;font-size:12px;color:var(--muted)}
-  .compareHead p b{color:var(--text2);font-weight:800}
+  .compareHead h2{margin:0;font-size:17px;font-weight:900;letter-spacing:-.045em}
+  .compareHead p{margin:4px 0 0;font-size:11.5px;color:var(--muted);font-weight:600}
+  .compareHead p b{color:var(--ink);font-weight:900}
   .compareGrid{display:grid;gap:12px;align-items:start}
-  .chartPanel{
-    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:14px;box-shadow:var(--shadow);
-  }
-  .chartHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
-  .chartHead h3{margin:0;font-size:14.5px;font-weight:800}
-  .chartHead .unit{font-size:11px;font-weight:700;color:var(--muted)}
-  .seg{display:flex;gap:2px;padding:2px;background:var(--card2);border-radius:9px}
-  .seg button{
-    appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;
-    font-size:11.5px;font-weight:800;padding:5px 9px;border-radius:7px;cursor:pointer;
-  }
-  .seg button.is-on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(16,24,40,.12)}
-  .chartNote{margin:5px 0 12px;font-size:11.5px;color:var(--muted);line-height:1.45}
-  .chartNote b{color:var(--text2)}
-  .bars{display:grid;gap:9px}
-  .barRow{display:grid;gap:3px}
+  .chartPanel{background:var(--paper);border:1px solid var(--hair);border-radius:var(--radius);padding:15px}
+  .chartHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .chartHead h3{margin:0;font-size:14px;font-weight:900;letter-spacing:-.04em}
+  .chartHead .unit{font-size:10px;font-weight:800;color:var(--faint);letter-spacing:.02em}
+  .seg{display:flex;gap:2px;padding:2px;background:var(--mist);border-radius:999px}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;
+    font-size:10.5px;font-weight:900;padding:5px 9px;border-radius:999px;cursor:pointer}
+  .seg button.is-on{background:var(--ink);color:var(--paper)}
+  .chartNote{margin:7px 0 14px;font-size:10.5px;color:var(--muted);line-height:1.55;font-weight:600}
+  .chartNote b{color:var(--ink);font-weight:900}
+  .bars{display:grid;gap:10px}
+  .barRow{display:grid;gap:4px}
   .barHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-  .barName{font-size:12.5px;font-weight:700;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .barVal{font-size:11.5px;font-weight:800;white-space:nowrap;flex:0 0 auto}
-  .barVal i{font-style:normal;font-weight:700;color:var(--muted);margin-left:3px}
-  .barVal i.up{color:var(--bad)}
-  .barVal i.down{color:var(--good)}
-  .barTrack{
-    position:relative;height:9px;border-radius:5px;background:var(--card2);
-  }
-  .barFill{
-    position:absolute;left:0;top:0;bottom:0;border-radius:5px;
-    background:linear-gradient(90deg,var(--accent),#5b8cf5);
-  }
-  .barRow.is-cur .barFill{background:linear-gradient(90deg,var(--good),#3fc79a)}
-  .barRow.is-past .barName{text-decoration:line-through;color:var(--muted)}
-  .band{position:absolute;top:-6px;bottom:-6px;background:var(--warn);opacity:.3}
-  .baseLine{position:absolute;top:-6px;bottom:-6px;width:0;border-left:1.5px dashed var(--warn)}
-  .chartMissing{margin:11px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
-  .chartMissing b{color:var(--text2);font-weight:800}
+  .barName{font-size:11.5px;font-weight:700;color:var(--ink-soft);overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .barVal{font-size:11px;font-weight:900;white-space:nowrap;flex:0 0 auto;font-variant-numeric:tabular-nums}
+  .barVal i{font-style:normal;font-weight:700;color:var(--faint);margin-left:4px}
+  .barVal i.up{color:var(--red)}
+  .barVal i.down{color:var(--green)}
+  .barTrack{position:relative;height:7px;border-radius:99px;background:var(--mist)}
+  .barFill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--ink)}
+  .barRow.is-cur .barFill{background:var(--green)}
+  .barRow.is-past .barName{text-decoration:line-through;color:var(--faint)}
+  .band{position:absolute;top:-3px;bottom:-3px;background:var(--lime);opacity:.45;z-index:2}
+  .baseLine{position:absolute;top:-4px;bottom:-4px;width:0;border-left:1.5px solid var(--lime);z-index:3}
+  .chartMissing{margin:12px 0 0;font-size:10.5px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+  .chartMissing b{color:var(--ink-soft);font-weight:900}
   .nw{white-space:nowrap}
-  .chartFoot{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line2);font-size:11px;line-height:1.5;color:var(--muted)}
+  .chartFoot{margin:13px 0 0;padding-top:11px;border-top:1px solid var(--hair);font-size:10.5px;line-height:1.6;color:var(--muted)}
 
   /* ---------- footer ---------- */
-  .foot{margin-top:24px;display:grid;gap:12px}
-  .promptLink{
-    display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;
-    background:var(--accent-soft);color:var(--accent);border:1px solid transparent;
-    font-size:13px;font-weight:800;padding:13px 14px;border-radius:14px;text-align:center;
-  }
-  .fineprint{margin:0;font-size:11px;line-height:1.6;color:var(--muted);text-align:center}
+  .foot{margin-top:26px;display:grid;gap:12px}
+  .promptLink{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;
+    background:var(--mist);color:var(--ink);border:1px solid var(--hair);
+    font-size:12.5px;font-weight:900;padding:13px 14px;border-radius:999px;text-align:center;
+    letter-spacing:-.02em}
+  .fineprint{margin:0;font-size:10.5px;line-height:1.7;color:var(--faint);text-align:center}
 
-  /* ---------- sheet ---------- */
+  /* ---------- 하단 고정 바 ---------- */
+  .pickBar{position:fixed;left:0;right:0;bottom:0;z-index:60;
+    background:var(--paper);border-top:1px solid var(--ink);
+    padding:10px 18px calc(10px + env(safe-area-inset-bottom));
+    display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .pickBar .cnt{font-size:11.5px;font-weight:800;color:var(--muted);line-height:1.35}
+  .pickBar .cnt b{font-size:16px;font-weight:900;color:var(--ink);letter-spacing:-.04em;
+    font-variant-numeric:tabular-nums;margin-right:1px}
+  .pickBar .cnt em{font-style:normal;color:var(--faint);font-weight:700}
+  .handBtn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;
+    background:var(--ink);color:var(--paper);border-radius:999px;padding:11px 15px;
+    font-size:12px;font-weight:900;letter-spacing:-.03em;white-space:nowrap;flex:0 0 auto}
+  .handBtn .arrow{color:var(--lime);font-size:12px}
+
+  /* ---------- 시트 ---------- */
   .sheetWrap{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center}
-  .sheetBackdrop{position:absolute;inset:0;background:rgba(9,13,19,.5);backdrop-filter:blur(2px)}
-  .sheet{
-    position:relative;width:100%;max-width:560px;max-height:92vh;overflow:auto;
-    background:var(--card);border-radius:22px 22px 0 0;
-    padding:18px 18px calc(20px + env(safe-area-inset-bottom));
-    box-shadow:0 -8px 40px rgba(0,0,0,.28);
-    animation:up .22s ease-out;
-  }
-  @keyframes up{from{transform:translateY(18px);opacity:.6}to{transform:translateY(0);opacity:1}}
-  .sheetTop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
-  .sheetTop h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.03em;line-height:1.25}
-  .sheetTop p{margin:3px 0 0;font-size:12.5px;color:var(--muted);line-height:1.4}
-  .iconBtn{
-    appearance:none;border:0;background:var(--card2);color:var(--muted);
-    width:32px;height:32px;border-radius:50%;font-size:14px;cursor:pointer;flex:0 0 auto;
-  }
-  .facts{
-    display:grid;grid-template-columns:88px minmax(0,1fr);gap:0;
-    margin:0 0 16px;border:1px solid var(--line);border-radius:12px;overflow:hidden;
-  }
-  .facts dt{
-    font-size:11.5px;font-weight:700;color:var(--muted);padding:8px 10px;
-    border-bottom:1px solid var(--line2);background:var(--card2);
-  }
-  .facts dd{
-    margin:0;font-size:12.5px;font-weight:600;padding:8px 10px;color:var(--text2);
-    border-bottom:1px solid var(--line2);overflow-wrap:anywhere;
-  }
-  .facts dt:last-of-type,.facts dd:last-of-type{border-bottom:0}
-  .facts dd .sub{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-top:1px}
+  .sheetBackdrop{position:absolute;inset:0;background:rgba(11,11,11,.45)}
+  .sheet{position:relative;width:100%;max-width:560px;max-height:92vh;overflow:auto;
+    background:var(--paper);border-radius:22px 22px 0 0;border-top:1px solid var(--ink);
+    padding:18px 18px calc(22px + env(safe-area-inset-bottom));
+    animation:up .2s ease-out}
+  @keyframes up{from{transform:translateY(16px);opacity:.5}to{transform:translateY(0);opacity:1}}
+  .sheetTop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+  .sheetTop h2{margin:0;font-size:21px;font-weight:900;letter-spacing:-.05em;line-height:1.2}
+  .sheetTop p{margin:4px 0 0;font-size:11.5px;color:var(--muted);line-height:1.45;font-weight:600}
+  .iconBtn{appearance:none;border:1px solid var(--hair);background:var(--paper);color:var(--muted);
+    width:32px;height:32px;border-radius:50%;font-size:12px;cursor:pointer;flex:0 0 auto}
+  .facts{display:grid;grid-template-columns:86px minmax(0,1fr);gap:1px;
+    margin:0 0 16px;background:var(--hair);border:1px solid var(--hair);border-radius:12px;overflow:hidden}
+  .facts dt{font-size:10.5px;font-weight:800;color:var(--faint);padding:9px 10px;background:var(--mist)}
+  .facts dd{margin:0;font-size:12px;font-weight:700;padding:9px 10px;color:var(--ink-soft);
+    background:var(--paper);overflow-wrap:anywhere}
+  .facts dd .sub{display:block;font-size:10px;font-weight:600;color:var(--faint);margin-top:2px}
   .field{margin-bottom:16px}
-  .flabel{display:block;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:7px}
+  .flabel{display:block;font-size:10.5px;font-weight:900;color:var(--faint);letter-spacing:.06em;margin-bottom:8px}
   .statusGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
-  .sBtn{
-    appearance:none;font:inherit;font-size:12px;font-weight:700;padding:9px 4px;border-radius:10px;
-    border:1px solid var(--line);background:var(--card);color:var(--text2);cursor:pointer;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  }
-  .sBtn.is-on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:800}
-  .sBtn.is-on[data-s="5"]{background:var(--bad);border-color:var(--bad);color:#fff}
-  .sBtn.is-on[data-s="4"]{background:var(--good);border-color:var(--good);color:#fff}
-  textarea,input{
-    width:100%;font:inherit;font-size:14px;color:var(--text);background:var(--card2);
-    border:1px solid var(--line);border-radius:11px;padding:11px 12px;outline:none;resize:vertical;
-  }
-  textarea:focus,input:focus{border-color:var(--accent);background:var(--card)}
-  textarea::placeholder,input::placeholder{color:var(--muted)}
+  .sBtn{appearance:none;font:inherit;font-size:11.5px;font-weight:800;padding:9px 4px;border-radius:999px;
+    border:1px solid var(--hair);background:var(--paper);color:var(--ink-soft);cursor:pointer;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+  .sBtn.is-on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .sBtn.is-on[data-s="5"]{background:var(--mist);color:var(--ink-soft);border-color:var(--hair2)}
+  .sBtn.is-on[data-s="4"]{background:var(--lime);color:#0b0b0b;border-color:var(--lime)}
+  textarea,input{width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--paper);
+    border:1px solid var(--hair2);border-radius:12px;padding:11px 12px;outline:none;resize:vertical}
+  textarea:focus,input:focus{border-color:var(--ink)}
+  textarea::placeholder,input::placeholder{color:var(--faint)}
   .memoRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
-  .saveHint{font-size:11.5px;font-weight:700;color:var(--good)}
-  .saveBtn{
-    appearance:none;border:0;background:var(--accent);color:#fff;font:inherit;font-size:13px;
-    font-weight:800;padding:10px 16px;border-radius:11px;cursor:pointer;
-  }
-  .ghostBtn{
-    appearance:none;border:1px solid var(--line);background:transparent;color:var(--text2);
-    font:inherit;font-size:13px;font-weight:700;padding:10px 16px;border-radius:11px;cursor:pointer;
-  }
-  .delBtn{
-    appearance:none;border:1px solid var(--line);background:transparent;color:var(--bad);
-    font:inherit;font-size:12px;font-weight:700;padding:9px 12px;border-radius:10px;cursor:pointer;
-  }
+  .saveHint{font-size:10.5px;font-weight:800;color:var(--muted)}
+  .saveBtn{appearance:none;border:0;background:var(--ink);color:var(--paper);font:inherit;font-size:12.5px;
+    font-weight:900;padding:11px 17px;border-radius:999px;cursor:pointer;letter-spacing:-.02em}
+  .ghostBtn{appearance:none;border:1px solid var(--hair);background:transparent;color:var(--ink-soft);
+    font:inherit;font-size:12.5px;font-weight:800;padding:11px 17px;border-radius:999px;cursor:pointer}
+  .delBtn{appearance:none;border:1px solid var(--hair2);background:transparent;color:var(--muted);
+    font:inherit;font-size:11.5px;font-weight:800;padding:9px 13px;border-radius:999px;cursor:pointer}
   .sheetFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
   .formRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .fld{margin-bottom:12px}
-  .fld .flabel{margin-bottom:5px}
-  .formErr{margin:0 0 10px;font-size:12px;font-weight:700;color:var(--bad)}
-  .toast{
-    position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);
-    background:var(--hero);color:var(--heroText);font-size:12.5px;font-weight:700;
-    padding:10px 16px;border-radius:999px;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.25);
-    max-width:88vw;text-align:center;
-  }
+  .fld .flabel{margin-bottom:6px}
+  .formErr{margin:0 0 10px;font-size:11.5px;font-weight:800;color:var(--red)}
+  .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:var(--ink);color:var(--paper);font-size:12px;font-weight:800;
+    padding:10px 16px;border-radius:999px;z-index:200;max-width:88vw;text-align:center}
 
   /* ---------- wide ---------- */
   @media (min-width:600px){
-    .wrap{padding:0 22px}
-    .hero{margin:0 -22px 20px;padding:calc(26px + env(safe-area-inset-top)) 22px 22px;border-radius:0 0 28px 28px}
-    h1{font-size:30px}
-    .baseline{grid-template-columns:repeat(3,1fr)}
-    .bItem{grid-template-columns:1fr}
-    .bItem .bk,.bItem strong,.bItem .bs{grid-column:1}
+    .wrap{padding:0 26px}
+    .strip{margin:22px -26px 0;padding:10px 26px}
+    .heroBody{padding-top:26px}
+    h1{font-size:56px}
     .summary{grid-template-columns:repeat(4,1fr);gap:12px}
-    .sumCard{padding:15px 16px}
-    .sumCard .sv{font-size:28px}
-    .tab{font-size:13.5px;padding:11px 10px}
-    .row{
-      grid-template-columns:auto minmax(0,1fr) 210px;align-items:center;
-      gap:6px 14px;padding:13px 16px;
-    }
-    .stats{grid-column:3;grid-row:1 / span 3;margin-top:0;flex-direction:column;gap:4px}
-    .stat{padding:5px 8px}
+    .kpi{min-height:104px}
+    .kpiV{font-size:32px}
+    .row{grid-template-columns:auto minmax(0,1fr) 240px;align-items:center;padding:14px 0}
+    .stats{grid-column:3;justify-self:end;margin-top:0;flex-direction:column;gap:3px;align-items:flex-end}
+    .pickStats{grid-template-columns:repeat(4,1fr)}
     .compareGrid{grid-template-columns:1fr 1fr;gap:14px}
     .closingList{grid-template-columns:1fr 1fr;gap:12px}
     .sheetWrap{align-items:center}
-    .sheet{border-radius:22px;max-height:88vh;padding:22px 22px calc(22px + env(safe-area-inset-bottom))}
+    .sheet{border-radius:22px;max-height:86vh;padding:24px}
+    .pickBar{position:sticky;bottom:0;border-top:1px solid var(--ink);
+      padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--paper)}
   }
   @media (min-width:1000px){
-    .row{grid-template-columns:auto minmax(0,1fr) 240px}
-    .rowTop h3{font-size:16px}
+    h1{font-size:64px}
+    .row{grid-template-columns:auto minmax(0,1fr) 270px}
   }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="hero">
-    <div class="heroInner">
-      <div class="heroTop">
-        <div>
-          <p class="eyebrow">2026-12-05 기준</p>
-          <h1>이직 지원 현황판</h1>
-        </div>
-        <span class="heroBadge">대리 5년 차 · 생산관리</span>
-      </div>
-      <div class="baseline">
-        <div class="bItem">
-          <span class="bk">현 직장</span>
-          <strong>오리온 청주5공장</strong>
-          <span class="bs">생산관리 대리 5년 차</span>
-        </div>
-        <div class="bItem">
-          <span class="bk">현 연봉</span>
-          <strong class="num">7,600~8,000만</strong>
-          <span class="bs">비교 기준선</span>
-        </div>
-        <div class="bItem">
-          <span class="bk">출퇴근</span>
-          <strong class="num">자차 100분</strong>
-          <span class="bs">동탄 목동 486 → 청주 · 약 1시간 40분</span>
-        </div>
-      </div>
+    <div class="heroTop">
+      <span class="brand"><span class="brandMark">📊</span>이직 지원 현황판</span>
+      <span class="heroDate num">2026.12.05</span>
+    </div>
+    <div class="heroBody">
+      <p class="eyebrow">Production mgmt · 5 yrs · Assistant manager</p>
+      <h1>이직 지원<br><mark>현황판</mark></h1>
+      <p class="heroSub">오리온 생산관리 대리 5년 차 · 동탄 집에서 <b>자차</b> 기준<br>연봉은 <b>잡조로 대리 추정</b>으로 비교합니다</p>
+    </div>
+    <div class="strip" id="strip">
+      <span>현 연봉 <b>7,600~8,000만</b></span><span class="sep">✦</span>
+      <span>현 자차 <b>100분</b></span><span class="sep">✦</span>
+      <span>선별 대기 <b id="stripInbox">40</b>곳</span><span class="sep">✦</span>
+      <span>지원 <b id="stripApplied">20</b>곳</span><span class="sep">✦</span>
+      <span>관심·마감 <b id="stripClosing">9</b>곳</span>
     </div>
   </header>
 
-  <section class="summary" id="summary" aria-label="요약"></section>
-
   <nav class="tabs" role="tablist" aria-label="화면 전환">
-    <button class="tab is-on" data-tab="list" role="tab" aria-selected="true">지원 현황 <span class="tcount" id="cApplied">0</span></button>
-    <button class="tab" data-tab="closing" role="tab" aria-selected="false">마감·관심 공고 <span class="tcount" id="cClosing">0</span></button>
-    <button class="tab" data-tab="compare" role="tab" aria-selected="false">연봉·거리 비교</button>
+    <button class="tab is-on" data-tab="inbox" role="tab" aria-selected="true">선별함 <span class="n" id="cInbox">40</span></button>
+    <button class="tab" data-tab="list" role="tab" aria-selected="false">지원 현황 <span class="n" id="cApplied">0</span></button>
+    <button class="tab" data-tab="closing" role="tab" aria-selected="false">관심·마감 <span class="n" id="cClosing">0</span></button>
+    <button class="tab" data-tab="compare" role="tab" aria-selected="false">비교</button>
   </nav>
 
   <main>
-    <section id="panel-list" class="panel">
+    <!-- 신규 공고 선별 -->
+    <section id="panel-inbox" class="panel">
+      <p class="lead">오늘 6대 플랫폼에서 모은 <b>40곳</b>입니다. 갈 곳은 <b>체크</b>, 아닌 곳은 <b>✕</b>로 지우세요. 체크·삭제는 바로 저장됩니다.</p>
+      <div class="toolbar">
+        <div class="chips" id="inboxChips">
+          <button class="chip is-on" data-grp="all">전체 <b id="gAll">40</b></button>
+          <button class="chip" data-grp="A">A · 5천↑ <b id="gA">13</b></button>
+          <button class="chip" data-grp="B">B · 5천미만·미등록 <b id="gB">27</b></button>
+        </div>
+        <select id="inboxSort" aria-label="정렬 기준">
+          <option value="salary">연봉 높은 순</option>
+          <option value="commute">자차 빠른 순</option>
+          <option value="due">마감 임박 순</option>
+          <option value="name">회사명 순</option>
+        </select>
+      </div>
+      <div class="ledger" id="inboxList"></div>
+      <div class="trashLine" id="trashLine" hidden></div>
+    </section>
+
+    <!-- 지원 현황 -->
+    <section id="panel-list" class="panel" hidden>
+      <section class="summary" id="summary" aria-label="요약"></section>
       <div class="toolbar">
         <div class="chips" id="filterChips">
           <button class="chip is-on" data-filter="all">전체 <b id="fAll">0</b></button>
           <button class="chip" data-filter="open">검토·열람 <b id="fOpen">0</b></button>
           <button class="chip" data-filter="closed">불합격·마감 <b id="fClosed">0</b></button>
         </div>
-        <div class="toolbarRight">
+        <div class="toolbarRight" style="display:flex;gap:8px;align-items:center;margin-left:auto">
           <select id="sortSel" aria-label="정렬 기준">
             <option value="commute">자차 빠른 순</option>
             <option value="salary">연봉 높은 순</option>
@@ -523,15 +492,17 @@
           <button class="addBtn" id="addBtn">＋ 기업 추가</button>
         </div>
       </div>
-      <p class="hint">카드를 누르면 진행 상태를 바꾸고 메모를 남길 수 있어요.</p>
+      <p class="lead">카드를 누르면 진행 상태를 바꾸고 메모를 남길 수 있어요.</p>
       <div class="list" id="list"></div>
     </section>
 
+    <!-- 관심·마감 -->
     <section id="panel-closing" class="panel" hidden>
-      <p class="panelLead" id="closingLead">12/6(일) 마감 3곳 — 모두 <b>23:59</b> 마감입니다. 그 밖에 현대모비스 <b>12/15 10:00</b>, 도루코 12/27, 파크시스템스 12/30, 이오테크닉스·한섬 12/31, 나머지 2곳은 채용 시 마감.</p>
+      <p class="panelLead" id="closingLead"></p>
       <div class="closingList" id="closingList"></div>
     </section>
 
+    <!-- 비교 -->
     <section id="panel-compare" class="panel" hidden>
       <div class="compareHead">
         <div>
@@ -555,7 +526,7 @@
           </div>
           <p class="chartNote" id="salaryNote"></p>
           <div class="bars" id="salaryChart"></div>
-          <p class="chartFoot">주황 띠 = 현재 연봉 7,600~8,000만. 대리 추정은 잡조로의 직급 배수 추정치, 회사 평균은 사업보고서·국민연금 공시 기준이라 서로 다른 값입니다.</p>
+          <p class="chartFoot">형광 띠 = 현재 연봉 7,600~8,000만 · 대리 추정은 잡조로(직급 배수 추정), 회사 평균은 사업보고서·국민연금 공시 기준이라 서로 다른 값입니다.</p>
         </section>
         <section class="chartPanel">
           <div class="chartHead">
@@ -574,6 +545,12 @@
     <a class="promptLink" href="prompt:이직지원현황판에 새로 추가한 기업 연봉이랑 출퇴근 시간 조사해 줘">새로 추가한 기업 연봉·출퇴근 조사 맡기기</a>
     <p class="fineprint"><span id="footCount">지원 20곳</span> · 관심 공고 <span id="footClosing">9곳</span> · 2026-12-03 조사분 · 12-05 갱신<br>연봉은 대리 5년차 추정 또는 회사 평균이며 실제 제안액과 다를 수 있어요.</p>
   </footer>
+</div>
+
+<!-- 하단 고정 바 (선별함) -->
+<div class="pickBar" id="pickBar" hidden>
+  <span class="cnt"><b id="barPicked">0</b>곳 선택<em> · </em>지움 <span id="barDeleted">0</span> · 남은 <span id="barLeft">40</span></span>
+  <a class="handBtn" href="prompt:이제 이직지원현황판으로 넘겨줘">이제 이직지원현황판으로 넘겨줘 <span class="arrow">→</span></a>
 </div>
 
 <!-- 상태·메모 시트 -->
@@ -753,7 +730,6 @@
      status:"불합격/취소",
      note:"11/23 불합격. 자차 50분으로 통근은 가능한 거리."}
   ];
-
   var CLOSING = [
     {id:"samwha", name:"삼화콘덴서공업", title:"구매팀 (외 3개 부문) 신입·경력", closes:"2026-12-06T23:59",
      place:"경기 용인시 처인구 남사읍 경기동로 227", car:33, transit:100, est:5483, avg:6294, avgBasis:"2025 사업보고서",
@@ -838,13 +814,836 @@
        url:"https://www.jobplanet.co.kr/companies/1415/reviews/%ED%98%84%EB%8C%80%EB%AA%A8%EB%B9%84%EC%8A%A4"},
      link:"https://careers.mobis.com/jobs-view?seq=4236"}
   ];
+  /* 2026-12-05 6대 플랫폼 리스트업 40곳 (docs/saramin-listup-2026-12-05.md) */
+  var INBOX =   [
+   {
+    "id": "sk",
+    "grp": "A",
+    "name": "SK㈜",
+    "title": "제조 생산계획·스케줄링·생산 시뮬레이션 전문가",
+    "platform": "잡코리아",
+    "area": "경기",
+    "career": "경력 3년↑",
+    "est": 8446,
+    "classup": 12064,
+    "car": 106,
+    "km": 48.7,
+    "blind": 3.5,
+    "blindN": 1088,
+    "jp": 3.7,
+    "jpN": 116,
+    "due": "2026-12-27",
+    "note": "A군 최고 연봉. 다만 계획·최적화 직무로 현장 생산관리와 결이 다르고, 자차 106분. 잡조로에 기본연봉 약 6,418만 병기.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52019328"
+   },
+   {
+    "id": "hanssem",
+    "grp": "A",
+    "name": "한섬",
+    "title": "생산관리팀 니트 생산 (3~7년)",
+    "platform": "잡코리아·캐치·리멤버",
+    "area": "서울 강남",
+    "career": "경력 3~7년",
+    "est": 6933,
+    "classup": 7715,
+    "car": 95,
+    "km": 46.6,
+    "blind": 2.8,
+    "blindN": 633,
+    "jp": 2.8,
+    "jpN": 790,
+    "due": "2026-12-31",
+    "note": "니트 생산 정통(발주·납기·외주·QC). 5년 차가 정확히 경력 구간 안. 자차 95분.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52038701"
+   },
+   {
+    "id": "ktj",
+    "grp": "A",
+    "name": "한국단자공업",
+    "title": "생산관리 경력직",
+    "platform": "인크루트·캐치",
+    "area": "인천 연수",
+    "career": "경력 5년↑",
+    "est": 6834,
+    "classup": 8476,
+    "car": 89,
+    "km": 60.5,
+    "blind": 2.5,
+    "blindN": 443,
+    "jp": 2.6,
+    "jpN": 877,
+    "due": null,
+    "dueText": "채용 시 마감",
+    "note": "인천 연수 본사. 평판은 낮은 편(블라인드 2.5 · 잡플래닛 2.6).",
+    "link": "https://job.incruit.com/jobdb_info/jobpost.asp?job=2610200000183"
+   },
+   {
+    "id": "kumho",
+    "grp": "A",
+    "name": "금호석유화학",
+    "title": "상시 인재등록 Pool (생산관리)",
+    "platform": "잡코리아",
+    "area": "서울 중구(본사)",
+    "career": "상시 인재풀",
+    "est": 6584,
+    "classup": 10351,
+    "car": 100,
+    "km": 47.6,
+    "blind": 3.6,
+    "blindN": 439,
+    "jp": 3.5,
+    "jpN": 270,
+    "due": null,
+    "dueText": "상시 접수",
+    "note": "실제 모집 공고가 아니라 인재등록 Pool — 등록 후 결원 시 연락. 참고용.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52017372"
+   },
+   {
+    "id": "intellian",
+    "grp": "A",
+    "name": "인텔리안테크놀로지스",
+    "title": "생산팀 관리직",
+    "platform": "리멤버",
+    "area": "경기 평택 진위",
+    "career": "경력 5~12년",
+    "est": 6011,
+    "classup": 7069,
+    "car": 42,
+    "km": 14.2,
+    "blind": 3.0,
+    "blindN": 145,
+    "jp": 2.9,
+    "jpN": 262,
+    "due": null,
+    "dueText": "리멤버 공고",
+    "note": "A군 중 자차 최단 42분·14.2km. 리멤버 공고라 상세 요건은 앱에서 확인.",
+    "link": "https://career.rememberapp.co.kr/job/postings",
+    "linkLabel": "리멤버에서 보기"
+   },
+   {
+    "id": "hansoltex",
+    "grp": "A",
+    "name": "한솔섬유",
+    "title": "본사 OBM부(생산관리) 경력",
+    "platform": "잡코리아",
+    "area": "서울 중구",
+    "career": "경력 2년↑",
+    "est": 5726,
+    "classup": null,
+    "car": 105,
+    "km": 47.8,
+    "blind": 2.8,
+    "blindN": 319,
+    "jp": 2.6,
+    "jpN": 1027,
+    "due": "2026-12-24",
+    "note": "본사 OBM부. 잡플래닛 워라밸 1.8로 낮음. 자차 105분.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51997204"
+   },
+   {
+    "id": "samyang",
+    "grp": "A",
+    "name": "삼양식품",
+    "title": "글로벌 생산운영관리 (본사)",
+    "platform": "잡코리아·리멤버",
+    "area": "서울 중구",
+    "career": "경력 5년↑",
+    "est": 5510,
+    "classup": 5630,
+    "car": 96,
+    "km": 47.1,
+    "blind": 2.6,
+    "blindN": 760,
+    "jp": 2.6,
+    "jpN": 859,
+    "due": "2027-01-04",
+    "note": "2026년 5월 Quality Innovation 지원 불합격 이력. 경력 5년↑ 요건.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51901610"
+   },
+   {
+    "id": "taeyang",
+    "grp": "A",
+    "name": "태양금속공업",
+    "title": "생산관리팀 경력사원",
+    "platform": "잡코리아",
+    "area": "경기 안산",
+    "career": "경력 5년↑",
+    "est": 5463,
+    "classup": 6698,
+    "car": 73,
+    "km": 48.6,
+    "blind": 2.1,
+    "blindN": 88,
+    "jp": 2.1,
+    "jpN": 405,
+    "due": "2026-12-20",
+    "note": "평점 2.1(블라인드·잡플래닛 동일)로 A군 최하. 자차 73분.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51981250"
+   },
+   {
+    "id": "indongfn",
+    "grp": "A",
+    "name": "인동에프엔",
+    "title": "생산MD 대리급 (생산개발본부)",
+    "platform": "리멤버 · 지원 중",
+    "area": "서울 서초",
+    "career": "경력 4~8년",
+    "est": 5342,
+    "classup": null,
+    "car": 81,
+    "km": 38.1,
+    "blind": null,
+    "blindN": null,
+    "jp": 2.5,
+    "jpN": 450,
+    "due": null,
+    "dueText": "채용 시 마감",
+    "note": "리멤버 '지원 중인 공고' — 중복 지원 여부 확인 필요. 여성복 생산MD로 업종이 다름.",
+    "link": "https://career.rememberapp.co.kr/job/posting/323347"
+   },
+   {
+    "id": "cosmecca",
+    "grp": "A",
+    "name": "코스메카코리아",
+    "title": "생산관리 및 사무 담당 (신입/경력)",
+    "platform": "캐치",
+    "area": "충북 음성",
+    "career": "신입/경력",
+    "est": 5278,
+    "classup": 6027,
+    "car": 74,
+    "km": 59.4,
+    "blind": 2.9,
+    "blindN": 227,
+    "jp": 2.7,
+    "jpN": 489,
+    "due": "2026-12-15",
+    "note": "화장품 OEM/ODM 생산관리. 충북 음성까지 자차 74분.",
+    "link": "https://www.catch.co.kr/Search/SearchDetail?Menu=6&Keyword=%EC%83%9D%EC%82%B0%EA%B4%80%EB%A6%AC",
+    "linkLabel": "공고 검색"
+   },
+   {
+    "id": "tesna",
+    "grp": "A",
+    "name": "두산테스나",
+    "title": "생산기획 경력",
+    "platform": "잡코리아",
+    "area": "경기 평택",
+    "career": "경력(무관 표기)",
+    "est": 5268,
+    "classup": 5739,
+    "car": 53,
+    "km": 25.0,
+    "blind": 3.0,
+    "blindN": 196,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-31",
+    "note": "반도체 테스트. 생산기획(생산관리 인접 직무)에 자차 53분·25km로 짧음.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51866907"
+   },
+   {
+    "id": "parksystems",
+    "grp": "A",
+    "name": "파크시스템스",
+    "title": "생산관리 담당자",
+    "platform": "잡코리아",
+    "area": "경기 성남 중원",
+    "career": "경력 3년↑",
+    "est": 5234,
+    "classup": 6405,
+    "car": 73,
+    "km": 35.9,
+    "blind": 2.7,
+    "blindN": 229,
+    "jp": 2.8,
+    "jpN": 228,
+    "due": "2026-12-30",
+    "note": "코스닥 상장(산업용 원자현미경). 워라밸 3.6 · 급여 2.3.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52023067"
+   },
+   {
+    "id": "kurly",
+    "grp": "A",
+    "name": "컬리",
+    "title": "생산 관리 담당자",
+    "platform": "잡코리아·인크루트",
+    "area": "경기 김포",
+    "career": "신입·경력 4년↓",
+    "est": 5022,
+    "classup": 4766,
+    "car": 96,
+    "km": 75.3,
+    "blind": 3.1,
+    "blindN": 1201,
+    "jp": 2.9,
+    "jpN": 1227,
+    "due": "2027-01-12",
+    "note": "경력 4년↓ — 5년 차는 상한 초과 가능. 연봉은 5,000만 턱걸이.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51945606"
+   },
+   {
+    "id": "koreana",
+    "grp": "B",
+    "name": "코리아나화장품",
+    "title": "생산관리 (신입/경력 · 천안)",
+    "platform": "인크루트·잡코리아",
+    "area": "충남 천안 성거",
+    "career": "신입/경력",
+    "est": 4998,
+    "classup": null,
+    "car": 54,
+    "km": 37.0,
+    "blind": 2.8,
+    "blindN": 114,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-10",
+    "note": "기준선 5,000만까지 2만 원 차이. 천안 54분으로 거리는 준수.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51989145"
+   },
+   {
+    "id": "cjfoodville",
+    "grp": "B",
+    "name": "CJ푸드빌",
+    "title": "음성공장 생산관리 (신입/경력)",
+    "platform": "인크루트·캐치",
+    "area": "충북 음성 대소",
+    "career": "신입/경력",
+    "est": 4994,
+    "classup": null,
+    "car": 76,
+    "km": 59.8,
+    "blind": 2.6,
+    "blindN": 470,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-16",
+    "note": "대기업 계열 베이커리 공장. 기준선 6만 원 미달.",
+    "link": "https://job.incruit.com/jobdb_info/jobpost.asp?job=2612030004241"
+   },
+   {
+    "id": "seohung",
+    "grp": "B",
+    "name": "서흥",
+    "title": "오창 생산관리팀 (신입/경력)",
+    "platform": "사람인·잡코리아",
+    "area": "충북 청주(오창)",
+    "career": "신입/경력",
+    "est": 4818,
+    "classup": null,
+    "car": 89,
+    "km": 78.3,
+    "blind": 2.7,
+    "blindN": 133,
+    "jp": null,
+    "jpN": null,
+    "due": "2027-01-05",
+    "note": "청주 오창 — 현 직장(청주5공장)과 같은 생활권. 자차 89분.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52054922"
+   },
+   {
+    "id": "cheongho",
+    "grp": "B",
+    "name": "청호나이스",
+    "title": "제조본부 생산관리",
+    "platform": "잡코리아",
+    "area": "충북 진천",
+    "career": "경력 4년↑",
+    "est": 4747,
+    "classup": null,
+    "car": 76,
+    "km": 58.0,
+    "blind": 2.5,
+    "blindN": 297,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-17",
+    "note": "진천 76분. 경력 4년↑이라 지원 가능.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51961669"
+   },
+   {
+    "id": "hyungji",
+    "grp": "B",
+    "name": "형지엘리트",
+    "title": "소싱팀 우븐 생산 담당",
+    "platform": "잡코리아",
+    "area": "인천",
+    "career": "경력 2년↑",
+    "est": 4709,
+    "classup": null,
+    "car": 87,
+    "km": 63.1,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-16",
+    "note": "자차 87분(인천 지점 기준 — 실제 근무지 확인 필요). 평점 미등록.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51953106"
+   },
+   {
+    "id": "dialtech",
+    "grp": "B",
+    "name": "디알텍",
+    "title": "시스템 생산관리",
+    "platform": "잡코리아",
+    "area": "경기 안산",
+    "career": "경력 4년↑",
+    "est": 4672,
+    "classup": null,
+    "car": 82,
+    "km": 51.4,
+    "blind": 2.6,
+    "blindN": 134,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-31",
+    "note": "안산 82분. 기준선 328만 미달.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51965980"
+   },
+   {
+    "id": "koreainst",
+    "grp": "B",
+    "name": "코리아인스트루먼트",
+    "title": "생산관리(OPM) 경력사원",
+    "platform": "사람인",
+    "area": "화성 동탄",
+    "career": "신입/경력",
+    "est": 4667,
+    "classup": null,
+    "car": 20,
+    "km": 5.6,
+    "blind": 2.7,
+    "blindN": 40,
+    "jp": null,
+    "jpN": null,
+    "due": "2027-01-01",
+    "note": "40곳 중 자차 최단 — 동탄 20분·5.6km. 연봉은 4,667만.",
+    "link": "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=55734882"
+   },
+   {
+    "id": "myeonsarang",
+    "grp": "B",
+    "name": "면사랑",
+    "title": "조리팀 생산관리자",
+    "platform": "잡코리아",
+    "area": "충북 진천",
+    "career": "경력 1년↑",
+    "est": 4594,
+    "classup": null,
+    "car": 79,
+    "km": 58.5,
+    "blind": 2.2,
+    "blindN": 117,
+    "jp": null,
+    "jpN": null,
+    "due": "2027-01-02",
+    "note": "진천 조리팀. 평점 2.2로 낮음.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52042880"
+   },
+   {
+    "id": "cncint",
+    "grp": "B",
+    "name": "씨앤씨인터내셔널",
+    "title": "생산기획 / 외주관리 (2건)",
+    "platform": "잡코리아",
+    "area": "화성 동탄",
+    "career": "경력 2년↑",
+    "est": 4299,
+    "classup": null,
+    "car": 37,
+    "km": 8.6,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": null,
+    "dueText": "상시 접수",
+    "note": "동탄 37분·8.6km로 매우 가까움. 생산기획·외주관리 공고 2건이 열려 있음.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51940502"
+   },
+   {
+    "id": "cosmaxneo",
+    "grp": "B",
+    "name": "코스맥스네오",
+    "title": "안산신공장 생산운영 (사원)",
+    "platform": "사람인",
+    "area": "경기 안산 단원",
+    "career": "신입/경력",
+    "est": 4252,
+    "classup": null,
+    "car": null,
+    "carNote": "확인 필요",
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2027-01-08",
+    "note": "안산 신공장 기준 재확인 필요 — 지도 등록 주소(인천 부평)로는 99분.",
+    "link": "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=55522567"
+   },
+   {
+    "id": "auroraworld",
+    "grp": "B",
+    "name": "오로라월드",
+    "title": "생산 협력업체 관리 (SCM운영팀)",
+    "platform": "잡코리아·인크루트",
+    "area": "서울 강남",
+    "career": "경력 5년↑",
+    "est": 4035,
+    "classup": null,
+    "car": 87,
+    "km": 45.5,
+    "blind": 2.1,
+    "blindN": 45,
+    "jp": null,
+    "jpN": null,
+    "due": "2027-01-01",
+    "note": "B군 최저 연봉(4,035만). 강남 87분 · 평점 2.1.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51875216"
+   },
+   {
+    "id": "inpack",
+    "grp": "B",
+    "name": "인팩일렉스",
+    "title": "생산팀 (수시채용)",
+    "platform": "사람인",
+    "area": "경기 수원 권선",
+    "career": "신입/경력",
+    "est": null,
+    "postTxt": "공고 4,170만",
+    "classup": null,
+    "car": null,
+    "carNote": "확인 필요",
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-13",
+    "note": "공고에 4,170만 표기. 잡조로·블라인드 미등록, 자차 미조회.",
+    "link": "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=55686201"
+   },
+   {
+    "id": "hdhydrogen",
+    "grp": "B",
+    "name": "HD하이드로젠",
+    "title": "하반기 생산관리 (신입/경력)",
+    "platform": "사람인·캐치",
+    "area": "경기 평택 포승",
+    "career": "경력 3년↑",
+    "est": null,
+    "classup": null,
+    "car": 64,
+    "km": 51.5,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-06",
+    "note": "12/6 마감 — 오늘 확인 필요. 경력 3년↑ 정통 생산관리, 평택 64분.",
+    "link": "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=55656836"
+   },
+   {
+    "id": "ajusanup",
+    "grp": "B",
+    "name": "아주산업",
+    "title": "모듈러 생산관리 매니저",
+    "platform": "잡코리아·인크루트·캐치·자소설",
+    "area": "서울 서초",
+    "career": "경력(무관)",
+    "est": null,
+    "classup": null,
+    "car": 85,
+    "km": 38.9,
+    "blind": 2.8,
+    "blindN": 94,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-31",
+    "note": "모듈러(PC) 생산관리. 서초 85분. 연봉 자료 없음.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51983941"
+   },
+   {
+    "id": "moorimsp",
+    "grp": "B",
+    "name": "무림S&P",
+    "title": "생산관리 정규직",
+    "platform": "잡코리아",
+    "area": "경기 화성 마도",
+    "career": "신입/경력",
+    "est": null,
+    "classup": null,
+    "car": 68,
+    "km": 36.7,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-06",
+    "note": "12/6 마감. 모회사 무림SP 평균 8,070만 참고. 화성 마도 68분.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51908196"
+   },
+   {
+    "id": "newgentech",
+    "grp": "B",
+    "name": "뉴젠텍",
+    "title": "생산관리 담당자 (신입 가능)",
+    "platform": "인크루트 · 제안",
+    "area": "경기 오산",
+    "career": "경력무관",
+    "est": null,
+    "classup": null,
+    "car": 43,
+    "km": 11.8,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-30",
+    "dueText": "12/30 (제안 답변)",
+    "note": "인크루트 스마트매칭 제안 — 답변 기한 12/30. 오산 43분·11.8km, 경력무관.",
+    "link": "https://job.incruit.com/jobdb_info/jobpost.asp?job=2611300000805"
+   },
+   {
+    "id": "eport",
+    "grp": "B",
+    "name": "이포트",
+    "title": "생산관리 신입/경력 (경력 3년 이하)",
+    "platform": "잡코리아·리멤버",
+    "area": "충북 진천",
+    "career": "경력 3년 이하",
+    "est": null,
+    "classup": null,
+    "car": 62,
+    "km": 34.4,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": null,
+    "dueText": "상시 접수",
+    "note": "경력 3년 이하 요건 — 5년 차는 상한 초과 가능. 자차는 경기 광주 본사 기준 62분.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51859915"
+   },
+   {
+    "id": "freshji",
+    "grp": "B",
+    "name": "프레시지",
+    "title": "용인공장 생산관리 경력직 (1년↑)",
+    "platform": "잡코리아",
+    "area": "경기 용인 처인",
+    "career": "경력 1년↑",
+    "est": null,
+    "classup": null,
+    "car": 50,
+    "km": 24.2,
+    "blind": 2.5,
+    "blindN": 312,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-07",
+    "note": "12/7 마감. 용인 처인 50분·24.2km — 거리·마감 모두 빠듯.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/51991370"
+   },
+   {
+    "id": "megacos",
+    "grp": "B",
+    "name": "메가코스",
+    "title": "신공장 담당 (생산/품질/제조)",
+    "platform": "캐치·리멤버",
+    "area": "경기 평택 청북",
+    "career": "경력 무관",
+    "est": null,
+    "classup": null,
+    "car": 58,
+    "km": 40.6,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-15",
+    "note": "잡코리아 원 공고가 내려가 링크가 없습니다 — 회사명으로 검색해 확인.",
+    "link": "https://www.jobkorea.co.kr/Search/?stext=%EB%A9%94%EA%B0%80%EC%BD%94%EC%8A%A4",
+    "linkLabel": "공고 검색"
+   },
+   {
+    "id": "karnoplit",
+    "grp": "B",
+    "name": "카르노플릿",
+    "title": "생산관리·생산기술 관리자",
+    "platform": "잡코리아·캐치",
+    "area": "경기",
+    "career": "경력 3년↑",
+    "est": null,
+    "classup": null,
+    "car": null,
+    "carNote": "확인 필요",
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-11",
+    "note": "경기(근무지 상세 미확인). 12/11 마감, 자차 미조회.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52018173"
+   },
+   {
+    "id": "haedam",
+    "grp": "B",
+    "name": "해담",
+    "title": "자동차부품 생산관리팀 (신입/경력)",
+    "platform": "잡코리아",
+    "area": "경기(평택/화성)",
+    "career": "신입/경력",
+    "est": null,
+    "postTxt": "공고 5,000만",
+    "classup": null,
+    "car": null,
+    "carNote": "확인 필요",
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2027-01-28",
+    "note": "공고 제목에 '연봉 5,000만' 표기. 평택/화성 두 공장 — 근무지 확인.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52023996"
+   },
+   {
+    "id": "salelec",
+    "grp": "B",
+    "name": "세일전자",
+    "title": "생산관리팀 (경력 5년↑)",
+    "platform": "잡코리아",
+    "area": "인천",
+    "career": "경력 5년↑",
+    "est": null,
+    "classup": null,
+    "car": null,
+    "carNote": "확인 필요",
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-25",
+    "note": "인천. 경력 5년↑로 요건은 맞음. 자차 미조회.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52005173"
+   },
+   {
+    "id": "maro",
+    "grp": "B",
+    "name": "마로",
+    "title": "PCB 생산관리 (중견·코스닥)",
+    "platform": "잡코리아",
+    "area": "경기/인천",
+    "career": "경력 3년↑",
+    "est": null,
+    "classup": null,
+    "car": null,
+    "carNote": "확인 필요",
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2027-01-31",
+    "note": "중견 코스닥 PCB사. 근무지(경기/인천) 세부 미확인.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52050442"
+   },
+   {
+    "id": "sew",
+    "grp": "B",
+    "name": "SEW유로드라이브코리아",
+    "title": "생산관리직 (외국계)",
+    "platform": "잡코리아",
+    "area": "경기 안산 단원",
+    "career": "경력 3년↑",
+    "est": null,
+    "classup": null,
+    "car": 74,
+    "km": 48.9,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2027-01-03",
+    "note": "독일계 구동기술 외국계. 안산 74분. 연봉 자료 없음.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52049914"
+   },
+   {
+    "id": "canvaslab",
+    "grp": "B",
+    "name": "캔버스랩",
+    "title": "생산관리 담당자 경력직",
+    "platform": "캐치·잡코리아",
+    "area": "서울 강남",
+    "career": "경력 3~5년",
+    "est": null,
+    "classup": null,
+    "car": 90,
+    "km": 42.8,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2026-12-14",
+    "note": "강남 90분. 경력 3~5년 구간은 5년 차에 맞음.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52024158"
+   },
+   {
+    "id": "p111",
+    "grp": "B",
+    "name": "111퍼센트",
+    "title": "생산관리 및 디자이너 (경력)",
+    "platform": "캐치",
+    "area": "서울 성동",
+    "career": "경력 3년↑",
+    "est": null,
+    "classup": null,
+    "car": 100,
+    "km": 50.6,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": "2027-01-04",
+    "note": "생산관리+디자이너 겸직 공고. 성동 100분.",
+    "link": "https://www.jobkorea.co.kr/recruit/GI_Read/52053166"
+   },
+   {
+    "id": "ebzj",
+    "grp": "B",
+    "name": "이브자리",
+    "title": "그룹사 생산관리·자재관리",
+    "platform": "캐치",
+    "area": "인천",
+    "career": "경력 무관",
+    "est": null,
+    "classup": null,
+    "car": 55,
+    "km": 15.6,
+    "blind": null,
+    "blindN": null,
+    "jp": null,
+    "jpN": null,
+    "due": null,
+    "dueText": "채용 시 마감",
+    "note": "인천(수원 매장 기준 55분). 공고 링크가 확인되지 않아 회사명으로 검색.",
+    "link": "https://www.jobkorea.co.kr/Search/?stext=%EC%9D%B4%EB%B8%8C%EC%9E%90%EB%A6%AC",
+    "linkLabel": "공고 검색"
+   }
+  ];
 
   var STATUSES = ["접수 완료","이력서 열람","서류 합격","면접","최종 합격","불합격/취소"];
   var OPEN = {"접수 완료":1,"이력서 열람":1,"서류 합격":1,"면접":1};
   var KEY = {
     status:function(id){ return "job_status_" + id; },
     memo:function(id){ return "job_memo_" + id; },
-    custom:"job_custom_list"
+    custom:"job_custom_list",
+    pick:function(id){ return "job_inbox_pick_" + id; },
+    del:function(id){ return "job_inbox_del_" + id; },
+    pickedIds:"job_inbox_picked_ids",
+    deletedIds:"job_inbox_deleted_ids",
+    sort:"job_inbox_sort",
+    grp:"job_inbox_grp"
   };
 
   /* ---------------- 저장소 ---------------- */
@@ -876,6 +1675,31 @@
   function memoOf(it){ return lsGet(KEY.memo(it.id)) || ""; }
   function statusIndex(s){ var i = STATUSES.indexOf(s); return i < 0 ? 0 : i; }
 
+  /* ---------------- 선별함 상태 ---------------- */
+  function isPicked(id){ return lsGet(KEY.pick(id)) === "1"; }
+  function isDeleted(id){ return lsGet(KEY.del(id)) === "1"; }
+  function pickedList(){ return INBOX.filter(function(i){ return isPicked(i.id); }).map(function(i){ return i.id; }); }
+  function deletedList(){ return INBOX.filter(function(i){ return isDeleted(i.id); }).map(function(i){ return i.id; }); }
+  /* 화면용 요약 키 — 항목별 키에서 매번 다시 계산해 덮어쓴다 */
+  function syncInboxIndex(){
+    lsSet(KEY.pickedIds, JSON.stringify(pickedList()));
+    lsSet(KEY.deletedIds, JSON.stringify(deletedList()));
+  }
+  function togglePick(id){
+    if(isDeleted(id)) return;
+    if(isPicked(id)) lsDel(KEY.pick(id)); else lsSet(KEY.pick(id), "1");
+    syncInboxIndex();
+  }
+  function deletePick(id){
+    lsSet(KEY.del(id), "1");
+    lsDel(KEY.pick(id));
+    syncInboxIndex();
+  }
+  function restoreAllDeleted(){
+    deletedList().forEach(function(id){ lsDel(KEY.del(id)); });
+    syncInboxIndex();
+  }
+
   /* ---------------- 유틸 ---------------- */
   function esc(s){
     return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
@@ -900,6 +1724,15 @@
     return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
   }
   function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function dueInfo(iso){
+    if(!iso) return null;
+    var end = new Date(iso + "T23:59:00"), now = new Date();
+    var diff = Math.round((startOfDay(end) - startOfDay(now)) / 86400000);
+    if(end.getTime() < now.getTime()) return {d:"마감", cls:"past", diff:diff};
+    if(diff <= 0) return {d:"오늘 마감", cls:"soon", diff:0};
+    if(diff === 1) return {d:"내일 마감", cls:"soon", diff:1};
+    return {d:"D-" + diff, cls: diff <= 4 ? "soon" : "", diff:diff};
+  }
   function closeInfo(iso){
     var end = new Date(iso), now = new Date();
     var ms = end.getTime() - now.getTime();
@@ -926,11 +1759,13 @@
 
   /* ---------------- 상태 ---------------- */
   var state = {
-    tab: ssGet("jobboard_tab") || "list",
+    tab: ssGet("jobboard_tab") || "inbox",
     filter: ssGet("jobboard_filter") || "all",
     sort: ssGet("jobboard_sort") || "commute",
     scope: ssGet("jobboard_scope") || "applied",
-    basis: ssGet("jobboard_basis") || "est"
+    basis: ssGet("jobboard_basis") || "est",
+    inboxSort: lsGet(KEY.sort) || "salary",
+    inboxGrp: lsGet(KEY.grp) || "all"
   };
 
   /* ---------------- 요약 ---------------- */
@@ -946,22 +1781,34 @@
     var avg = cnt ? Math.round(sum / cnt) : null;
     var avgTxt = avg == null ? "–" : String(avg);
     var diff = avg == null ? "" : "확인 " + cnt + "곳 · 현 직장 " + (avg <= 100 ? "−" : "+") + Math.abs(avg - 100) + "분";
+    var picked = pickedList().length, deleted = deletedList().length, left = INBOX.length - picked - deleted;
 
     document.getElementById("summary").innerHTML =
-      '<div class="sumCard is-accent"><span class="sk">전체 지원</span><span class="sv num">' + items.length + '<small>곳</small></span><span class="ss">관심 공고 ' + CLOSING.length + '곳 별도</span></div>' +
-      '<div class="sumCard"><span class="sk">열람·검토</span><span class="sv num">' + open + '<small>곳</small></span><span class="ss">결과 대기 중</span></div>' +
-      '<div class="sumCard is-bad"><span class="sk">불합격·마감</span><span class="sv num">' + closed + '<small>곳</small></span><span class="ss">최종 합격 ' + final + '곳</span></div>' +
-      '<div class="sumCard is-good"><span class="sk">평균 자차 출퇴근</span><span class="sv num">' + avgTxt + '<small>분</small></span><span class="ss">' + diff + '</span></div>';
+      '<button class="kpi is-lime" type="button" data-goto="inbox">' +
+        '<span class="kpiK">신규 공고 선별<span class="arr">→</span></span>' +
+        '<span class="kpiV num">' + left + '<small>곳</small></span>' +
+        '<span class="kpiS">체크 ' + picked + ' · 지움 ' + deleted + ' · 전체 ' + INBOX.length + '곳</span></button>' +
+      '<div class="kpi"><span class="kpiK">전체 지원</span><span class="kpiV num">' + items.length + '<small>곳</small></span><span class="kpiS">관심 공고 ' + CLOSING.length + '곳 별도</span></div>' +
+      '<div class="kpi"><span class="kpiK">열람·검토</span><span class="kpiV num">' + open + '<small>곳</small></span><span class="kpiS">결과 대기 중</span></div>' +
+      '<div class="kpi"><span class="kpiK">평균 자차 출퇴근</span><span class="kpiV num">' + avgTxt + '<small>분</small></span><span class="kpiS">' + diff + '</span></div>';
 
     document.getElementById("fAll").textContent = items.length;
     document.getElementById("fOpen").textContent = open;
     document.getElementById("fClosed").textContent = closed;
     document.getElementById("cApplied").textContent = items.length;
     document.getElementById("cClosing").textContent = CLOSING.length;
+    document.getElementById("cInbox").textContent = left;
+    document.getElementById("stripInbox").textContent = left;
+    document.getElementById("stripApplied").textContent = items.length;
+    document.getElementById("stripClosing").textContent = CLOSING.length;
     var fc = document.getElementById("footCount");
     if(fc) fc.textContent = "지원 " + items.length + "곳";
     var fcl = document.getElementById("footClosing");
     if(fcl) fcl.textContent = CLOSING.length + "곳";
+
+    document.getElementById("barPicked").textContent = picked;
+    document.getElementById("barDeleted").textContent = deleted;
+    document.getElementById("barLeft").textContent = left;
 
     var lead = document.getElementById("closingLead");
     if(lead){
@@ -972,6 +1819,96 @@
         (todayCnt ? ' <b>오늘 마감 ' + todayCnt + '곳</b>.' : '') +
         (soon ? ' 마감 임박 ' + soon + '곳.' : '');
     }
+  }
+
+  /* ---------------- 신규 공고 선별 ---------------- */
+  function inboxRowHTML(it, idx){
+    var picked = isPicked(it.id);
+    var di = dueInfo(it.due);
+    var dueTxt = it.dueText || (it.due ? mdy(it.due) + " 마감" : "채용 시 마감");
+    var dueChip = di ? '<em class="' + di.cls + '">' + esc(di.d) + '</em>' : "";
+    var sal = it.est != null ? won(it.est) : null;
+    var salCell = sal
+      ? '<dd class="num">' + esc(sal) + '</dd>'
+      : '<dd class="dim">' + esc(it.postTxt || "미등록") + '</dd>';
+    var cup = it.classup != null ? won(it.classup) : null;
+    var cupCell = cup ? '<dd class="num">' + esc(cup) + '</dd>' : '<dd class="dim">미등록</dd>';
+    var carCell = it.car == null
+      ? '<dd class="dim">' + esc(it.carNote || "미조회") + '</dd>'
+      : '<dd class="num">' + mins(it.car) + (it.km != null ? '<small>' + it.km + 'km</small>' : '') + '</dd>';
+    var blindTxt = it.blind != null ? "블라인드 " + it.blind.toFixed(1) : "블라인드 –";
+    var jpTxt = it.jp != null ? "잡플 " + it.jp.toFixed(1) : "잡플 –";
+    var linkCls = it.linkLabel === "공고 검색" ? "go q" : "go";
+    return '<article class="pick' + (picked ? " is-picked" : "") + '" data-id="' + esc(it.id) + '">' +
+      '<div class="pickHead">' +
+        '<button class="tick" type="button" aria-pressed="' + (picked ? "true" : "false") + '" aria-label="넘길 공고로 체크">✓</button>' +
+        '<div class="pickMain">' +
+          '<div><span class="pickGrp ' + (it.grp === "A" ? "a" : "") + '">' + esc(it.grp) + '</span><h3 class="pickName">' + esc(it.name) + '</h3></div>' +
+          '<p class="pickJob">' + esc(it.title) + '</p>' +
+          '<p class="pickMeta">' + esc([it.platform, it.area, it.career].filter(Boolean).join(" · ")) + '</p>' +
+        '</div>' +
+        '<button class="xBtn" type="button" aria-label="이 공고 지우기">✕</button>' +
+      '</div>' +
+      '<dl class="pickStats">' +
+        '<div><dt>잡조로 대리</dt>' + salCell + '</div>' +
+        '<div><dt>클래스업 평균</dt>' + cupCell + '</div>' +
+        '<div><dt>자차</dt>' + carCell + '</div>' +
+        '<div><dt>평점</dt><dd class="rate">' + esc(blindTxt) + '<br>' + esc(jpTxt) + '</dd></div>' +
+      '</dl>' +
+      (it.note ? '<p class="pickNote">' + esc(it.note) + '</p>' : '') +
+      '<div class="pickFoot">' +
+        '<span class="due">' + dueChip + esc(dueTxt) + '</span>' +
+        (it.link ? '<a class="' + linkCls + '" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + esc(it.linkLabel || "공고 보기") + ' ↗</a>' : '') +
+      '</div>' +
+    '</article>';
+  }
+
+  function renderInbox(){
+    var rows = INBOX.filter(function(it){
+      if(isDeleted(it.id)) return false;
+      if(state.inboxGrp !== "all" && it.grp !== state.inboxGrp) return false;
+      return true;
+    });
+    var sort = state.inboxSort;
+    rows.sort(function(a,b){
+      if(sort === "salary"){
+        var av = a.est == null ? -1 : a.est, bv = b.est == null ? -1 : b.est;
+        if(av !== bv) return bv - av;
+        return a.name.localeCompare(b.name, "ko");
+      }
+      if(sort === "commute"){
+        var ac = a.car == null ? 9999 : a.car, bc = b.car == null ? 9999 : b.car;
+        if(ac !== bc) return ac - bc;
+        return a.name.localeCompare(b.name, "ko");
+      }
+      if(sort === "due"){
+        var ad = a.due ? new Date(a.due + "T23:59:00").getTime() : 9e15;
+        var bd = b.due ? new Date(b.due + "T23:59:00").getTime() : 9e15;
+        if(ad !== bd) return ad - bd;
+        return a.name.localeCompare(b.name, "ko");
+      }
+      return a.name.localeCompare(b.name, "ko");
+    });
+    var box = document.getElementById("inboxList");
+    box.innerHTML = rows.length
+      ? rows.map(inboxRowHTML).join("")
+      : '<div class="empty" style="margin-top:14px">이 묶음은 다 지웠어요.<br>아래 <b>지운 공고 되돌리기</b>로 살릴 수 있어요.</div>';
+
+    var deleted = deletedList();
+    var tl = document.getElementById("trashLine");
+    if(deleted.length){
+      tl.hidden = false;
+      var names = INBOX.filter(function(i){ return isDeleted(i.id); }).slice(0,3).map(function(i){ return i.name; });
+      tl.innerHTML = '지운 공고 <b>' + deleted.length + '곳</b> · ' + esc(names.join(", ")) + (deleted.length > 3 ? " 외" : "") +
+        ' <button class="linkish" type="button" id="restoreBtn">되돌리기</button>';
+    } else {
+      tl.hidden = true;
+      tl.innerHTML = "";
+    }
+    Array.prototype.forEach.call(document.querySelectorAll("#inboxChips .chip"), function(c){
+      c.classList.toggle("is-on", c.getAttribute("data-grp") === state.inboxGrp);
+    });
+    document.getElementById("inboxSort").value = state.inboxSort;
   }
 
   /* ---------------- 지원 현황 ---------------- */
@@ -1009,7 +1946,7 @@
     var salTxt = it.est != null ? won(it.est) : (it.avg != null ? won(it.avg) + "" : "미확인");
     var salKey = it.est != null ? "대리 추정" : (it.avg != null ? "회사 평균" : "연봉");
     return '<button class="row" type="button" data-id="' + esc(it.id) + '">' +
-        '<span class="dot" data-s="' + si + '"></span>' +
+        '<span class="dotWrap"><span class="dot" data-s="' + si + '"></span></span>' +
         '<div class="rowMain">' +
           '<div class="rowTop"><h3>' + esc(it.name) + '</h3><span class="badge" data-s="' + si + '">' + esc(s) + '</span>' + revChipsHTML(it) + '</div>' +
           (it.title ? '<p class="rowJob">' + esc(it.title) + '</p>' : '') +
@@ -1048,7 +1985,7 @@
     var tags = (c.tags || []).map(function(t){
       return '<span class="tag ' + esc(t.c || "") + '">' + esc(t.t) + '</span>';
     }).join("");
-    var salTxt = c.est != null ? won(c.est) + " <span style=\"font-weight:600;opacity:.7\">대리 추정</span>" : (c.avg != null ? won(c.avg) + " <span style=\"font-weight:600;opacity:.7\">평균</span>" : (c.postTxt ? '<span style=\"font-weight:700\">' + esc(c.postTxt) + '</span> <span style=\"font-weight:600;opacity:.7\">공고 표시</span>' : "연봉 미확인"));
+    var salTxt = c.est != null ? won(c.est) + " <span style=\"font-weight:600;opacity:.7\">대리 추정</span>" : (c.avg != null ? won(c.avg) + " <span style=\"font-weight:600;opacity:.7\">평균</span>" : (c.postTxt ? '<span style="font-weight:700">' + esc(c.postTxt) + '</span> <span style="font-weight:600;opacity:.7">공고 표시</span>' : "연봉 미확인"));
     var carTxt = c.car == null ? "출퇴근 미조회" : "자차 " + mins(c.car);
     var link = c.link ? '<a class="linkBtn" href="' + esc(c.link) + '" target="_blank" rel="noopener">공고 열기 ↗</a>' : "";
     return '<article class="closeCard' + (ci.cls === "is-today" ? " is-today" : "") + '" data-id="' + esc(c.id) + '">' +
@@ -1057,12 +1994,12 @@
           '<span class="dday ' + ci.cls + '">' + esc(ci.d) + '</span>' +
         '</div>' +
         (c.closes ? '<p class="deadline"><span class="clock">⏰</span>' + esc(closeText(c.closes)) + ' 마감' +
-          (c.closes.indexOf("T23:00") > -1 ? ' · <span style="color:var(--bad)">1시간 이르게</span>' : '') + '</p>'
+          (c.closes.indexOf("T23:00") > -1 ? ' · <span style="color:var(--red)">1시간 이르게</span>' : '') + '</p>'
           : '<p class="deadline"><span class="clock">⏰</span>채용 시 마감 (상시 접수)</p>') +
         (tags ? '<div class="tags">' + tags + '</div>' : '') +
         '<div class="closeStats">' +
-          '<div class="stat"><span class="k">자차</span><span class="v' + (c.car == null ? " dim" : "") + '">' + esc(carTxt) + '</span></div>' +
-          '<div class="stat"><span class="k">연봉</span><span class="v">' + salTxt + '</span></div>' +
+          '<div><span class="k">자차</span><span class="v' + (c.car == null ? " dim" : "") + '">' + esc(carTxt) + '</span></div>' +
+          '<div><span class="k">연봉</span><span class="v">' + salTxt + '</span></div>' +
         '</div>' +
         '<p class="closeNote">' + esc(c.note) + '</p>' +
         (link ? '<div class="closeLinks">' + link + '</div>' : '') +
@@ -1111,11 +2048,11 @@
       var delta = r.v - 7600;
       var dCls = delta >= 0 ? "up" : "";
       var sign = delta >= 0 ? "+" : "−";
-      return '<div class="barRow' + (r.it.id === "newemtech" ? "" : "") + '">' +
+      return '<div class="barRow">' +
         '<div class="barHead"><span class="barName" title="' + esc(name) + '">' + esc(name) + '</span>' +
         '<span class="barVal num">' + won(r.v) + '<i class="' + dCls + '">' + sign + Math.abs(delta).toLocaleString("ko-KR") + '</i></span></div>' +
         '<div class="barTrack">' +
-          (basis === "est" ? '<span class="band" style="left:76%;width:4%"></span>' : '<span class="band" style="left:76%;width:4%"></span>') +
+          '<span class="band" style="left:76%;width:4%"></span>' +
           '<span class="barFill" style="width:' + pct.toFixed(2) + '%"></span>' +
         '</div></div>';
     }).join("");
@@ -1189,20 +2126,27 @@
 
   function renderCompare(){ renderSalaryChart(); renderCommuteChart(); }
 
-  function renderAll(){ renderSummary(); renderList(); renderClosing(); renderCompare(); }
+  function renderAll(){ renderSummary(); renderInbox(); renderList(); renderClosing(); renderCompare(); }
 
   /* ---------------- 탭 ---------------- */
   function setTab(tab){
     state.tab = tab;
     ssSet("jobboard_tab", tab);
-    ["list","closing","compare"].forEach(function(t){
+    ["inbox","list","closing","compare"].forEach(function(t){
       var panel = document.getElementById("panel-" + t);
       var btn = document.querySelector('.tab[data-tab="' + t + '"]');
       var on = (t === tab);
       if(panel) panel.hidden = !on;
       if(btn){ btn.classList.toggle("is-on", on); btn.setAttribute("aria-selected", on ? "true" : "false"); }
     });
+    var bar = document.getElementById("pickBar");
+    if(bar){
+      bar.hidden = (tab !== "inbox");
+      document.body.classList.toggle("hasBar", tab === "inbox");
+    }
     if(tab === "compare") renderCompare();
+    if(tab === "inbox") renderInbox();
+    window.scrollTo({top:0, behavior:"instant" in window ? "instant" : "auto"});
   }
 
   /* ---------------- 시트 ---------------- */
@@ -1379,9 +2323,46 @@
   }
 
   /* ---------------- 이벤트 ---------------- */
-  document.getElementById("tabs") && null;
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(btn){
     btn.addEventListener("click", function(){ setTab(btn.getAttribute("data-tab")); });
+  });
+
+  document.getElementById("summary").addEventListener("click", function(e){
+    var k = e.target.closest("[data-goto]");
+    if(k) setTab(k.getAttribute("data-goto"));
+  });
+
+  document.getElementById("inboxChips").addEventListener("click", function(e){
+    var b = e.target.closest(".chip");
+    if(!b) return;
+    state.inboxGrp = b.getAttribute("data-grp");
+    lsSet(KEY.grp, state.inboxGrp);
+    renderInbox();
+  });
+
+  document.getElementById("inboxSort").addEventListener("change", function(e){
+    state.inboxSort = e.target.value;
+    lsSet(KEY.sort, state.inboxSort);
+    renderInbox();
+  });
+
+  document.getElementById("inboxList").addEventListener("click", function(e){
+    var card = e.target.closest(".pick");
+    if(!card) return;
+    var id = card.getAttribute("data-id");
+    if(e.target.closest(".xBtn")){ deletePick(id); renderAll(); if(state.tab === "inbox") renderInbox(); toast("목록에서 지웠어요 — 되돌릴 수 있어요"); return; }
+    if(e.target.closest("a")) return;
+    togglePick(id);
+    renderSummary();
+    renderInbox();
+  });
+
+  document.getElementById("trashLine").addEventListener("click", function(e){
+    if(e.target.closest("#restoreBtn")){
+      restoreAllDeleted();
+      renderAll();
+      toast("지운 공고를 모두 되돌렸어요");
+    }
   });
 
   document.getElementById("filterChips").addEventListener("click", function(e){
@@ -1459,6 +2440,7 @@
   });
 
   /* ---------------- 시작 ---------------- */
+  syncInboxIndex();
   renderAll();
   setTab(state.tab);
 })();
