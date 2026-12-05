@@ -64,7 +64,11 @@ const rnd = (n) => Math.floor(Math.random() * n);
 const pick = (arr) => arr[rnd(arr.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const EL_KR = { water: '물', fire: '불', wood: '풀', wind: '바람', light: '빛', dark: '어둠' };
-const STRONG = { water: 'fire', fire: 'wood', wood: 'wind', wind: 'water', light: 'dark', dark: 'light' };
+/* 원작 속성 상성 — item_attr.dat 는 속성을 수(water)·화(fire)·목(wood)·풍(wind)·광(light)·악(dark) 순으로 싣고,
+   libjccvt.so Param_attrStrength(0x35d40) 는 (공격속성+1)%6 == 수비속성이면 '강함(+1)', (공격+5)%6 == 수비속성이면 '약함(-1)',
+   그 밖은 sign()으로 갈라 ±1/0 을 돌려준다. 즉 6속성 순환 한 바퀴 상성이다. */
+const ELCYCLE = ['water', 'fire', 'wood', 'wind', 'light', 'dark'];
+const STRONG = ELCYCLE.reduce((o, el, i) => { o[el] = ELCYCLE[(i + 1) % ELCYCLE.length]; return o; }, {});
 const GRADE_ORDER = ['common', 'uncommon', 'rare', 'special', 'legend', 'god'];
 const GRADE_COLOR = { common: '#9fb3d8', uncommon: '#7fe0a8', rare: '#5ab6ff', special: '#c58bff', legend: '#ffb43a', god: '#ff5f6d' };
 /* 원작 item_basic.dat 의 실제 아이템 이름 */
@@ -99,7 +103,7 @@ function newState() {
     party: [{ no: 1, lv: 5, hp: 38, exp: 0, nick: '루엔', plus: 0 }],
     box: [],
     dex: {}, items: { normal: 8, super: 2, hyper: 0, potion: 3 },
-    ch: 1, cleared: {}, steps: 0, isl: { lv: 1, exp: 0, cleared: {}, unlocked: false },
+    ch: 1, cleared: {}, steps: 0, isl: { lv: 1, exp: 0, cleared: {}, unlocked: false }, st: 0, stp: 0,
     time: Date.now(),
   };
 }
@@ -393,16 +397,30 @@ const Field = {
     c.imageSmoothingEnabled = false; oc.imageSmoothingEnabled = false;
     const cols = set.cols;
     const floor = atob(a.f);
-    const empty = set.empty || [];
+    const empty = this.tileMask(a.g) || new Set(set.empty || []);
     /* 바닥이 빈 타일(투명)인 칸은 이 맵에서 가장 많이 쓰인 바닥 타일로 메운다 (검은 구멍 방지) */
+    /* 원작 .mdt 바닥면의 255는 '타일 없음' 표식이다. 타일셋 범위를 벗어난 값도 같이 빈칸으로 본다.
+       (이 처리를 빼면 팔레트 0번이 투명키가 아닌 던전에서 검은 사각형이 남는다) */
+    /* 타일셋에서 알파가 절반 이상 비어 있는 타일은 바닥으로 쓰면 구멍이 된다.
+       (원작 .fbm 팔레트 0번 투명키 규칙 — 팔레트 0번이 마젠타가 아닌 던전 타일셋도 같은 기준으로 처리) */
+    const isHole = (v) => v === 255 || v >= set.n || (empty.has ? empty.has(v) : empty.indexOf(v) >= 0);
     const cnt = {};
-    for (let i = 0; i < floor.length; i++) { const v = floor.charCodeAt(i); cnt[v] = (cnt[v] || 0) + 1; }
+    let holes = 0;
+    for (let i = 0; i < floor.length; i++) { const v = floor.charCodeAt(i); cnt[v] = (cnt[v] || 0) + 1; if (isHole(v)) holes++; }
+    /* 빈칸이 맵의 1/4을 넘는 화면(비공정 등)은 '구멍'이 원래 배경(하늘)이다 — 바닥 타일로 메우지 않고
+       하늘 그라데이션을 깔아 그대로 비운다. 그 외에는 검은 구멍이 생기지 않게 대표 바닥 타일로 메운다. */
+    const skyMode = holes > floor.length * 0.25;
     let base = 0, best = -1;
-    Object.keys(cnt).forEach((k) => { const v = +k; if (empty.indexOf(v) < 0 && cnt[k] > best) { best = cnt[k]; base = v; } });
+    Object.keys(cnt).forEach((k) => { const v = +k; if (!isHole(v) && cnt[k] > best) { best = cnt[k]; base = v; } });
+    if (skyMode) {
+      const sk = c.createLinearGradient(0, 0, 0, H);
+      sk.addColorStop(0, '#8ecbee'); sk.addColorStop(.55, '#5aa3d6'); sk.addColorStop(1, '#2f6f9e');
+      c.fillStyle = sk; c.fillRect(0, 0, W, H);
+    }
     for (let y = 0; y < a.h; y++) {
       for (let x = 0; x < a.w; x++) {
         let v = floor.charCodeAt(y * a.w + x);
-        if (empty.indexOf(v) >= 0) v = base;
+        if (isHole(v)) { if (skyMode) continue; v = base; }
         const sx = (v % cols) * 16, sy = ((v / cols) | 0) * 16;
         c.drawImage(img, sx, sy, 16, 16, x * 16, y * 16, 16, 16);
       }
@@ -411,11 +429,35 @@ const Field = {
     for (let i = 0; i + 3 < ob.length; i += 4) {
       const idx = ob.charCodeAt(i) | (ob.charCodeAt(i + 1) << 8);
       const v = ob.charCodeAt(i + 2), flag = ob.charCodeAt(i + 3);
+      if (v === 255 || v >= set.n) continue;
       const x = (idx % a.w) * 16, y = ((idx / a.w) | 0) * 16;
       const sx = (v % cols) * 16, sy = ((v / cols) | 0) * 16;
       (flag === 1 ? oc : c).drawImage(img, sx, sy, 16, 16, x, y, 16, 16);
     }
     return { cv, ov };
+  },
+  /* 타일셋별 '투명 타일' 집합 — 이미지 알파를 직접 훑어 한 번만 계산한다 */
+  tileMask(g) {
+    this._tm = this._tm || {};
+    if (this._tm[g]) return this._tm[g];
+    const set = (MKD.tiles || {})[g], img = IMG.tiles[g];
+    if (!set || !img) return null;
+    const cv = document.createElement('canvas');
+    cv.width = img.width; cv.height = img.height;
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, 0, 0);
+    const cols = set.cols, n = set.n, out = new Set(set.empty || []);
+    for (let i = 0; i < n; i++) {
+      const x = (i % cols) * 16, y = ((i / cols) | 0) * 16;
+      let d;
+      try { d = c.getImageData(x, y, 16, 16).data; } catch (e) { break; }
+      let tr = 0;
+      for (let k = 3; k < d.length; k += 4) if (d[k] === 0) tr++;
+      if (tr > 128) out.add(i);
+    }
+    this._tm[g] = out;
+    return out;
   },
   baked(area) {
     this._bk = this._bk || {};
@@ -770,18 +812,49 @@ const Field = {
 /* ---------------------------------------------------------- NPC / story data */
 /* ---------------------------------------------------------- 원작 .cht 대본 */
 const ST = MKD.story || {};
+const EVT = MKD.evt || {};          /* evt#### .qst 명령 + .cht 레코드 묶음 */
+const CHAIN = MKD.events || [];     /* evtlist.fxt 원작 62개 스토리 이벤트 */
 const NPCHT = MKD.npcht || {};
 const NPCN = MKD.npcs || [];
 function speaker(spk) { return NPCN[spk] || ''; }
+/* 한 이벤트(evt####)의 대사 큐를 만든다.
+   .cht = 레코드(한 장면) 묶음이고, .qst = 그 레코드를 어떤 순서로 언제 띄울지 정하는 명령열이다.
+   libjccvt.so Evt_stdPROC 점프테이블(0x3d730)에서 확인한 값:
+     op 0x14 = 레코드 표시(a=레코드 번호), op 0x0f = a프레임 대기, op 0x18 = BGM 변경.
+   그래서 레코드 순서·간격은 .qst를 따르고, 대사 자체는 .cht 원문을 쓴다. */
 function storyOf(key) {
   const raw = ST[key] || [];
-  return raw.map((l) => {
-    const spk = l[0], text = l[1];
-    const who = spk === 0 ? '루엔' : (NPCN[spk] || '');
+  if (!raw.length) return [];
+  const who = (spk) => (spk === 0 ? '루엔' : (NPCN[spk] || ''));
+  const mk = (i, pause) => {
+    const spk = raw[i][0], text = raw[i][1];
     const portrait = (AT.portrait && AT.portrait[spk] != null) ? spk : (AT.portrait && AT.portrait[0] != null ? 0 : null);
-    const side = spk === 0 || spk === 1 ? 'left' : 'right';
-    return { who, text, portrait, side };
+    return { who: who(spk), text, portrait, side: (spk === 0 || spk === 1) ? 'left' : 'right', pause: pause || 0 };
+  };
+  const ev = EVT[key];
+  const g = (ev && ev.g) ? ev.g.slice() : null;
+  const total = g ? g.reduce((a, b) => a + b, 0) : 0;
+  if (!g || !g.length || total !== raw.length) return raw.map((_, i) => mk(i, 0));
+  const starts = []; let acc = 0;
+  g.forEach((n) => { starts.push(acc); acc += n; });
+  const waits = {}; const order = [];
+  let w = 0;
+  (ev.q || []).forEach((c) => {
+    if (c[0] === 0x0f) w += (c[1] || 0);
+    else if (c[0] === 0x14) {
+      const r = c[1];
+      if (r >= 0 && r < g.length && order.indexOf(r) < 0) { order.push(r); waits[r] = w; }
+      w = 0;
+    }
   });
+  if (!order.length) for (let r = 0; r < g.length; r++) order.push(r);
+  const out = [];
+  order.forEach((r) => {
+    for (let k = 0; k < g[r]; k++) {
+      out.push(mk(starts[r] + k, k === 0 ? Math.min(1000, (waits[r] || 0) * 16) : 0));
+    }
+  });
+  return out;
 }
 function storyScene(keys, done) {
   let q = [];
@@ -1173,6 +1246,14 @@ const Dlg = {
   next() {
     if (this.typing) { this.finishTyping(); return; }
     if (!this.q.length) { this.close(); return; }
+    /* .qst 대기(0x0f)만큼 다음 대사를 늦춰 띄운다 (연출 간격) */
+    const head = this.q[0];
+    if (head && head.pause && !head._p) {
+      head._p = 1;
+      clearTimeout(this._pt);
+      this._pt = setTimeout(() => this.next(), Math.min(1000, head.pause));
+      return;
+    }
     const l = this.q.shift();
     const nameEl = $('#dlgName');
     nameEl.textContent = l.who || '';
@@ -1374,6 +1455,132 @@ const Battle = {
     if (t === 3) return 'air';           // 해변(하늘 배경)
     return 'field';                      // 숲·습지·비공정
   },
+  /* 원작 배틀맵 합성 소스에서 '아래 장면'(전투가 벌어지는 공터/홀)만 잘라 쓴다.
+     [자르기 시작행, 끝행] — assets/bg/bt_*.webp 는 두 장면을 세로로 붙여 둔 합성본이라
+     위쪽 장면은 버리고 아래 장면만 전투 배경으로 쓴다. */
+  BG_CROP: { field: [128, 400], cave: [136, 372], temple: [154, 364], desert: [164, 386], air: [176, 378] },
+
+  /* 세로 화면용 전투 배경을 한 번만 합성해 캐시한다.
+     ① 위: 장면 위쪽 숲/천장 색에서 뽑은 광량 그라데이션 (검은 띠 없이 이어짐)
+     ② 가운데: 원작 장면(1:1 픽셀 유지, 폭이 넘치면 중앙 크롭)
+     ③ 아래: 장면 바닥색에서 이어지는 어두운 지면 — 지면 끝까지 발이 닿는다 */
+  composeBg(kind, vw, vh) {
+    const im = IMG.bt[kind];
+    if (!im) return null;
+    const cp = this.BG_CROP[kind] || this.BG_CROP.field;
+    const sy0 = cp[0], sy1 = Math.min(cp[1], im.height);
+    const sh = sy1 - sy0, sw = im.width;
+    const sceneH = Math.round(vh * 0.46);
+    const sceneTop = Math.round(vh * 0.235);
+    const scale = sceneH / sh;
+    const dw = Math.round(sw * scale), dh = sceneH;
+    const cv = document.createElement('canvas');
+    cv.width = vw; cv.height = vh;
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+
+    /* 색 추출용 임시 캔버스 */
+    const tmp = document.createElement('canvas');
+    tmp.width = dw; tmp.height = dh;
+    const t = tmp.getContext('2d');
+    t.imageSmoothingEnabled = false;
+    t.drawImage(im, 0, sy0, sw, sh, 0, 0, dw, dh);
+    const pick = (x, y, w, h) => {
+      try {
+        const d = t.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+        return [r / n, g / n, b / n];
+      } catch (e) { return [12, 16, 20]; }
+    };
+    /* 장면 위쪽 밝은 띠(광선) 색과 맨 윗줄 색 */
+    let hi = [20, 40, 60];
+    try {
+      const bh = Math.min(Math.round(dh * 0.30), 120);
+      const d = t.getImageData(0, Math.round(dh * 0.06), dw, bh).data;
+      const px = [];
+      for (let i = 0; i < d.length; i += 16) { px.push([d[i] + d[i + 1] + d[i + 2], d[i], d[i + 1], d[i + 2]]); }
+      px.sort((a, b) => a[0] - b[0]);
+      const top = px.slice(Math.max(0, px.length - Math.max(40, px.length >> 3)));
+      let r = 0, g = 0, b = 0;
+      top.forEach((q) => { r += q[1]; g += q[2]; b += q[3]; });
+      hi = [r / top.length, g / top.length, b / top.length];
+    } catch (e) { }
+    const topC = pick(0, 0, dw, 8);
+    const botC = pick(0, dh - 3, dw, 3);
+    const rgb = (a, k) => 'rgb(' + Math.round(a[0] * k) + ',' + Math.round(a[1] * k) + ',' + Math.round(a[2] * k) + ')';
+
+    /* ① 위쪽 하늘 */
+    const sky = c.createLinearGradient(0, 0, 0, sceneTop);
+    sky.addColorStop(0, rgb(hi, .16));
+    sky.addColorStop(.42, rgb(hi, .72));
+    sky.addColorStop(.85, rgb(topC, 1.1));
+    sky.addColorStop(1, rgb(topC, 1));
+    c.fillStyle = sky; c.fillRect(0, 0, vw, sceneTop + 2);
+
+    /* ② 원작 장면 (픽셀 1:1 유지, 넘치는 좌우는 중앙 크롭) */
+    c.drawImage(im, 0, sy0, sw, sh, Math.round((vw - dw) / 2), sceneTop, dw, dh);
+
+    /* ②-b 장면 윗변 이음새 지우기 — 하늘색을 살짝 덮어 톱니 경계를 감춘다 */
+    const seamH = Math.round(dh * 0.06);
+    const seam = c.createLinearGradient(0, sceneTop - 2, 0, sceneTop + seamH);
+    seam.addColorStop(0, rgb(topC, 1));
+    seam.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = seam;
+    c.globalAlpha = .5;
+    c.fillRect(0, sceneTop - 2, vw, seamH + 2);
+    c.globalAlpha = 1;
+
+    /* ③ 아래쪽 지면 — 장면 바닥색에서 화면 끝까지 */
+    const yb = sceneTop + dh;
+    if (yb < vh) {
+      const g2 = c.createLinearGradient(0, yb, 0, vh);
+      g2.addColorStop(0, rgb(botC, 1));
+      g2.addColorStop(.25, rgb(botC, .72));
+      g2.addColorStop(.65, rgb(botC, .36));
+      g2.addColorStop(1, rgb(botC, .14));
+      c.fillStyle = g2; c.fillRect(0, yb, vw, vh - yb);
+      /* 장면 하단 픽셀을 살짝 이어 붙여 경계를 지운다 */
+      c.globalAlpha = .5;
+      c.drawImage(im, 0, sy1 - 2, sw, 2, 0, yb - 1, dw, 4);
+      c.globalAlpha = 1;
+    }
+    /* ③-b 원작의 '빛줄기' 혼합 모드 — 장면 위에 가산 합성(lighter)으로 빛기둥을 얹는다.
+       숲·신전·하늘 배경에서만. (원작 배경의 광선 연출 복원) */
+    if (kind === 'field' || kind === 'temple' || kind === 'air') {
+      const beams = kind === 'temple' ? 3 : 4;
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < beams; i++) {
+        const bx = Math.round(vw * (0.16 + i * 0.22));
+        const wdt = Math.max(14, Math.round(vw * (0.055 + (i % 2) * 0.02)));
+        const bg2 = c.createLinearGradient(bx - wdt, sceneTop, bx + wdt * 2.2, yb);
+        const a0 = 0.10 + (i % 2) * 0.04;
+        bg2.addColorStop(0, 'rgba(180,230,255,' + a0 + ')');
+        bg2.addColorStop(.55, 'rgba(150,215,255,' + (a0 * 0.55) + ')');
+        bg2.addColorStop(1, 'rgba(120,190,240,0)');
+        c.fillStyle = bg2;
+        c.beginPath();
+        c.moveTo(bx - wdt, sceneTop);
+        c.lineTo(bx + wdt * 0.45, sceneTop);
+        c.lineTo(bx + wdt * 2.1, yb);
+        c.lineTo(bx - wdt * 0.2, yb);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    }
+
+    /* ④ 위아래만 살짝 어둡게 (HUD 가독성) */
+    const gr = c.createLinearGradient(0, 0, 0, vh);
+    gr.addColorStop(0, 'rgba(0,0,0,.34)');
+    gr.addColorStop(.2, 'rgba(0,0,0,0)');
+    gr.addColorStop(.62, 'rgba(0,0,0,0)');
+    gr.addColorStop(1, 'rgba(0,0,0,.42)');
+    c.fillStyle = gr; c.fillRect(0, 0, vw, vh);
+    return cv;
+  },
+
   drawBg() {
     const cv = $('#battleBg');
     if (!cv) return;
@@ -1383,56 +1590,33 @@ const Battle = {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.imageSmoothingEnabled = false;
     c.fillStyle = '#05080e'; c.fillRect(0, 0, vw, vh);
-    const im = IMG.bt[this.bgKind()];
-    if (!im) return;
-    const sw = im.width, sh = im.height;
-    const y0 = Math.round(vh * 0.09);            // 장면 시작 y
-    /* 1) 위쪽: 어두운 하늘 그라데이션 (원작도 배경 위는 어둡다) */
-    const sky = c.createLinearGradient(0, 0, 0, y0 + 8);
-    sky.addColorStop(0, '#03060b'); sky.addColorStop(1, '#0a1420');
-    c.fillStyle = sky; c.fillRect(0, 0, vw, y0 + 8);
-    /* 2) 장면 본체 (원본 픽셀 1:1, 좌우는 화면 폭에 맞춰 중앙 크롭) */
-    c.drawImage(im, Math.round((vw - sw) / 2), y0, sw, sh);
-    /* 3) 아래쪽: 장면 하단 지면 색을 이어 화면 끝까지 채운다 */
-    const y1 = y0 + sh;
-    if (y1 < vh) {
-      const need = vh - y1;
-      let r0 = 24, g0 = 18, b0 = 14;
-      try {
-        const px = c.getImageData(0, Math.max(0, y1 - 2), vw, 1).data;
-        let r = 0, gg = 0, bb = 0, n = 0;
-        for (let i = 0; i < px.length; i += 4) { r += px[i]; gg += px[i + 1]; bb += px[i + 2]; n++; }
-        if (n) { r0 = r / n; g0 = gg / n; b0 = bb / n; }
-      } catch (e) { }
-      const R = Math.round(r0), G = Math.round(g0), B = Math.round(b0);
-      const gnd = c.createLinearGradient(0, y1 - 14, 0, vh);
-      gnd.addColorStop(0, 'rgba(' + R + ',' + G + ',' + B + ',0)');
-      gnd.addColorStop(0.1, 'rgba(' + R + ',' + G + ',' + B + ',0.92)');
-      gnd.addColorStop(0.45, 'rgba(' + Math.round(r0 * .55) + ',' + Math.round(g0 * .53) + ',' + Math.round(b0 * .5) + ',1)');
-      gnd.addColorStop(1, 'rgba(' + Math.round(r0 * .16) + ',' + Math.round(g0 * .16) + ',' + Math.round(b0 * .18) + ',1)');
-      c.fillStyle = gnd; c.fillRect(0, y1 - 14, vw, need + 14);
-    }
-    /* 4) 위아래만 살짝 어둡게 (HUD 가독성) — 원작처럼 밝기를 유지한다 */
-    const gr = c.createLinearGradient(0, 0, 0, vh);
-    gr.addColorStop(0, 'rgba(0,0,0,.42)');
-    gr.addColorStop(.18, 'rgba(0,0,0,0)');
-    gr.addColorStop(.66, 'rgba(0,0,0,0)');
-    gr.addColorStop(1, 'rgba(0,0,0,.55)');
-    c.fillStyle = gr; c.fillRect(0, 0, vw, vh);
+    const kind = this.bgKind();
+    const key = kind + '|' + vw + 'x' + vh;
+    if (!this._bgCache) this._bgCache = {};
+    if (!this._bgCache[key]) this._bgCache[key] = this.composeBg(kind, vw, vh);
+    const bg = this._bgCache[key];
+    if (!bg) return;
+    c.drawImage(bg, 0, 0);
+    /* 장면 지면선을 기억해 두면 진영 배치·그림자 위치를 맞출 수 있다 */
+    this._groundY = Math.round(vh * 0.235 + vh * 0.46);
   },
 
   /* 원작 진영 배치 — 왼쪽 적, 오른쪽 내 펫. 1/2/3마리 모두 같은 축(종대)에서 겹쳐 선다.
      x = 진영 박스 안에서의 가로 %, y = 아래에서 띄운 %, s = 표시 배율 */
+  /* 원작 진영 배치 — 왼쪽 적, 오른쪽 내 펫.
+     y = 화면 아래에서 띄운 % (지면 250~630px 안쪽에 1~3체가 모두 서도록),
+     x = 진영 칸(화면 절반) 안에서의 가로 %, s = 표시 배율.
+     뒤쪽(원경)일수록 y가 커져 위에 서고 조금 작게 보인다. */
   FORM: {
     enemy: {
-      1: [{ x: 36, y: 34, s: 1.12 }],
-      2: [{ x: 45, y: 56, s: .97 }, { x: 33, y: 18, s: 1.07 }],
-      3: [{ x: 47, y: 71, s: .92 }, { x: 34, y: 44, s: 1.00 }, { x: 33, y: 12, s: 1.08 }],
+      1: [{ x: 56, y: 31, s: .92 }],
+      2: [{ x: 44, y: 31, s: .86 }, { x: 72, y: 37, s: .92 }],
+      3: [{ x: 36, y: 31, s: .82 }, { x: 58, y: 36, s: .88 }, { x: 80, y: 41, s: .94 }],
     },
     ally: {
-      1: [{ x: 64, y: 34, s: 1.06 }],
-      2: [{ x: 57, y: 56, s: .95 }, { x: 68, y: 18, s: 1.04 }],
-      3: [{ x: 56, y: 71, s: .90 }, { x: 66, y: 44, s: .98 }, { x: 66, y: 12, s: 1.05 }],
+      1: [{ x: 44, y: 31, s: .90 }],
+      2: [{ x: 52, y: 31, s: .84 }, { x: 28, y: 37, s: .90 }],
+      3: [{ x: 54, y: 31, s: .80 }, { x: 34, y: 36, s: .86 }, { x: 14, y: 41, s: .92 }],
     },
   },
 
@@ -2138,6 +2322,7 @@ const Battle = {
         drops.push({ name: t[1], n, icon: t[2] });
       }
       this.enemy.forEach((m) => QS.onKill(m.no));
+      STORY.onWin();
       save(); UI.hud();
       ResultWin.show({ rows, gold, items: drops }, () => {
         if (this.guardian) this.winBoss();
@@ -2702,6 +2887,45 @@ const QS = {
 };
 
 /* ---------------------------------------------------------- panels */
+/* ---------------------------------------------------------- 원작 스토리 여정
+   evtlist.fxt = 원작 62개 스토리 이벤트(제목 / 설명 / 목표 / 목적지 지역). 진행도는 S.st(현재 이벤트)·S.stp(목표 카운트)에 저장된다.
+   목적지 지역에서 목표 수만큼 몬스터를 쓰러뜨리거나 포획하면 다음 이벤트로 넘어간다. */
+const STORY = {
+  all() { return CHAIN; },
+  cur() { const i = Math.max(0, Math.min(CHAIN.length - 1, S.st | 0)); return CHAIN[i] ? { i, e: CHAIN[i] } : null; },
+  areas(i) {
+    const e = CHAIN[i]; if (!e) return [];
+    return String(e[3] || '').split(',').map((v) => parseInt(v, 10)).filter((v) => v >= 0);
+  },
+  where(i) {
+    const a = this.areas(i);
+    if (!a.length) return '미지의 섬';
+    return a.map((x) => (MK.maps[x] ? MK.maps[x].name : '#' + x)).join(' / ');
+  },
+  need(i) {
+    const e = CHAIN[i]; if (!e) return 1;
+    const m = /0\s*\/\s*(\d+)/.exec(String(e[2] || ''));
+    return m ? Math.max(1, parseInt(m[1], 10)) : 1;
+  },
+  progress(i) { return (S.st | 0) === i ? Math.max(0, S.stp | 0) : ((S.st | 0) > i ? this.need(i) : 0); },
+  advance() {
+    if ((S.st | 0) >= CHAIN.length - 1) return false;
+    S.st = (S.st | 0) + 1; S.stp = 0; save();
+    const c = this.cur();
+    if (c) UI.topToast('스토리 진행 · ' + c.e[0]);
+    return true;
+  },
+  /* 전투 승리 시: 지금 이벤트의 목적지에서 목표 수만큼 처치하면 다음으로 */
+  onWin() {
+    const c = this.cur(); if (!c) return;
+    const a = this.areas(c.i);
+    if (!a.length || a.indexOf(S.area) < 0) return;
+    S.stp = (S.stp | 0) + 1;
+    if (S.stp >= this.need(c.i)) { this.advance(); UI.hud(); }
+    else save();
+  },
+};
+
 const TABS = [['status', 'STATUS'], ['item', 'ITEM'], ['party', 'PARTY'], ['quest', 'QUEST'], ['net', 'NET'], ['option', 'OPTION']];
 const PTITLE = { status: '상태', item: '아이템', party: '몬스터 리스트', quest: '퀘스트', net: '상점', option: '옵션', dex: '도감', island: '미지의 섬', world: '지도', combine: '몬스터 합성' };
 
@@ -2872,13 +3096,14 @@ const Panels = {
     body.innerHTML = '';
     if (!this._qt) this._qt = (QS.activeId() != null ? QS.get(QS.activeId()).type : 'main');
     const tabs = el('<div class="q-tabs"></div>');
-    [['main', 'MAIN'], ['guild', 'GUILD'], ['sub', 'SUB']].forEach(([k, lb]) => {
-      const b = el('<button class="sitem">' + (k === 'main' ? '메인 퀘스트' : k === 'guild' ? '길드 퀘스트' : '서브 퀘스트') + '</button>');
+    [['main', 'MAIN', '메인 퀘스트'], ['guild', 'GUILD', '길드 퀘스트'], ['sub', 'SUB', '서브 퀘스트'], ['story', 'STORY', '스토리 여정']].forEach(([k, lb, kr]) => {
+      const b = el('<button class="sitem">' + kr + '</button>');
       if (this._qt === k) b.classList.add('on');
       b.onclick = () => { this._qt = k; this._qsel = null; this.quest(); };
       tabs.appendChild(b);
     });
     body.appendChild(tabs);
+    if (this._qt === 'story') { this.storyList(body); return; }
 
     const listBox = el('<div style="max-height:36vh;overflow:auto;margin-bottom:4px"></div>');
     body.appendChild(listBox);
@@ -2905,6 +3130,40 @@ const Panels = {
 
     const q = this._qsel != null ? QS.get(this._qsel) : (QS.all().find((x) => QS.st(x.id) === 1 && x.type === this._qt) || null);
     if (q) body.appendChild(this.qdetail(q));
+  },
+
+  /* 원작 62개 스토리 이벤트 목록 — 지금 할 일과 목적지, 진행 카운트 */
+  storyList(body) {
+    const c = STORY.cur();
+    if (c) {
+      const box = el('<div class="q-detail" style="margin-bottom:6px"></div>');
+      box.appendChild(el('<h3><span>' + (c.i + 1) + '. ' + c.e[0] + '</span><span style="font-size:12px;color:#ffd23e">진행 중</span></h3>'));
+      box.appendChild(el('<div class="qd-desc">' + (c.e[1] || '') + '</div>'));
+      box.appendChild(el('<div class="qd-sec">목표</div>'));
+      const p = STORY.progress(c.i), n = STORY.need(c.i);
+      box.appendChild(el('<div class="qd-line"><b>' + String(c.e[2] || '목적지에서 몬스터 처치').split(' 0/')[0] + '</b><span style="color:#8fd6ff">' + p + ' / ' + n + '</span></div>'));
+      box.appendChild(el('<div class="qd-sec">목적지</div>'));
+      box.appendChild(el('<div class="qd-line">' + STORY.where(c.i) + '</div>'));
+      const go = el('<button class="sitem" style="margin-top:6px;width:100%">안내 켜기 · 필드에 방향 표시</button>');
+      go.onclick = () => {
+        const a = STORY.areas(c.i);
+        S.gq = a.length ? a[0] : null; save(); UI.hud();
+        UI.topToast(a.length && MK.maps[a[0]] ? ('목적지 · ' + MK.maps[a[0]].name) : '목적지 없음');
+      };
+      box.appendChild(go);
+      body.appendChild(box);
+    }
+    const listBox = el('<div style="max-height:32vh;overflow:auto"></div>');
+    CHAIN.forEach((e, i) => {
+      const st = (S.st | 0) > i ? 2 : (S.st | 0) === i ? 1 : 0;
+      const row = el('<div class="q-item' + (st === 1 ? ' on' : '') + (st === 2 ? ' done' : '') + '"></div>');
+      const main = el('<div class="qi-main"></div>');
+      main.appendChild(el('<div class="qi-t"><b>' + (i + 1) + '. ' + e[0] + '</b><i>' + (st === 2 ? '완료' : st === 1 ? '진행 중' : '잠김') + '</i></div>'));
+      main.appendChild(el('<div class="qi-s"><span>' + (e[2] || e[1] || '').slice(0, 28) + '</span><span>' + STORY.where(i) + '</span></div>'));
+      row.appendChild(main);
+      listBox.appendChild(row);
+    });
+    body.appendChild(listBox);
   },
 
   qdetail(q) {
@@ -3664,7 +3923,7 @@ function boot() {
   document.addEventListener('pointerdown', unlock);
 }
 
-window.MK_DEBUG = { get S() { return S; }, Field, Battle, Panels, FX, startWild, startBoss, save, load, newState, NPCS, Pop, Attr, ResultWin, WorldMap, TouchFx, Acq,
+window.MK_DEBUG = { get S() { return S; }, Field, Battle, Panels, FX, startWild, startBoss, save, load, newState, NPCS, Pop, Attr, ResultWin, WorldMap, TouchFx, Acq, STORY, QS,
   testBattle(n, lv) { const pool = poolFor(S.ch); const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild(pool[i % pool.length], lv || 5)); Battle.start({ enemy: arr }); } };
 boot();
 })();
