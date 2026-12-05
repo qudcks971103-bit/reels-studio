@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>몬스터 포획왕</title>
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== TITLE ===================== -->
+  <section id="titleScreen" class="screen on">
+    <div class="tt-art"><img src="assets/bg/title.webp" alt=""></div>
+    <div class="tt-glow"></div>
+    <div class="tt-shade"></div>
+
+    <div class="tt-menu" id="titleMenu">
+      <button class="tt-btn on" data-act="game">게임하기</button>
+      <button class="tt-btn" data-act="opt">환경설정</button>
+      <button class="tt-btn" data-act="help">도움말</button>
+      <button class="tt-btn" data-act="ask">게임문의</button>
+      <button class="tt-btn" data-act="data">데이터워크</button>
+    </div>
+
+    <div class="tt-logo"><img src="assets/ui/logo.png" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
+    <div class="tt-ver">V1.0.7</div>
+    <div class="tt-copy">Copyright @2011 Ensony. All Rights Reserved.</div>
+    <div class="tt-meta" id="titleMeta"></div>
+
+    <!-- 게임하기 눌렀을 때: 하얀 바 + 보라 오브 → 로고 플래시 -->
+    <div class="tt-press" id="ttPress">
+      <div class="press-bar" id="pressBar">게임하기</div>
+      <div class="press-orb" id="pressOrb"><i class="sp" data-sp="magic0"></i></div>
+      <div class="press-logo"><img src="assets/ui/logo.png" alt=""></div>
+      <div class="press-flash" id="pressFlash"></div>
+    </div>
+  </section>
+
+  <!-- ===================== SLOT SELECT ===================== -->
+  <div id="slotPanel" class="hide">
+    <div class="slot-win">
+      <div class="slot-hd">게임하기</div>
+      <button class="slot-row on" id="slot1">
+        <span class="s-name">SLOT. 1</span>
+        <span class="s-mode" id="slot1Mode">NEW GAME</span>
+        <i class="s-face sp" data-sp="face_hero"></i>
+      </button>
+      <button class="slot-row" id="slot2">
+        <span class="s-name">SLOT. 2</span>
+        <span class="s-mode">NEW GAME</span>
+        <i class="s-face sp" data-sp="face_hero"></i>
+      </button>
+      <div class="slot-foot">
+        <button class="px-btn" id="slotOk">OK</button>
+        <button class="px-btn" id="slotBack">BACK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 속성결정 (원작: 주인공의 속성을 결정해 주십시오) ===================== -->
+  <div id="attrPanel" class="hide">
+    <div class="at-win">
+      <div class="at-hd">속성결정</div>
+      <div class="at-sub">주인공의 속성을 결정해 주십시오</div>
+      <div class="at-cells" id="atCells"></div>
+      <div class="at-foot">
+        <span class="at-note" id="atNote">좌우로 골라 OK</span>
+        <button class="px-btn primary" id="atOk">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== YES / NO 확인 ===================== -->
+  <div id="confirmDlg" class="hide">
+    <div class="cf-win">
+      <div class="cf-text" id="cfText">결정하시겠습니까?</div>
+      <div class="cf-btns">
+        <button class="px-btn" id="cfNo">NO</button>
+        <button class="px-btn primary" id="cfYes">YES</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 원작 팝업 (포획 성공 / 조합 완료 / 획득) ===================== -->
+  <div id="popup" class="hide">
+    <div class="pop-win">
+      <div class="pop-hd" id="popTitle">포획 성공</div>
+      <div class="pop-body" id="popBody"></div>
+      <button class="pop-btn" id="popOk">확인</button>
+    </div>
+  </div>
+
+  <!-- ===================== 전투결과 (경험치·골드·아이템) ===================== -->
+  <div id="resultWin" class="hide">
+    <div class="rs-win">
+      <div class="rs-hd">전투결과</div>
+      <div class="rs-body" id="rsBody"></div>
+      <button class="pop-btn" id="rsOk">확인</button>
+    </div>
+  </div>
+
+  <!-- ===================== PROLOGUE TEXT ===================== -->
+  <div id="prologue" class="hide">
+    <button class="circ skip" id="pgSkip"><span class="sp" data-sp="key_skip"></span></button>
+    <div class="pg-text" id="pgText"></div>
+    <button class="circ ok" id="pgOk"><span class="sp" data-sp="key_ok"></span></button>
+  </div>
+
+  <!-- ===================== FIELD ===================== -->
+  <section id="fieldScreen" class="screen">
+    <canvas id="field"></canvas>
+    <div class="vignette"></div>
+
+    <div class="f-hud">
+      <div class="f-portrait"><i class="sp" data-sp="face_hero"></i></div>
+      <div class="f-stat">
+        <div class="f-row"><span class="f-name" id="hudName">루엔</span><span class="f-lv">Lv <b id="hudLv">1</b></span></div>
+        <div class="f-bar hp"><i id="hudHp"></i><em id="hudHpTxt">20/20</em></div>
+        <div class="f-bar sp"><i></i><em id="hudSpTxt">5/5</em></div>
+        <div class="f-exp" id="hudExpTxt">EXP 0</div>
+      </div>
+    </div>
+
+    <div class="f-mini" id="minimap">
+      <div class="mini-tab" id="miniName">고헨숲 1</div>
+      <div class="mini-body"><canvas id="miniCv" width="220" height="220"></canvas></div>
+    </div>
+
+    <div class="f-area" id="areaPlate">고헨숲 1</div>
+
+    <div class="f-quest" id="questChip">
+      <b id="questCh">CH.1</b>
+      <span id="questText">모험을 시작하자</span>
+      <div class="qbar hide" id="questBar"><i></i></div>
+      <div class="qarrow hide" id="questArrow"><i class="sp"></i><b id="questArrowTxt"></b></div>
+    </div>
+
+    <div class="npc-tip hide" id="npcTip"><b>!</b><span id="npcTipText">조사</span></div>
+    <div class="toasts" id="toasts"></div>
+
+    <div class="pad" id="pad">
+      <button class="pbtn up" data-dir="up" aria-label="위"><i class="sp" data-sp="dpad_u"></i></button>
+      <button class="pbtn left" data-dir="left" aria-label="왼쪽"><i class="sp" data-sp="dpad_l"></i></button>
+      <button class="pbtn right" data-dir="right" aria-label="오른쪽"><i class="sp" data-sp="dpad_r"></i></button>
+      <button class="pbtn down" data-dir="down" aria-label="아래"><i class="sp" data-sp="dpad_d"></i></button>
+    </div>
+
+    <div class="fkeys left">
+      <button class="circ" id="btnSave"><span class="sp" data-sp="key_save"></span></button>
+      <button class="circ" id="btnBook"><span class="sp" data-sp="key_book"></span></button>
+    </div>
+    <div class="fkeys right">
+      <button class="circ" id="btnMap"><span class="sp" data-sp="key_map"></span></button>
+      <button class="circ" id="btnWarp"><span class="sp" data-sp="key_warp"></span></button>
+      <button class="circ" id="btnMenu"><span class="sp" data-sp="key_menu"></span></button>
+      <button class="circ ok" id="btnAct"><span class="sp" data-sp="key_ok"></span></button>
+    </div>
+
+    <div class="encflash" id="encFlash"></div>
+    <div class="fade" id="fade"></div>
+  </section>
+
+  <!-- ===================== BATTLE ===================== -->
+  <section id="battleScreen" class="screen">
+    <canvas id="battleBg" class="battle-bg" width="640" height="336"></canvas>
+    <div class="b-scrim"></div>
+
+    <div class="b-enemy-plates" id="enemyHud"></div>
+    <div class="b-target-name hide" id="targetName"></div>
+
+    <div class="b-enemies" id="enemies"></div>
+    <div class="b-allies" id="allies"></div>
+
+    <div class="b-party" id="partyBar"></div>
+
+    <div class="b-wheel hide" id="cmdWheel">
+      <button class="wb up" data-act="power" aria-label="강공격"><i class="ico i-power"></i></button>
+      <button class="wb left" data-act="skill" aria-label="스킬"><i class="ico i-skill"></i></button>
+      <button class="wb center" data-act="fight" aria-label="공격"><i class="ico i-sword"></i></button>
+      <button class="wb right" data-act="ball" aria-label="포획"><i class="ico i-ball"></i></button>
+      <button class="wb down" data-act="item" aria-label="도구"><i class="ico i-item"></i></button>
+    </div>
+
+    <div class="b-skillbar hide" id="battleSub"></div>
+    <button class="circ auto" id="btnAuto"><span class="sp" data-sp="key_auto"></span></button>
+    <button class="circ battle-clr" id="btnBattleClr"><span class="sp" data-sp="key_clr"></span></button>
+
+    <div class="b-msg" id="battleLog">야생 몬스터가 던벼들었다!</div>
+
+    <div class="b-entry hide" id="bEntry">
+      <img class="entry-logo" src="assets/ui/logo.png" alt="BATTLE MONSTER">
+      <div class="entry-load"><canvas id="entryHero" width="64" height="64"></canvas><span>LOADING . . .</span></div>
+    </div>
+
+    <div class="dmg-layer" id="dmgLayer"></div>
+    <div class="b-flash" id="bFlash"></div>
+  </section>
+
+  <!-- ===================== DIALOG ===================== -->
+  <div id="dialog" class="hide">
+    <button class="circ skip dlg-skip" id="dlgSkip"><span class="sp" data-sp="key_skip"></span></button>
+    <button class="circ ok dlg-ok" id="dlgOk"><span class="sp" data-sp="key_ok"></span></button>
+    <div class="dlg-portrait hide" id="dlgPortrait"><canvas id="dlgCanvas" width="300" height="420"></canvas></div>
+    <div class="dlg-wrap">
+      <div class="dlg-name hide" id="dlgName">촌장</div>
+      <div class="dlg-box">
+        <div class="dlg-text" id="dlgText"></div>
+        <div class="dlg-more" id="dlgMore">▼</div>
+      </div>
+      <div class="dlg-choices hide" id="dlgChoices"></div>
+    </div>
+  </div>
+
+  <!-- ===================== PANEL ===================== -->
+  <div id="panel" class="hide">
+    <div class="p-sheet">
+      <div class="tabbar" id="tabbar"></div>
+      <header class="p-head">
+        <div><h2 id="pTitle">도감</h2><p id="pSub"></p></div>
+        <button id="pClose">✕</button>
+      </header>
+      <div class="p-body" id="pBody"></div>
+      <div class="p-foot">
+        <span class="hint" id="pFootHint">CLR 닫기 · OK 확인</span>
+        <span style="display:flex;gap:6px;align-items:center">
+          <button class="circ sm" id="pClr"><i class="sp" data-sp="key_clr"></i></button>
+          <button class="circ sm ok" id="pOk"><i class="sp" data-sp="key_ok"></i></button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div id="detail" class="hide"><div class="d-sheet" id="detailBody"></div></div>
+  <div class="toast-wrap" id="toastTop"></div>
+
+  <!-- 원작 아이템 획득 로그 창 (하단 좌측 누적) -->
+  <div id="acqLog" class="acq-log hide"></div>
+  <!-- 화면 터치 반짝임 이펙트 -->
+  <canvas id="touchFx" class="touch-fx"></canvas>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+</body>
+</html>
