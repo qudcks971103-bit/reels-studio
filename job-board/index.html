@@ -117,6 +117,7 @@
     letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
   .kpiV small{font-size:.42em;font-weight:800;letter-spacing:-.02em;margin-left:3px}
   .kpiS{display:block;margin-top:8px;font-size:12px;font-weight:500;color:var(--muted);line-height:1.4}
+  .nb{white-space:nowrap}
   .kpi.is-lime{background:var(--lime);border-color:var(--lime);color:#0b0b0b}
   .kpi.is-lime .kpiK,.kpi.is-lime .kpiS{color:rgba(11,11,11,.7)}
   .kpi.is-lime .kpiK .arr{color:rgba(11,11,11,.5)}
@@ -1813,7 +1814,7 @@
     });
     var avg = cnt ? Math.round(sum / cnt) : null;
     var avgTxt = avg == null ? "–" : String(avg);
-    var diff = avg == null ? "" : "확인 " + cnt + "곳 · 현 직장 " + (avg <= 100 ? "−" : "+") + Math.abs(avg - 100) + "분";
+    var diff = avg == null ? "" : "확인 " + cnt + "곳 · 현 직장 " + (avg <= 100 ? "−" : "+") + '<span class="nb">' + Math.abs(avg - 100) + "분</span>";
     var picked = pickedList().length, deleted = deletedList().length, left = INBOX.length - picked - deleted;
 
     document.getElementById("summary").innerHTML =
