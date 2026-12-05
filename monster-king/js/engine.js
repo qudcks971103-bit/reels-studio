@@ -175,7 +175,7 @@ function drawArt(ctx, rect, x, y, w, h) {
   ctx.drawImage(IMG.art, rect[0], rect[1], rect[2], rect[3], x, y, w, h);
 }
 function drawMonFrame(ctx, no, back, slot, fi, x, y, w, h) {
-  const rec = back ? AT.back[no] : AT.front[no];
+  const rec = (back && AT.back) ? AT.back[no] : AT.front[no];
   if (!rec) return false;
   let s = null;
   if (back) s = { w: rec.w, h: rec.h, f: rec.f };
@@ -190,7 +190,7 @@ function monCanvas(no, back, size, slot, fi) {
   cv.width = size; cv.height = size;
   const c = cv.getContext('2d');
   c.imageSmoothingEnabled = false;
-  const rec = back ? AT.back[no] : AT.front[no];
+  const rec = (back && AT.back) ? AT.back[no] : AT.front[no];
   if (!rec) return cv;
   let s = back ? { w: rec.w, h: rec.h, f: rec.f } : (rec.slots[slot || rec.pose - 1] || rec.slots[0]);
   if (!s) return cv;
