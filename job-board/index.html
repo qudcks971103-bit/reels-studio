@@ -464,7 +464,7 @@
           <button class="chip" data-grp="B">B · 5천미만·미등록 <b id="gB">27</b></button>
         </div>
         <select id="inboxSort" aria-label="정렬 기준">
-          <option value="salary">연봉 높은 순</option>
+          <option value="salary">연봉 높은 순 · 마감순</option>
           <option value="commute">자차 빠른 순</option>
           <option value="due">마감 임박 순</option>
           <option value="name">회사명 순</option>
@@ -1876,6 +1876,9 @@
       if(sort === "salary"){
         var av = a.est == null ? -1 : a.est, bv = b.est == null ? -1 : b.est;
         if(av !== bv) return bv - av;
+        var ad = a.due ? new Date(a.due + "T23:59:00").getTime() : 9e15;
+        var bd = b.due ? new Date(b.due + "T23:59:00").getTime() : 9e15;
+        if(ad !== bd) return ad - bd;
         return a.name.localeCompare(b.name, "ko");
       }
       if(sort === "commute"){
