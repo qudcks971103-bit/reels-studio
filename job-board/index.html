@@ -563,7 +563,7 @@
   <main>
     <!-- 신규 공고 선별 -->
     <section id="panel-inbox" class="panel">
-      <p class="lead">오늘 6대 플랫폼에서 모은 <b>40곳</b>입니다. 갈 곳은 <b>체크</b>, 아닌 곳은 <b>✕</b>로 지우세요. 체크·삭제는 바로 저장됩니다.</p>
+      <p class="lead">오늘 6대 플랫폼에서 모은 <b id="leadCnt">45곳</b>입니다. 갈 곳은 <b>체크</b>, 아닌 곳은 <b>✕</b>로 지우세요. 체크·삭제는 바로 저장됩니다.</p>
       <div class="toolbar">
         <div class="chips" id="inboxChips">
           <button class="chip is-on" data-grp="all">전체 <b id="gAll">40</b></button>
@@ -2033,6 +2033,12 @@
     document.getElementById("cClosing").textContent = CLOSING.length;
     document.getElementById("cInbox").textContent = left;
     document.getElementById("stripInbox").textContent = left;
+    var gAll = document.getElementById("gAll"), gA = document.getElementById("gA"), gB = document.getElementById("gB");
+    if(gAll) gAll.textContent = INBOX.length;
+    if(gA) gA.textContent = INBOX.filter(function(i){ return i.grp === "A"; }).length;
+    if(gB) gB.textContent = INBOX.filter(function(i){ return i.grp === "B"; }).length;
+    var leadCnt = document.getElementById("leadCnt");
+    if(leadCnt) leadCnt.textContent = INBOX.length + "곳";
     document.getElementById("stripApplied").textContent = items.length;
     document.getElementById("stripClosing").textContent = CLOSING.length;
     var fc = document.getElementById("footCount");
