@@ -2510,6 +2510,15 @@
     return '<p class="revLabel">기업 리뷰 — 블라인드 · 잡플래닛</p>' + box("blind", "블라인드") + box("jobplanet", "잡플래닛");
   }
 
+  function localCat(local){
+    if(!local) return "";
+    if(local.cat === "inbox"){
+      var nk = normName(local.name);
+      var hit = INBOX.filter(function(x){ return normName(x.name) === nk; })[0];
+      if(hit && isTransferred(hit.id)) return "closing";
+    }
+    return local.cat;
+  }
   function findAny(id){
     var hit = appliedAll().filter(function(x){ return x.id === id; })[0];
     if(hit) return hit;
@@ -2927,7 +2936,7 @@
     /* 이름·배지 */
     h += '<div class="srHead"><div class="srName">' + esc(name) + '</div>';
     var bits = [];
-    if(local && local.cat) bits.push(CAT_LABEL[local.cat]);
+    if(local && local.cat) bits.push(CAT_LABEL[localCat(local)]);
     if(local && local.title) bits.push(esc(local.title));
     else if(sal && sal.group) bits.push(esc(sal.group));
     if(bits.length) h += '<p class="srMeta">' + bits.join(" · ") + '</p>';
