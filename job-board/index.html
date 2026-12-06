@@ -629,7 +629,7 @@
     <div class="strip" id="strip">
       <span>현 연봉 <b>7,600~8,000만</b></span><span class="sep">✦</span>
       <span>현 자차 <b>100분</b></span><span class="sep">✦</span>
-      <span>선별 대기 <b><span id="stripInbox">33</span>곳</b></span><span class="sep">✦</span>
+      <span>후보 <b><span id="stripInbox">33</span>곳</b></span><span class="sep">✦</span>
       <span>지원 <b><span id="stripApplied">43</span>곳</b></span><span class="sep">✦</span>
       <span>관심·마감 <b><span id="stripClosing">13</span>곳</b></span>
     </div>
@@ -2112,7 +2112,7 @@
 
     document.getElementById("summary").innerHTML =
       '<button class="kpi is-lime" type="button" data-goto="inbox">' +
-        '<span class="kpiK">신규 공고 선별<span class="arr">→</span></span>' +
+        '<span class="kpiK">새 공고 후보<span class="arr">→</span></span>' +
         '<span class="kpiV num">' + left + '<small>곳</small></span>' +
         '<span class="kpiS">체크 ' + picked + ' · 지움 ' + deleted + (movedVisible ? ' · 넘김 ' + movedVisible : '') + ' · 전체 ' + INBOX.length + '</span></button>' +
       '<div class="kpi"><span class="kpiK">전체 지원</span><span class="kpiV num">' + items.length + '<small>곳</small></span><span class="kpiS">관심 공고 ' + closing.length + '곳 별도</span></div>' +
