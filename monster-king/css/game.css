@@ -313,9 +313,9 @@ img{image-rendering:pixelated}
   background:linear-gradient(rgba(0,0,0,.42),rgba(0,0,0,.05) 22%,rgba(0,0,0,.05) 58%,rgba(0,0,0,.55) 86%,rgba(0,0,0,.8) 100%)}
 
 /* 상단: 적 HP 판 (원작 금장 프레임) — 1/2/3마리 모두 한 줄에 */
-.b-enemy-plates{position:absolute;left:4px;right:4px;top:calc(6px + env(safe-area-inset-top));display:flex;justify-content:center;gap:4px;z-index:6}
+.b-enemy-plates{position:absolute;left:4px;right:4px;top:calc(6px + env(safe-area-inset-top));display:flex;justify-content:center;gap:3px;z-index:6}
 .ep{
-  display:flex;align-items:center;gap:3px;padding:2px;width:122px;flex:1 1 0;min-width:0;max-width:132px;
+  display:flex;align-items:center;gap:3px;padding:2px;width:auto;flex:1 1 0;min-width:0;max-width:132px;overflow:hidden;
   background:linear-gradient(rgba(46,34,18,.9),rgba(12,10,8,.94));
   border:1px solid #c9a45c;border-radius:2px;
   box-shadow:inset 0 0 0 1px rgba(255,225,160,.28),0 1px 0 rgba(0,0,0,.6);
