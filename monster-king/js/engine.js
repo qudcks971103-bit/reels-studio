@@ -231,11 +231,21 @@ function monCanvas(no, back, size, slot, fi) {
 const TILE = 16;          // 한 타일 = 16px
 const TILE_MS = 170;      // 한 타일을 걷는 시간(ms) — 보간 이동
 const WALK_FRAME_MS = 90; // 걷기 애니메이션 프레임 간격(ms)
+
+/* ---------------- 야생 조우 빈도 (V1.1.0) ----------------
+   이전: 9~18걸음마다 62% 판정 → 걷는 내내 전투가 끊이지 않았다.
+   지금: 34~59걸음마다 35% 판정 + 전투·지역이동 직후 16걸음 안전 쿨다운.
+   → 조우 1회당 평균 70~80걸음(약 13초 걸음)으로 체감 4~5배 줄어든다. */
+const ENC_STEPS_MIN = 34;   // 조우 판정까지 최소 걸음
+const ENC_STEPS_VAR = 26;   // 추가로 0~25걸음
+const ENC_RATE = 0.35;      // 판정 한 번의 조우 확률
+const ENC_SAFE_STEPS = 16;  // 전투·지역이동 직후 안전 걸음(이 동안 조우 없음)
+
 const Field = {
   cv: null, ctx: null, scale: 2, camX: 0, camY: 0,
   mv: { up: 0, down: 0, left: 0, right: 0 },
   t: 0, anim: 0, moving: false, hold: null,
-  lastStep: 0, nextEnc: 12,
+  lastStep: 0, nextEnc: ENC_STEPS_MIN, encSafe: ENC_SAFE_STEPS,
   px: 0, py: 0,             // 보간 중인 픽셀 좌표(타일 단위 실수)
   step: null,               // 진행 중인 타일 이동 {fx,fy,tx,ty,t}
   walkT: 0,                 // 걷기 애니메이션 누적 시간
@@ -519,6 +529,7 @@ const Field = {
     this.trail = [];
     this.placeNpcs();
     this.placeRoamers();
+    this.resetEnc(true);
     this.camX = clamp(S.x * 16 - this.W / 2 / this.scale, 0, Math.max(0, m.w * 16 - this.W / this.scale));
     this.camY = clamp(S.y * 16 - this.H / 2 / this.scale, 0, Math.max(0, m.h * 16 - this.H / this.scale));
     UI.hud();
@@ -541,11 +552,12 @@ const Field = {
     const m = this.area();
     this.roam = [];
     if (!m || m.type > 3) return;
-    const n = 2 + rnd(2);
+    /* 필드에 돌아다니는 야생 — 예전 2~3마리에서 1~2마리로 줄이고, 플레이어와는 7칸 이상 떨어뜨린다 */
+    const n = 1 + (Math.random() < 0.5 ? 1 : 0);
     for (let i = 0; i < n; i++) {
       let tx = 0, ty = 0, tries = 0;
       do { tx = 2 + rnd(Math.max(1, m.w - 4)); ty = 2 + rnd(Math.max(1, m.h - 4)); tries++; }
-      while ((this.blocked(tx, ty) || (Math.abs(tx - S.x) < 5 && Math.abs(ty - S.y) < 5)) && tries < 60);
+      while ((this.blocked(tx, ty) || (Math.abs(tx - S.x) < 7 && Math.abs(ty - S.y) < 7)) && tries < 60);
       if (tries >= 60) continue;
       this.roam.push({
         no: pick(poolFor(S.ch)), x: tx, y: ty, px: tx, py: ty, dir: 'down',
@@ -725,10 +737,18 @@ const Field = {
   stepCheck() {
     const m = this.area();
     if (!m || m.type > 3) return;
+    /* 안전 걸음 쿨다운 — 전투·지역이동 직후에는 이만큼은 절대 조우하지 않는다 */
+    if (this.encSafe > 0) { this.encSafe -= 1; return; }
     this.nextEnc -= 1;
     if (this.nextEnc > 0) return;
-    this.nextEnc = 9 + rnd(10);
-    if (Math.random() < 0.62) startWild();
+    if (Math.random() < ENC_RATE) { this.resetEnc(true); startWild(); return; }
+    this.nextEnc = 6 + rnd(6);   // 빗나가면 조금만 더 걷고 다시 판정
+  },
+
+  /* 조우 카운터 초기화 — after=true 면 안전 걸음 쿨다운까지 함께 준다 */
+  resetEnc(after) {
+    this.nextEnc = ENC_STEPS_MIN + rnd(ENC_STEPS_VAR);
+    this.encSafe = after ? ENC_SAFE_STEPS : 0;
   },
 
   draw(dt) {
@@ -2016,9 +2036,11 @@ const Battle = {
       }
       const pAtk = psum(a.no, ['atkM', 'atkH', 'atkLow', 'atkStack']);
       const lowHp = a.hp / (a.max || maxHp(a)) <= 0.3;
-      const atk = statOf(mon, 'atk', a.lv, a.plus) * mult * (1 + pAtk / 100) * (lowHp ? 1 + psum(a.no, ['atkLow']) / 100 : 1);
+      /* V1.1.0 밸런스 — 아군 공격력 ×1.5, 적 방어 계수 0.55→0.45:
+         일반 야생을 4~5방에 쓰러뜨린다 (이전에는 8~10방 → 서로 못 잡는 지루한 싸움) */
+      const atk = statOf(mon, 'atk', a.lv, a.plus) * 1.5 * mult * (1 + pAtk / 100) * (lowHp ? 1 + psum(a.no, ['atkLow']) / 100 : 1);
       const pDef = psum(tgt.no, ['defM', 'defH', 'defS']);
-      const def = statOf(tm, 'defense', tgt.lv) * 0.55 * (1 + pDef / 100);
+      const def = statOf(tm, 'defense', tgt.lv) * 0.45 * (1 + pDef / 100);
       const em = this.elemMult(mon.element, tm.element);
       let dmg = Math.max(1, Math.round((atk - def) * em * (0.9 + Math.random() * 0.2)));
       const pCrit = (psum(a.no, ['critM', 'critH', 'critS']) / 100) * 0.5 + (lowHp ? psum(a.no, ['critLow']) / 200 : 0);
@@ -2279,11 +2301,12 @@ const Battle = {
       const scr = $('#battleScreen'); scr.classList.add('shake'); setTimeout(() => scr.classList.remove('shake'), 260);
     }, 190);
     Audio2.sfx('hit');
-    const atk = statOf(tgtMon, 'atk', src.lv) * (1 + psum(src.no, ['atkM', 'atkH']) / 100);
-    const def = statOf(tmon, 'defense', a.lv, a.plus) * 0.55 * (1 + psum(a.no, ['defM', 'defH', 'defS', 'defLow']) / 100);
+    /* V1.1.0 밸런스 — 적 공격력 ×0.85, 아군 방어 계수 0.55→0.60, 보스 1.06배 제거:
+       받는 피해가 1/3 수준으로 줄어 한 대씩 주고받으며 포획까지 노릴 수 있다 */
+    const atk = statOf(tgtMon, 'atk', src.lv) * 0.85 * (1 + psum(src.no, ['atkM', 'atkH']) / 100);
+    const def = statOf(tmon, 'defense', a.lv, a.plus) * 0.6 * (1 + psum(a.no, ['defM', 'defH', 'defS', 'defLow']) / 100);
     const em = this.elemMult(tgtMon.element, tmon.element);
     let dmg = Math.max(1, Math.round((atk - def) * em * (0.9 + Math.random() * 0.2)));
-    if (this.boss) dmg = Math.round(dmg * 1.06);
     a.hp = Math.max(0, a.hp - dmg);
     this.popText('.mon.ally[data-i="' + this.lead + '"]', '-' + dmg, em > 1 ? 'crit' : '');
     this.log(tgtMon.name + '의 공격! ' + tmon.name + '에게 ' + dmg + ' 피해');
@@ -2315,7 +2338,7 @@ const Battle = {
 
   flee() {
     if (this.boss) { this.log('수호자는 도망칠 수 없다!'); return setTimeout(() => this.enemyTurn(), 400); }
-    if (Math.random() < 0.68) {
+    if (Math.random() < 0.85) {
       Audio2.sfx('flee');
       this.log('무사히 도망쳤다!');
       setTimeout(() => this.end('flee'), 500);
@@ -2689,8 +2712,12 @@ const ResultWin = {
 function startWild(forceNo) {
   const ch = S.ch;
   const pool = poolFor(ch);
-  const base = 3 + ch * 3;
-  const n = forceNo ? 1 : (Math.random() < 0.22 ? 2 : 1);
+  /* 야생 레벨 — 장 기준(3+ch*3)을 쓰되 파티 선두 레벨을 넘지 않게 묶는다.
+     Lv.5 스타트에서 고헨숲 야생이 6~8레벨로 나와 일방적으로 밀리던 문제 해결. */
+  const lead0 = S.party[0];
+  const cap = lead0 && lead0.lv ? lead0.lv : 5;
+  const base = clamp(Math.min(3 + ch * 3, cap), 2, 99);
+  const n = forceNo ? 1 : (Math.random() < 0.18 ? 2 : 1);
   const enemy = [];
   const tq = S.track != null ? QS.get(S.track) : null;
   const tno = tq && tq.restored === S.area ? QS.monNo(tq.monster) : 0;
@@ -2966,6 +2993,34 @@ const STORY = {
 };
 
 const TABS = [['status', 'STATUS'], ['item', 'ITEM'], ['party', 'PARTY'], ['quest', 'QUEST'], ['net', 'NET'], ['option', 'OPTION']];
+
+/* ---------------------------------------------------------- 필드 회복 (V1.1.0)
+   배틀 밖에서도 가방·파티에서 포션을 써서 원하는 아군 몬스터의 HP를 바로 회복한다.
+   · 사용할 때 포션 수량이 1 줄어들고 S.items.potion 에 저장된다.
+   · 체력이 가득 찬 몬스터는 포션을 낭비하지 않도록 사용하지 않고 안내만 띄운다.
+   · 기절(HP 0)한 몬스터도 회복되어 다시 싸울 수 있다. */
+const POTION_HEAL = 40;          // 포션 1개 회복량 (배틀 usePotion 과 동일)
+function monName(m) { return m.nick || monOf(m.no).name; }
+function fieldHealLocked() {
+  return !!(Battle.on && $('#battleScreen').classList.contains('on'));
+}
+function usePotionOn(m) {
+  if (!m) return false;
+  if (fieldHealLocked()) { UI.topToast('전투 중에는 전투 명령의 [도구]에서 쓰세요'); return false; }
+  const nm = monName(m);
+  if (!S.items.potion) { UI.topToast('포션이 없다'); return false; }
+  const mx = maxHp(m);
+  if (m.hp >= mx) { UI.topToast(josa(nm, '은') + ' HP가 이미 가득 찼다'); return false; }
+  const before = m.hp;
+  S.items.potion -= 1;
+  m.hp = Math.min(mx, m.hp + POTION_HEAL);
+  Audio2.sfx('heal');
+  save(); UI.hud();
+  Acq.add('it_potion', nm + ' HP +' + (m.hp - before));
+  UI.topToast(josa(nm, '이') + ' HP +' + (m.hp - before) + ' · 포션 ' + S.items.potion + '개 남음');
+  return true;
+}
+
 const PTITLE = { status: '상태', item: '아이템', party: '몬스터 리스트', quest: '퀘스트', net: '상점', option: '옵션', dex: '도감', island: '미지의 섬', world: '지도', combine: '몬스터 합성' };
 
 const Panels = {
@@ -3107,6 +3162,10 @@ const Panels = {
       const b2 = el('<button class="btn small">상세</button>');
       b2.onclick = () => { Audio2.sfx('select'); this.monDetail(i); };
       row.appendChild(b2);
+      /* V1.1.0 — 파티 목록에서도 파티원에게 바로 포션을 써서 회복한다 */
+      const b3 = el('<button class="btn small">회복</button>');
+      b3.onclick = () => { Audio2.sfx('select'); if (usePotionOn(m)) this.party(); };
+      row.appendChild(b3);
       body.appendChild(row);
     });
     if (!S.box.length) body.appendChild(el('<div class="t2" style="color:#66789b;font-size:12px;line-height:1.6">상점에서 몬스터볼을 사서 야생 몬스터를 잡아보세요. 파티는 3마리까지 전투에 나섭니다.</div>'));
@@ -3325,9 +3384,51 @@ const Panels = {
     const btn = el('<button class="mini-btn dark" style="margin-top:5px;width:100%;height:26px">설명 보기</button>');
     btn.onclick = () => this.itemDetail(this._isel);
     body.appendChild(btn);
+    /* V1.1.0 — 회복 아이템(포션)은 배틀 밖 필드·가방에서도 바로 사용할 수 있다 */
+    if (cur.k === 'potion') {
+      const use = el('<button class="mini-btn" style="margin-top:5px;width:100%;height:28px;background:linear-gradient(#ffe6a8,#d8a94a);color:#3a2408;border-color:#8c6a22;font-weight:bold">포션 사용 · 회복할 몬스터 고르기</button>');
+      use.onclick = () => { if (!S.items.potion) return UI.topToast('포션이 없다'); Audio2.sfx('select'); this.healPick(); };
+      body.appendChild(use);
+    }
     body.appendChild(el('<div class="it-gold"><span>골드</span><b>' + S.gold + '</b></div>'));
     body.appendChild(el('<div class="t2 hide" id="itemScroll"></div>'));
     this._items = ITEMS;
+  },
+
+  /* 포션 사용 — 회복할 아군 몬스터 고르기 (필드 메뉴 가방에서 진입) */
+  healPick() {
+    const body = $('#pBody');
+    body.innerHTML = '';
+    $('#pTitle').textContent = '포션 사용';
+    $('#pSub').textContent = '포션 ' + (S.items.potion || 0) + '개 · HP ' + POTION_HEAL + ' 회복';
+    const potions = S.items.potion || 0;
+    const list = S.party.concat(S.box);
+    body.appendChild(el('<div class="sect-t">회복할 몬스터</div>'));
+    list.forEach((m, i) => {
+      const mx = maxHp(m);
+      const full = m.hp >= mx;
+      const row = el('<div class="row"></div>');
+      row.appendChild(monCanvas(m.no, false, 46, 0, 0));
+      row.appendChild(el('<div class="grow"><div class="t1">' + monName(m) + ' <small>Lv.' + m.lv + '</small>' +
+        (i >= S.party.length ? '<span class="tag" style="color:#7f8aa6">박스</span>' : '') +
+        (m.hp <= 0 ? '<span class="tag" style="color:#ff8f8f">기절</span>' : '') + '</div>' +
+        '<div class="t2">HP ' + m.hp + ' / ' + mx + (full ? ' · 가득 참' : ' → ' + Math.min(mx, m.hp + POTION_HEAL)) + '</div>' +
+        '<div class="mini-bar"><i style="width:' + Math.round(m.hp / mx * 100) + '%"></i></div></div>'));
+      const b = el('<button class="btn small">' + (full ? '가득 참' : '회복') + '</button>');
+      b.onclick = () => {
+        Audio2.sfx('select');
+        if (usePotionOn(m)) { if (S.items.potion > 0) this.healPick(); else this.item(); }
+        else if (S.items.potion > 0) this.healPick();
+      };
+      row.appendChild(b);
+      body.appendChild(row);
+    });
+    body.appendChild(el('<div class="t2" style="color:#93b0cc;line-height:1.6;margin-top:4px">' +
+      (potions ? '체력이 가득 찬 몬스터에게는 쓰지 않고 안내만 합니다.' : '포션이 없습니다. 상점(NET)에서 살 수 있습니다.') + '</div>'));
+    const back = el('<button class="mini-btn dark" style="margin-top:6px;width:100%;height:26px">가방으로 돌아가기</button>');
+    back.onclick = () => this.item();
+    body.appendChild(back);
+    body.scrollTop = 0;
   },
 
   itemDetail(i) {
@@ -3374,6 +3475,14 @@ const Panels = {
   option() {
     $('#pSub').textContent = '자동 저장 켜짐';
     const body = $('#pBody');
+    /* V1.1.0 — 필드 메뉴에서 바로 가방·파티로 들어가 포션을 쓸 수 있게 */
+    const nav = el('<div style="display:flex;gap:4px;margin:0 0 5px"></div>');
+    const nb = el('<button class="mini-btn" style="flex:1;height:26px;background:linear-gradient(#ffe6a8,#d8a94a);color:#3a2408;border-color:#8c6a22">가방 · 포션</button>');
+    nb.onclick = () => this.open('item');
+    const np = el('<button class="mini-btn" style="flex:1;height:26px">파티 · 회복</button>');
+    np.onclick = () => this.open('party');
+    nav.appendChild(nb); nav.appendChild(np);
+    body.appendChild(nav);
     const mk = (label, fn, sub) => {
       const r = el('<div class="row"><div class="grow"><div class="t1">' + label + '</div>' + (sub ? '<div class="t2">' + sub + '</div>' : '') + '</div></div>');
       const b = el('<button class="btn small">실행</button>');
