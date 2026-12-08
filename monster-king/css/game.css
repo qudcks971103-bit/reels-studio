@@ -885,3 +885,44 @@ body.talking #titleScreen::after{content:'';position:absolute;inset:0;background
 body.talking #titleScreen .tt-art{filter:blur(1px)}
 /* 원작 ui_battle 대형 속성 아이콘(el_b) */
 .elbig{display:inline-block;background-image:url('../assets/ui/ui.webp');background-repeat:no-repeat;image-rendering:pixelated;vertical-align:-8px;margin-right:5px;transform:scale(.85);transform-origin:center}
+
+/* ============================================================
+   V1.2.0 — 원작 아이템 아이콘·획득 알림·상태이상·전투 연출
+   ============================================================ */
+.itm{display:inline-block;flex:0 0 auto;background-repeat:no-repeat;image-rendering:pixelated}
+.it-tabs{display:flex;gap:3px;margin-bottom:5px}
+.it-tabs button{flex:1;height:24px;font:inherit;font-size:12px;color:#bcd4ee;background:linear-gradient(#16283f,#0a1626);border:1px solid #35597f;border-radius:2px}
+.it-tabs button.on{color:#08131f;background:linear-gradient(#bfe9ff,#63b6e8);border-color:#d8f4ff;font-weight:bold}
+.it-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%}
+.it-slot{min-width:0}
+.it-slot .itm.slot-ic{transform:scale(1.1)}
+.it-slot em{position:absolute;left:1px;right:1px;bottom:1px;font-size:8px;line-height:1.05;font-style:normal;color:#cfe4ff;text-align:center;overflow:hidden;max-height:17px}
+.it-grid .it-slot b{top:1px;right:2px;bottom:auto;font-size:11px;background:rgba(0,0,0,.45);padding:0 2px;border-radius:2px}
+.it-slot.empty em{opacity:.5}
+.it-none{grid-column:1/-1;padding:10px 4px;font-size:12px;color:#7f96b8;line-height:1.6;text-align:center}
+.it-desc .nm{display:flex;align-items:center;gap:6px}
+.it-desc .nm .itm.big{transform:scale(1.7);transform-origin:left center;margin:8px 20px 12px 6px}
+.shop-ic,.rs-ic{margin-right:5px;transform:scale(1.1)}
+.rs-item{display:flex;align-items:center;gap:3px}
+/* 아이템 획득 알림 — 아이콘·이름·수량·경로 */
+.acq-row.item{align-items:flex-start;padding:2px 6px 2px 3px}
+.acq-row.item .ai-ic{transform:scale(1.2);transform-origin:left top;margin:2px 4px 0 2px}
+.acq-row.item .ai-body{display:flex;flex-direction:column;line-height:1.2}
+.acq-row.item b{font-size:12px;color:#fff;text-shadow:1px 1px 0 #000;white-space:nowrap}
+.acq-row.item .n{color:#ffe08a}
+.acq-row.item small{font-size:10px;color:#9fd8ff;text-shadow:1px 1px 0 #000;white-space:nowrap}
+.acq-row.pop{animation:acqPop .3s ease-out}
+@keyframes acqPop{0%{transform:scale(1)}45%{transform:scale(1.1)}100%{transform:scale(1)}}
+.acq-row.out{opacity:0;transform:translateX(-12px);transition:.24s}
+/* HP 게이지 감소 연출 */
+.ep .hpb,.pc .hpb{transition:width .45s ease-out}
+/* 상태이상 배지 */
+.pc .stbadges{position:absolute;top:1px;right:2px;display:flex;gap:1px;z-index:3}
+.ep .stbadges{display:flex;gap:1px;margin-left:2px}
+.pc .stbadges i,.ep .stbadges i{font-style:normal;font-size:9px;line-height:10px;padding:0 2px;color:#f0dcff;background:#2a0f3a;border:1px solid #a05ce0;border-radius:2px}
+/* 전투 등장·승리 포즈 */
+.mon.enemy.enter{animation:monEnter .5s cubic-bezier(.2,1.3,.5,1)}
+@keyframes monEnter{0%{transform:scale(.18);opacity:0}65%{opacity:1}100%{transform:scale(1);opacity:1}}
+.mon.ally.win{animation:winJump .42s ease-out 2}
+@keyframes winJump{0%{transform:translateY(0)}45%{transform:translateY(-16px)}100%{transform:translateY(0)}}
+.btn.dim{opacity:.45}
