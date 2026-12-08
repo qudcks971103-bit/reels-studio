@@ -1940,23 +1940,37 @@ const Battle = {
       });
     }
 
-    // 상단 적 HP/SP 판
+    // 상단 적 HP/SP 판 — 판을 새로 만들지 않고 값만 갱신해야 게이지가 부드럽게 줄어든다
     const g = $('#enemyHud');
-    g.innerHTML = '';
+    if (g.children.length !== this.enemy.length) {
+      g.innerHTML = '';
+      this.enemy.forEach((m, i) => {
+        const mon = monOf(m.no);
+        const p = el('<div class="ep" data-i="' + i + '">' +
+          '<i class="attr"></i><div class="stbadges"></div><div class="lines">' +
+          '<div class="gl"><b>HP</b><em class="hpv"></em></div>' +
+          '<div class="gb"><i class="hpb" style="width:0%"></i></div>' +
+          '<div class="gl spb"><b>SP</b><em></em></div><div class="gb spb"><i style="width:0%"></i></div>' +
+          '</div></div>');
+        p.onclick = () => { if (this.busy || !this.on || m.hp <= 0) return; this.sel = i; Audio2.sfx('select'); this.openWheel(); };
+        const at = p.querySelector('.attr');
+        const ar = UAR['el_s_' + mon.element];
+        if (ar) at.style.cssText += ';' + spCss('el_s_' + mon.element);
+        g.appendChild(p);
+      });
+    }
     this.enemy.forEach((m, i) => {
-      const mon = monOf(m.no);
+      const p = g.children[i];
+      if (!p) return;
       const mx = maxHp(m);
-      const p = el('<div class="ep' + (m.hp <= 0 ? ' dead' : '') + '" data-i="' + i + '">' +
-        '<i class="attr"></i><div class="stbadges">' + Object.keys(STATUS).filter((k) => m.st && m.st[k] > 0).map((k) => '<i>' + STATUS[k].kr + '</i>').join('') + '</div><div class="lines">' +
-        '<div class="gl"><b>HP</b><em class="hpv">' + Math.max(0, m.hp) + '</em></div>' +
-        '<div class="gb"><i class="hpb" style="width:' + Math.max(0, Math.round(m.hp / mx * 100)) + '%"></i></div>' +
-        '<div class="gl spb"><b>SP</b><em>' + (m.sp == null ? SP_MAX : m.sp) + '/' + SP_MAX + '</em></div><div class="gb spb"><i style="width:' + Math.round(((m.sp == null ? SP_MAX : m.sp) / SP_MAX) * 100) + '%"></i></div>' +
-        '</div></div>');
-      p.onclick = () => { if (this.busy || !this.on || m.hp <= 0) return; this.sel = i; Audio2.sfx('select'); this.openWheel(); };
-      const at = p.querySelector('.attr');
-      const ar = UAR['el_s_' + mon.element];
-      if (ar) at.style.cssText += ';' + spCss('el_s_' + mon.element);
-      g.appendChild(p);
+      const spv = m.sp == null ? SP_MAX : m.sp;
+      p.classList.toggle('dead', m.hp <= 0);
+      const hv = p.querySelector('.hpv'); if (hv) hv.textContent = Math.max(0, m.hp);
+      const hb = p.querySelector('.hpb'); if (hb) hb.style.width = Math.max(0, Math.round(m.hp / mx * 100)) + '%';
+      const spe = p.querySelector('.gl.spb em'); if (spe) spe.textContent = spv + '/' + SP_MAX;
+      const spb2 = p.querySelector('.gb.spb i'); if (spb2) spb2.style.width = Math.round(spv / SP_MAX * 100) + '%';
+      const sb = p.querySelector('.stbadges');
+      if (sb) sb.innerHTML = Object.keys(STATUS).filter((k) => m.st && m.st[k] > 0).map((k) => '<i>' + STATUS[k].kr + '</i>').join('');
     });
 
     // 하단 아군 카드 갱신
@@ -2287,19 +2301,31 @@ const Battle = {
   useBattleItem(k) {
     const it = ITEM[k]; if (!it) return;
     if (!S.items[k]) return UI.topToast('아이템이 없다');
-    const a = this.ally[this.lead];
-    if (!a) return this.openWheel();
-    if (it.cat === 'revive') {
-      const dead = this.ally.find((m) => m.hp <= 0);
-      if (!dead) return UI.topToast('기절한 몬스터가 없다');
-      dead.hp = Math.max(1, Math.round(dead.max * (it.eff >= 100 ? 1 : it.eff / 100)));
-      this.popText('.mon.ally[data-i="' + this.ally.indexOf(dead) + '"]', '+' + dead.hp, 'heal');
-      this.log(itemName(k) + '로 ' + monOf(dead.no).name + '이(가) 되살아났다!');
+    if (!this.ally.length) return this.openWheel();
+    const box = this.bar('ITEM', it.name + ' ×' + S.items[k]);
+    let targets = this.ally;
+    if (it.cat === 'revive') targets = this.ally.filter((m) => m.hp <= 0);
+    if (!targets.length) {
+      this.desc(box, '!', it.cat === 'revive' ? '기절한 몬스터가 없습니다' : '사용할 몬스터가 없습니다', 'warn');
     } else {
-      applyItemToMon(it, k, a, this);
+      targets.forEach((m) => {
+        const i = this.ally.indexOf(m);
+        const row = this.row(box, monOf(m.no).name + '  HP ' + Math.max(0, m.hp) + '/' + m.max + ' · SP ' + (m.sp == null ? SP_MAX : m.sp) + '/' + SP_MAX, itemEffectText(it));
+        row.onclick = () => { box.classList.add('hide'); this.applyBattleItem(k, i); };
+      });
     }
+    const c = this.row(box, '돌아가기', 'CLR');
+    c.onclick = () => { box.classList.add('hide'); this.itemWin(); };
+  },
+
+  applyBattleItem(k, i) {
+    const it = ITEM[k]; if (!it) return;
+    if (!S.items[k]) return UI.topToast('아이템이 없다');
+    const m = this.ally[i];
+    if (!m || !applyItemToMon(it, k, m, this)) { UI.topToast('지금은 효과가 없다'); this.itemWin(); return; }
     S.items[k] -= 1;
     Audio2.sfx('heal');
+    this.log(itemName(k) + ' 사용! ' + monOf(m.no).name + ' · ' + itemEffectText(it));
     this.render(false);
     this.finish(560);
   },
@@ -2462,9 +2488,9 @@ const Battle = {
     const node = document.querySelector('.mon.ally[data-i="' + ai + '"]');
     this.setAct('enemy', ei, 'atk', 560);
     if (srcNode) { srcNode.classList.add('lungeB'); setTimeout(() => srcNode.classList.remove('lungeB'), 560); }
-    Audio2.sfx('hit');
     setTimeout(() => {
       if (!this.on) return;
+      Audio2.sfx('hit');
       const acc = 0.93 + clamp((this.spdOf(src) - this.spdOf(a)) * 0.012, -0.07, 0.07);
       if (Math.random() > acc) {
         this.showMiss('.mon.ally[data-i="' + ai + '"]');
@@ -2524,10 +2550,10 @@ const Battle = {
     const atkMs = 620;
     this.setAct('ally', this.lead, 'atk', atkMs);
     if (mine) { mine.classList.add('lungeF'); setTimeout(() => mine.classList.remove('lungeF'), atkMs); }
-    Audio2.sfx('hit');
     const skillName = (mon.skill || '').split('/')[0] || '스킬';
     setTimeout(() => {
       if (!this.on) return;
+      Audio2.sfx('hit');
       /* 명중 판정 — SPD 차이로 회피한다. 빗나가면 원작 b_number 의 'M i S' 글리프를 띄운다. */
       const acc = 0.94 + clamp((this.spdOf(a) - this.spdOf(tgt)) * 0.012, -0.07, 0.07);
       if (Math.random() > acc) {
@@ -2840,7 +2866,7 @@ const Battle = {
         if (real) {
           real.exp = (real.exp || 0) + gain;
           let up = false;
-          while (real.exp >= expNeed(real.lv) && real.lv < 99) { real.exp -= expNeed(real.lv); real.lv++; up = true; }
+          while (real.exp >= expNeed(real.lv) && real.lv < 99) { real.exp -= expNeed(real.lv); real.lv++; up = true; real.sp = SP_MAX; }
           if (a.hp > 0) real.hp = Math.max(1, Math.min(maxHp(real), a.hp));
           rows.push({ no: real.no, name: monOf(real.no).name, gain, lv: real.lv, pct: Math.min(99, Math.round((real.exp || 0) / expNeed(real.lv) * 100)), up });
         } else {
@@ -4652,6 +4678,7 @@ function boot() {
       '<b>조사·대화</b> — 캐릭터 옆에서 OK(오른쪽 아래 원형 키) 또는 화면을 톡 누릅니다.<br>' +
       '<b>전투</b> — 몬스터를 톡 누르면 그 주위에 명령 바퀴가 열립니다. 가운데 검=공격, 위=강공격, 왼쪽=스킬, 오른쪽=포획, 아래=도구.<br>' +
       '<b>포획</b> — HP를 깎을수록 포획률이 올라갑니다. 볼은 상점에서 삽니다.<br>' +
+      '<b>교체</b> — 전투 중 아래 파티 카드를 누르면 그 몬스터로 바꿔 내보냅니다.<br>' +
       '<b>수풀</b> — 수풀을 걷다 보면 야생 몬스터가 나타납니다.'); },
     ask: () => { $('#panel').classList.remove('hide'); Panels.tabbar(); Panels.info('게임문의',
       '이 게임은 원작 <b>배틀몬스터 리부트</b>(2011, Ensony)의 리소스를 개인 감상용으로 복원한 팬게임입니다.<br><br>' +
