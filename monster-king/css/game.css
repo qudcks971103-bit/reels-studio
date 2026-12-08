@@ -390,71 +390,111 @@ img{image-rendering:pixelated}
 .pc.lead{box-shadow:inset 0 0 0 1px rgba(255,255,255,.85),0 0 8px rgba(255,220,140,.55)}
 .pc.dead{opacity:.55;filter:grayscale(.7)}
 
-/* 명령 크로스 — 원작처럼 내 펫 쪽(오른쪽 아래)에 고정. 대상은 몬스터를 탭해 바꾼다. */
-.b-wheel{position:absolute;right:10px;bottom:calc(206px + env(safe-area-inset-bottom));width:96px;height:96px;z-index:8}
+/* =====================================================================
+   원작 배틀 조작계 (V1.1.1)
+   · 명령 크로스 = APK b_icon.fbm 15x15 원본 아이콘 5종(칼/결계/방패/주머니/신발)
+     을 흰 테두리 남색 사각 버튼에 얹고, 대상 몬스터 위에 겹쳐 띄운다.
+   · 창 = 원작 남색 창 + 흰 2px 테두리. 스킬창은 금색 'SKILL' + 흰 스킬명 +
+     둘째 줄 '◆ 효과설명' 구조(원작 영상 21.0s / 45.0s 프레임과 동일).
+   ===================================================================== */
+.b-wheel{position:absolute;left:0;top:0;width:132px;height:132px;z-index:9}
 .b-wheel .wb{
-  position:absolute;width:32px;height:32px;border-radius:6px;
-  background:linear-gradient(rgba(26,36,52,.95),rgba(8,14,22,.95));
-  border:1.5px solid rgba(240,248,255,.9);
-  box-shadow:0 0 0 1px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25);
+  position:absolute;width:44px;height:44px;border-radius:7px;padding:0;
+  background:linear-gradient(rgba(22,32,48,.97),rgba(7,12,20,.97));
+  border:2px solid #eef6ff;
+  box-shadow:0 0 0 1px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.22),0 2px 7px rgba(0,0,0,.55);
   display:flex;align-items:center;justify-content:center;
 }
-.b-wheel .wb:active,.b-wheel .wb.on{background:linear-gradient(rgba(90,150,220,.98),rgba(20,60,110,.98))}
-.b-wheel .up{left:32px;top:0}
-.b-wheel .left{left:0;top:32px}
-.b-wheel .center{left:31px;top:31px;width:34px;height:34px;border-width:2px}
-.b-wheel .right{left:64px;top:32px}
-.b-wheel .down{left:32px;top:64px}
-.b-wheel .ico{width:20px;height:20px;display:block;position:relative}
-.b-wheel .i-sword::before{
-  content:'';position:absolute;left:8px;top:0;width:4px;height:15px;
-  background:linear-gradient(90deg,#fff,#ffd35a 60%,#c07a10);
-  box-shadow:0 0 4px rgba(255,220,120,.8);transform:rotate(0deg);border-radius:1px;
-}
-.b-wheel .i-sword::after{content:'';position:absolute;left:4px;top:14px;width:12px;height:3px;background:#e8e8f0;border-radius:1px}
-.b-wheel .i-power::before{
-  content:'';position:absolute;left:3px;top:3px;width:14px;height:14px;
-  background:conic-gradient(from 0deg,#ffd35a,#ff6a3c,#ffd35a,#ff6a3c,#ffd35a);
-  clip-path:polygon(50% 0,62% 34%,100% 38%,70% 60%,82% 100%,50% 76%,18% 100%,30% 60%,0 38%,38% 34%);
-}
-.b-wheel .i-skill::before{
-  content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;
-  background:radial-gradient(circle,#bff2ff 10%,#3fb0ff 45%,#123a6a 78%);
-  box-shadow:0 0 6px rgba(120,220,255,.9);
-}
-.b-wheel .i-ball::before{
-  content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;
-  background:linear-gradient(#ff5a4a,#c81f14 48%,#f4f6ff 50%,#dfe6f2 52%,#ffffff 100%);
-  border:1px solid #10161f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5);
-}
-.b-wheel .i-item::before{
-  content:'';position:absolute;left:6px;top:3px;width:9px;height:16px;border-radius:2px 2px 4px 4px;
-  background:linear-gradient(#bfe9ff,#4aa8e8 40%,#1a5f9e);
-  border:1px solid #0a1a2a;box-shadow:inset 2px 0 0 rgba(255,255,255,.55);
-}
-.b-wheel .i-item::after{content:'';position:absolute;left:8px;top:0;width:5px;height:4px;background:#c9d4e2;border:1px solid #0a1a2a}
+.b-wheel .wb.up{left:44px;top:0}
+.b-wheel .wb.left{left:0;top:44px}
+.b-wheel .wb.center{left:44px;top:44px}
+.b-wheel .wb.right{left:88px;top:44px}
+.b-wheel .wb.down{left:44px;top:88px}
+.b-wheel .wb:active{background:linear-gradient(rgba(70,120,180,.98),rgba(14,42,78,.98));transform:scale(.93)}
+.bi{width:34px;height:34px;display:block;background-image:url('../assets/ui/bt_sheet.png');
+  background-repeat:no-repeat;background-size:408px 34px;image-rendering:pixelated;pointer-events:none}
+.bi.bi-atk{background-position:0 0}
+.bi.bi-def{background-position:-68px 0}
+.bi.bi-run{background-position:-136px 0}
+.bi.bi-item{background-position:-204px 0}
+.bi.bi-skill{background-position:-272px 0}
+.b-wheel .wb:active .bi.bi-atk{background-position:-34px 0}
+.b-wheel .wb:active .bi.bi-def{background-position:-102px 0}
+.b-wheel .wb:active .bi.bi-run{background-position:-170px 0}
+.b-wheel .wb:active .bi.bi-item{background-position:-238px 0}
+.b-wheel .wb:active .bi.bi-skill{background-position:-306px 0}
 
-/* 스킬 바 (원작 하단 'SKILL <이름>' 목록) */
+/* 원작 대상 커서 (b_icon 타일13) */
+.b-cursor{
+  position:absolute;width:34px;height:34px;z-index:8;pointer-events:none;
+  background-image:url('../assets/ui/bt_sheet.png');background-position:-340px 0;
+  background-size:408px 34px;image-rendering:pixelated;
+  animation:curBob .85s ease-in-out infinite alternate;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6));
+}
+@keyframes curBob{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+.ep.sel{border-color:#ffe6a0;box-shadow:inset 0 0 0 1px rgba(255,235,170,.5),0 0 9px rgba(255,205,105,.45)}
+
+/* 지금 명령을 내리는 몬스터 표시 */
+.b-turn{
+  position:absolute;z-index:9;transform:translateX(-50%);white-space:nowrap;
+  font-size:12px;color:#fff;padding:1px 7px 2px;border-radius:3px;
+  background:linear-gradient(rgba(12,22,38,.95),rgba(6,12,22,.95));
+  border:1px solid rgba(255,226,150,.85);box-shadow:0 1px 4px rgba(0,0,0,.6);
+  text-shadow:1px 1px 0 #000;
+}
+.b-turn b{color:#ffe08a;font-weight:400}
+
+/* 하단 아군 카드 — 원작처럼 '명령 차례'인 몬스터만 금장으로 강조 */
+.b-party .pc{transition:transform .16s,opacity .16s,box-shadow .16s}
+.pc.acting{transform:translateY(-4px) scale(1.06);border-color:#ffe6a0;
+  box-shadow:0 0 0 2px rgba(255,226,140,.95),0 0 15px rgba(255,205,105,.7);z-index:3}
+.pc.acting::after{
+  content:'명령';position:absolute;left:50%;top:-13px;transform:translateX(-50%);
+  font-size:10px;line-height:13px;color:#2b1e04;background:#ffdb86;border-radius:2px;
+  padding:0 5px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.5);
+}
+.b-party.turn .pc:not(.acting){opacity:.76}
+.pc.dead{opacity:.5!important;filter:grayscale(.7)}
+
+/* 원작 창(스킬/아이템/포획/정보) */
 .b-skillbar{
-  position:absolute;left:0;right:0;bottom:calc(112px + env(safe-area-inset-bottom));z-index:9;
-  max-height:172px;overflow:auto;
-  background:linear-gradient(rgba(6,16,34,.99),rgba(4,10,22,.99));
-  border-top:2px solid #e8f2ff;border-bottom:1px solid #2b4a72;padding:3px 6px 5px;
+  position:absolute;left:6px;right:64px;bottom:calc(114px + env(safe-area-inset-bottom));z-index:10;
+  max-height:168px;overflow:auto;
+  background:linear-gradient(rgba(10,20,38,.985),rgba(4,10,22,.99));
+  border:2px solid #e8f2ff;border-radius:3px;
+  box-shadow:0 0 0 1px rgba(0,0,0,.85),inset 0 0 0 1px rgba(80,124,178,.45);
+  padding:4px 6px 5px;
 }
-.b-skillbar .sh{display:flex;align-items:baseline;gap:6px;border-bottom:1px solid #2b4a72;padding-bottom:2px;margin-bottom:3px}
-.b-skillbar .sh b{font-size:12px;color:#bfe9ff;letter-spacing:0;font-weight:400}
-.b-skillbar .sh span{font-size:12px;color:#fff}
+.b-skillbar .sh{display:flex;align-items:baseline;gap:6px;border-bottom:1px solid #2b4a72;padding-bottom:3px;margin-bottom:4px}
+.b-skillbar .sh b{font-size:15px;font-weight:400;color:#f4c455;letter-spacing:1px;text-shadow:1px 1px 0 #000}
+.b-skillbar .sh span{font-size:13px;color:#fff;text-shadow:1px 1px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-skillbar .sdesc{display:flex;align-items:flex-start;gap:4px;font-size:12px;line-height:1.4;color:#ffe9a8;padding:1px 0}
+.b-skillbar .sdesc i{font-style:normal;color:#f7cf5e;font-size:11px;line-height:1.5;flex:none}
+.b-skillbar .sdesc.sp2{color:#c6e6ff}
+.b-skillbar .sdesc.sp2 i{color:#7fd0ff}
+.b-skillbar .sdesc.sk{color:#cdf6c6}
+.b-skillbar .sdesc.sk i{color:#8fe08a}
+.b-skillbar .sdesc.warn{color:#ffb9ad}
 .b-skillbar .sitem{
-  display:flex;align-items:center;gap:5px;width:100%;padding:3px 4px;text-align:left;
-  background:none;border:0;color:#dbe9f8;font-size:12px;
+  display:flex;align-items:center;gap:5px;width:100%;padding:4px 5px;text-align:left;
+  background:rgba(30,52,86,.55);border:1px solid rgba(140,186,235,.35);border-radius:2px;
+  color:#e8f3ff;font-size:12px;margin-top:3px;
 }
-.b-skillbar .sitem::before{content:'◆';font-size:12px;color:#7fe0a0}
-.b-skillbar .sitem.sel{background:rgba(70,130,200,.28)}
-.b-skillbar .sitem small{margin-left:auto;font-size:12px;color:#8fb0d0}
-.b-skillbar .sitem:active{background:rgba(110,180,255,.35)}
+.b-skillbar .sitem::before{content:'◆';font-size:10px;color:#f7cf5e}
+.b-skillbar .sitem small{margin-left:auto;font-size:11px;color:#9fc0dd}
+.b-skillbar .sitem:active{background:rgba(96,160,230,.5)}
+.b-skillbar .wshint{margin-top:5px;font-size:11px;color:#7f9cba;text-align:right;letter-spacing:.5px}
 
-.circ.auto{position:absolute;right:8px;top:calc(132px + env(safe-area-inset-top));width:46px;height:46px;z-index:7}
-.circ.battle-clr{position:absolute;right:8px;top:calc(84px + env(safe-area-inset-top));z-index:7}
+/* 원작 원형 키 — MON INFO / AUTO(좌상단), CAPTURE(우상단), CLR / OK(우하단) */
+.circ.rb{position:absolute;z-index:8}
+.circ.rb .sp{transform:scale(1.45);filter:drop-shadow(0 1px 0 rgba(0,0,0,.9))}
+.circ.rb.moninfo{left:5px;top:calc(58px + env(safe-area-inset-top));width:58px;height:58px}
+.circ.rb.auto{left:5px;top:calc(122px + env(safe-area-inset-top));width:50px;height:50px}
+.circ.rb.capture{right:5px;top:calc(58px + env(safe-area-inset-top));width:58px;height:58px}
+.circ.rb.battle-clr{right:5px;bottom:calc(114px + env(safe-area-inset-bottom));width:48px;height:48px}
+.circ.rb.battle-ok{right:5px;bottom:calc(168px + env(safe-area-inset-bottom));width:58px;height:58px;border-color:rgba(255,255,255,.85)}
+.circ.rb.battle-ok .sp{transform:scale(1.9)}
+.circ.rb.on{background:radial-gradient(120% 120% at 38% 30%,rgba(120,185,245,.92),rgba(18,50,92,.82))}
 
 .b-msg{
   position:absolute;left:0;right:0;bottom:calc(112px + env(safe-area-inset-bottom));z-index:6;

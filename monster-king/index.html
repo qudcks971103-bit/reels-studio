@@ -7,7 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>몬스터 포획왕</title>
-<link rel="stylesheet" href="css/game.css?v=1.1.0">
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XvZ0AAAAASUVORK5CYII=">
+<link rel="stylesheet" href="css/game.css?v=1.1.1">
 </head>
 <body>
 <div id="app">
@@ -27,7 +28,7 @@
     </div>
 
     <div class="tt-logo"><img src="assets/ui/logo.png" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
-    <div class="tt-ver">V1.1.0</div>
+    <div class="tt-ver">V1.1.1</div>
     <div class="tt-copy">Copyright @2011 Ensony. All Rights Reserved.</div>
     <div class="tt-meta" id="titleMeta"></div>
 
@@ -177,17 +178,27 @@
 
     <div class="b-party" id="partyBar"></div>
 
+    <div class="b-turn hide" id="turnFlag"></div>
+    <div class="b-cursor hide" id="tgtCursor"></div>
+
+    <!-- 원작 명령 크로스 (b_icon.fbm 아이콘 5종) — 대상 몬스터 위에 겹쳐 뜬다 -->
     <div class="b-wheel hide" id="cmdWheel">
-      <button class="wb up" data-act="power" aria-label="강공격"><i class="ico i-power"></i></button>
-      <button class="wb left" data-act="skill" aria-label="스킬"><i class="ico i-skill"></i></button>
-      <button class="wb center" data-act="fight" aria-label="공격"><i class="ico i-sword"></i></button>
-      <button class="wb right" data-act="ball" aria-label="포획"><i class="ico i-ball"></i></button>
-      <button class="wb down" data-act="item" aria-label="도구"><i class="ico i-item"></i></button>
+      <button class="wb up" data-act="def" aria-label="방어"><i class="bi bi-def"></i></button>
+      <button class="wb left" data-act="skill" aria-label="스킬"><i class="bi bi-skill"></i></button>
+      <button class="wb center" data-act="fight" aria-label="공격"><i class="bi bi-atk"></i></button>
+      <button class="wb right" data-act="run" aria-label="도망"><i class="bi bi-run"></i></button>
+      <button class="wb down" data-act="item" aria-label="아이템"><i class="bi bi-item"></i></button>
     </div>
 
+    <!-- 원작 스킬·아이템·포획 창 (하단 남색 창 + 흰 테두리) -->
     <div class="b-skillbar hide" id="battleSub"></div>
-    <button class="circ auto" id="btnAuto"><span class="sp" data-sp="key_auto"></span></button>
-    <button class="circ battle-clr" id="btnBattleClr"><span class="sp" data-sp="key_clr"></span></button>
+
+    <!-- 원작 원형 키: MON INFO / AUTO / CAPTURE / CLR / OK -->
+    <button class="circ rb moninfo" id="btnMonInfo"><span class="sp" data-sp="key_moninfo"></span></button>
+    <button class="circ rb auto" id="btnAuto"><span class="sp" data-sp="key_auto"></span></button>
+    <button class="circ rb capture" id="btnCapture"><span class="sp" data-sp="key_capture"></span></button>
+    <button class="circ rb battle-clr" id="btnBattleClr"><span class="sp" data-sp="key_clr"></span></button>
+    <button class="circ rb battle-ok" id="btnOk"><span class="sp" data-sp="key_ok"></span></button>
 
     <div class="b-msg" id="battleLog">야생 몬스터가 던벼들었다!</div>
 
@@ -244,6 +255,6 @@
 </div>
 
 <script src="js/data.v110.js"></script>
-<script src="js/engine.v110.js"></script>
+<script src="js/engine.v111.js"></script>
 </body>
 </html>
