@@ -3429,7 +3429,7 @@
       (it.note ? '<p class="pickNote">' + esc(it.note) + '</p>' : '') +
       '<div class="pickFoot">' +
         '<span class="due">' + dueChip + dueTxtHTML + '</span>' +
-        (it.link ? '<a class="' + linkCls + '" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + esc(it.linkLabel || "공고 보기") + ' ↗</a>' : '') +
+        (it.link ? '<a class="' + linkCls + '" href="' + esc(it.link) + '"' + (SYNC.web ? ' target="_blank" rel="noopener"' : '') + '>' + esc(it.linkLabel || "공고 보기") + ' ↗</a>' : '') +
       '</div>' +
     '</article>';
   }
@@ -3732,7 +3732,7 @@
     }).join("");
     var salTxt = c.est != null ? won(c.est) + " <span style=\"font-weight:600;opacity:.7\">대리 추정</span>" : (c.avg != null ? won(c.avg) + " <span style=\"font-weight:600;opacity:.7\">평균</span>" : (c.postTxt ? '<span style="font-weight:700">' + esc(c.postTxt) + '</span> <span style="font-weight:600;opacity:.7">공고 표시</span>' : "연봉 미확인"));
     var carTxt = c.car == null ? "출퇴근 미조회" : "자차 " + mins(c.car);
-    var link = c.link ? '<a class="linkBtn" href="' + esc(c.link) + '" target="_blank" rel="noopener">공고 열기 ↗</a>' : "";
+    var link = c.link ? '<a class="linkBtn" href="' + esc(c.link) + '"' + (SYNC.web ? ' target="_blank" rel="noopener"' : '') + '>공고 열기 ↗</a>' : "";
     var drop = '<button class="linkBtn dropBtn" type="button" data-drop="1" aria-label="' + esc(c.name) + ' 관심에서 빼기">관심에서 빼기 ✕</button>';
     return '<article class="closeCard' + (ci.cls === "is-today" ? " is-today" : "") + '" data-id="' + esc(c.id) + '">' +
         '<div class="closeTop">' +
@@ -4012,7 +4012,7 @@
             '<span class="revScore' + (has ? "" : " none") + '">' + esc(score) + '</span></div>' +
           (sub ? '<p class="revSub">' + esc(sub) + '</p>' : '') +
           '<p class="revBody">' + esc(d.summary || "") + '</p>' +
-          (d.url ? '<a class="revLink" href="' + esc(d.url) + '" target="_blank" rel="noopener">후기 보러가기 ↗</a>' : '') +
+          (d.url ? '<a class="revLink" href="' + esc(d.url) + '"' + (SYNC.web ? ' target="_blank" rel="noopener"' : '') + '>후기 보러가기 ↗</a>' : '') +
         '</div>';
     }
     return '<p class="revLabel">기업 리뷰 — 블라인드 · 잡플래닛</p>' + box("blind", "블라인드") + box("jobplanet", "잡플래닛");
