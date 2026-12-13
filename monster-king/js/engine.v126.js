@@ -7,7 +7,7 @@
 const MK = window.MK;
 const MKD = window.MKD || {};
 /* V1.2.6 — 전투에서 적·아군이 서로를 마주 보게(옆모습 슬롯2, 적은 좌우 반전) · 반쪽 몸통 15종
-   이음새 근본 복원 · 모든 이미지/CSS/JS 에 ?v=1.2.6 캐시 버스팅
+   이음새 근본 복원 · 모든 이미지/CSS/JS 에 ?v=1.2.6b 캐시 버스팅
    V1.2.4 — 필드 몬스터 그림 깨짐(옆모습 슬롯) 수정 · NPC 이름/스프라이트/초상화를 원작 npc.nm 기준으로 통일
    · 전투 진영 원작대로 되돌림(적 왼쪽 / 아군 오른쪽) · 대화 화자 ID 정정 · 빛속성 신급 1회 지급 */
 /* V1.2.2 — 몬스터 그래픽을 '번호(no)'가 아니라 '고유 ID'로 연결, 포획/파티 편성 분리, 전투 UI 재배치 */
@@ -146,7 +146,7 @@ const Stage = {
 const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.2.6';
+const ASSET_V = '1.2.6b';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -246,9 +246,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const EL_KR = { water: '물', fire: '불', wood: '풀', wind: '바람', light: '빛', dark: '어둠' };
 /* 원작 ui_battle.fbm 속성 아이콘(33×30)을 개별 PNG로 뽑아 둔 것 — CSS 도형 대신 원본 비트맵 */
 const EL_ICON = {
-  water: 'assets/ui/apk_el_water.png?v=1.2.6', fire: 'assets/ui/apk_el_fire.png?v=1.2.6',
-  wood: 'assets/ui/apk_el_wood.png?v=1.2.6', wind: 'assets/ui/apk_el_wind.png?v=1.2.6',
-  light: 'assets/ui/apk_el_light.png?v=1.2.6', dark: 'assets/ui/apk_el_dark.png?v=1.2.6',
+  water: 'assets/ui/apk_el_water.png?v=1.2.6b', fire: 'assets/ui/apk_el_fire.png?v=1.2.6b',
+  wood: 'assets/ui/apk_el_wood.png?v=1.2.6b', wind: 'assets/ui/apk_el_wind.png?v=1.2.6b',
+  light: 'assets/ui/apk_el_light.png?v=1.2.6b', dark: 'assets/ui/apk_el_dark.png?v=1.2.6b',
 };
 /* 원작 속성 상성 — item_attr.dat 는 속성을 수(water)·화(fire)·목(wood)·풍(wind)·광(light)·악(dark) 순으로 싣고,
    libjccvt.so Param_attrStrength(0x35d40) 는 (공격속성+1)%6 == 수비속성이면 '강함(+1)', (공격+5)%6 == 수비속성이면 '약함(-1)',
@@ -3472,7 +3472,7 @@ const Attr = {
       const ic = el('<i class="el"></i>');
       const r = UAR['el_s_' + el2];
       if (r) {
-        ic.style.backgroundImage = 'url(assets/ui/ui.webp?v=1.2.6)';
+        ic.style.backgroundImage = 'url(assets/ui/ui.webp?v=1.2.6b)';
         ic.style.backgroundRepeat = 'no-repeat';
         ic.style.backgroundPosition = (-r[0] * 2) + 'px ' + (-r[1] * 2) + 'px';
         ic.style.backgroundSize = (IMG.ui ? IMG.ui.width * 2 : 2048) + 'px auto';
@@ -4508,7 +4508,7 @@ const Panels = {
     const sp = document.querySelector('#popBody .bigsp');
     if (sp) {
       const c = spCss(it.ic);
-      sp.style.cssText += ';display:inline-block;background-image:url(assets/ui/ui.webp?v=1.2.6);background-repeat:no-repeat;image-rendering:pixelated;' + c;
+      sp.style.cssText += ';display:inline-block;background-image:url(assets/ui/ui.webp?v=1.2.6b);background-repeat:no-repeat;image-rendering:pixelated;' + c;
       sp.style.transform = 'scale(2.6)'; sp.style.transformOrigin = 'left top';
       sp.style.margin = '10px 26px 24px 8px';
     }
