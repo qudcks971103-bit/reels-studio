@@ -230,6 +230,12 @@ const rnd = (n) => Math.floor(Math.random() * n);
 const pick = (arr) => arr[rnd(arr.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const EL_KR = { water: '물', fire: '불', wood: '풀', wind: '바람', light: '빛', dark: '어둠' };
+/* 원작 ui_battle.fbm 속성 아이콘(33×30)을 개별 PNG로 뽑아 둔 것 — CSS 도형 대신 원본 비트맵 */
+const EL_ICON = {
+  water: 'assets/ui/apk_el_water.png', fire: 'assets/ui/apk_el_fire.png',
+  wood: 'assets/ui/apk_el_wood.png', wind: 'assets/ui/apk_el_wind.png',
+  light: 'assets/ui/apk_el_light.png', dark: 'assets/ui/apk_el_dark.png',
+};
 /* 원작 속성 상성 — item_attr.dat 는 속성을 수(water)·화(fire)·목(wood)·풍(wind)·광(light)·악(dark) 순으로 싣고,
    libjccvt.so Param_attrStrength(0x35d40) 는 (공격속성+1)%6 == 수비속성이면 '강함(+1)', (공격+5)%6 == 수비속성이면 '약함(-1)',
    그 밖은 sign()으로 갈라 ±1/0 을 돌려준다. 즉 6속성 순환 한 바퀴 상성이다. */
@@ -2143,8 +2149,7 @@ const Battle = {
         card.onclick = () => { if (this.on && !this.busy && i !== this.lead) this.switchTo(i); };
         pb.appendChild(card);
         const at = card.querySelector('.attr');
-        const ar = UAR['el_s_' + mon.element];
-        if (ar) at.style.cssText += ';' + spCss('el_s_' + mon.element);
+        if (EL_ICON[mon.element]) at.style.backgroundImage = 'url(' + EL_ICON[mon.element] + ')';
         /* 원작 캡처처럼 카드 썸네일 뒤를 몬스터 속성색으로 물들인다 */
         const faceEl = card.querySelector('.face');
         const TINT = { water: '#123a63', fire: '#5a1a10', wind: '#1b4a2c', dark: '#2a1b3a', light: '#4a3a14', earth: '#3a2c16' };
@@ -2178,8 +2183,7 @@ const Battle = {
           '</div></div>');
         p.onclick = () => { if (this.busy || !this.on || m.hp <= 0) return; this.sel = i; Audio2.sfx('select'); this.openWheel(); };
         const at = p.querySelector('.attr');
-        const ar = UAR['el_s_' + mon.element];
-        if (ar) at.style.cssText += ';' + spCss('el_s_' + mon.element);
+        if (EL_ICON[mon.element]) at.style.backgroundImage = 'url(' + EL_ICON[mon.element] + ')';
         g.appendChild(p);
       });
     }
@@ -2310,7 +2314,8 @@ const Battle = {
     if (!gr || !IMG.mon) return;
     const r = gr.frames[fi % gr.frames.length];
     /* 묘비는 몬스터보다 작게 (원작에서도 무덤 표식은 절반 남짓) */
-    const sc = Math.min((size * 0.52) / r[3], (size * 0.62) / r[2]);
+    /* 원작처럼 기절한 자리에 십자가 묘비가 또렷하게 서도록 크게 (m_b_999_1.ani 원본) */
+    const sc = Math.min((size * 0.92) / r[3], (size * 0.78) / r[2]);
     const w = r[2] * sc, h = r[3] * sc;
     g.drawImage(IMG.mon, r[0], r[1], r[2], r[3], (size - w) / 2, size - h - 4, w, h);
   },
