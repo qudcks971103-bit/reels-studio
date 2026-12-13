@@ -7,7 +7,7 @@
 const MK = window.MK;
 const MKD = window.MKD || {};
 /* V1.2.6 — 전투에서 적·아군이 서로를 마주 보게(옆모습 슬롯2, 적은 좌우 반전) · 반쪽 몸통 13종
-   이음새 근본 복원 · 모든 이미지/CSS/JS 에 ?v=1.3.3 캐시 버스팅
+   이음새 근본 복원 · 모든 이미지/CSS/JS 에 ?v=1.3.4 캐시 버스팅
    V1.2.4 — 필드 몬스터 그림 깨짐(옆모습 슬롯) 수정 · NPC 이름/스프라이트/초상화를 원작 npc.nm 기준으로 통일
    · 전투 진영 원작대로 되돌림(적 왼쪽 / 아군 오른쪽) · 대화 화자 ID 정정 · 빛속성 신급 1회 지급 */
 /* V1.2.2 — 몬스터 그래픽을 '번호(no)'가 아니라 '고유 ID'로 연결, 포획/파티 편성 분리, 전투 UI 재배치 */
@@ -146,7 +146,7 @@ const Stage = {
 const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.3.3';
+const ASSET_V = '1.3.4';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -246,9 +246,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const EL_KR = { water: '물', fire: '불', wood: '풀', wind: '바람', light: '빛', dark: '어둠' };
 /* 원작 ui_battle.fbm 속성 아이콘(33×30)을 개별 PNG로 뽑아 둔 것 — CSS 도형 대신 원본 비트맵 */
 const EL_ICON = {
-  water: 'assets/ui/apk_el_water.png?v=1.3.3', fire: 'assets/ui/apk_el_fire.png?v=1.3.3',
-  wood: 'assets/ui/apk_el_wood.png?v=1.3.3', wind: 'assets/ui/apk_el_wind.png?v=1.3.3',
-  light: 'assets/ui/apk_el_light.png?v=1.3.3', dark: 'assets/ui/apk_el_dark.png?v=1.3.3',
+  water: 'assets/ui/apk_el_water.png?v=1.3.4', fire: 'assets/ui/apk_el_fire.png?v=1.3.4',
+  wood: 'assets/ui/apk_el_wood.png?v=1.3.4', wind: 'assets/ui/apk_el_wind.png?v=1.3.4',
+  light: 'assets/ui/apk_el_light.png?v=1.3.4', dark: 'assets/ui/apk_el_dark.png?v=1.3.4',
 };
 /* 원작 속성 상성 — item_attr.dat 는 속성을 수(water)·화(fire)·목(wood)·풍(wind)·광(light)·악(dark) 순으로 싣고,
    libjccvt.so Param_attrStrength(0x35d40) 는 (공격속성+1)%6 == 수비속성이면 '강함(+1)', (공격+5)%6 == 수비속성이면 '약함(-1)',
@@ -375,6 +375,7 @@ function load() {
     if (!(ver >= 1 && ver <= 3)) return false;               /* 미래 포맷이면 건드리지 않는다 */
     if (!MK.maps[d.area] || !Array.isArray(d.party) || !d.party.length) return false;
     S = migrateSave(d);
+    revokeLightGodGift();                                    /* V1.3.4: 지급했던 호라이 회수 */
     /* V1.1.1: HP 곡선이 낮아졌으므로 예전 저장값의 HP를 새 최대치로 맞춘다 */
     try { S.party.forEach((m) => { m.hp = Math.max(1, Math.min(maxHp(m), m.hp || maxHp(m))); }); } catch (e) { }
     try { S.box.forEach((m) => { if (m.hp == null) m.hp = maxHp(m); }); } catch (e) { }
@@ -387,29 +388,42 @@ function load() {
   }
 }
 
-/* ---------------------------------------------------------- V1.2.4 선물
-   빛속성 신급 몬스터 1마리를 보관함(box)에 한 번만 지급한다.
-   · data.v110.js 에서 element==='light' && grade==='god' 인 몬스터는 두 마리 —
-     66 호라이(피트큐어/아군 전체 회복), 109 가브리엘(스킬라이즈/아군 스킬공격 상승).
-     그중 대표로 66 호라이를 준다.
-   · 파티에는 넣지 않는다(보관함에만) — 파티는 사용자가 직접 편성한다.
-   · localStorage['mk_gift_light_god_v124'] 플래그로 중복 지급을 막고,
-     기존 세이브는 건드리지 않고 box 배열 뒤에 한 마리만 더한다. */
+/* ---------------------------------------------------------- V1.3.4 선물 회수
+   V1.2.4 에서 보관함에 지급했던 66 호라이를 회수한다(사용자 요청 — 직접 구하겠다고 함).
+   · 지급 표시(m.gift === 'light_god_v124')가 붙은 개체만 파티·보관함에서 제거한다.
+     사용자가 직접 잡은 호라이는 gift 표시가 없으므로 건드리지 않는다.
+   · 시작 몬스터·다른 몬스터·아이템·골드는 그대로 둔다.
+   · localStorage['mk_gift_light_god_v124']='revoked' 로 다시 지급되지 않게 한다. */
 const GIFT_LIGHT_GOD_KEY = 'mk_gift_light_god_v124';
 const GIFT_LIGHT_GOD_NO = 66;               /* 호라이 — 빛속성 · 신급 */
-function grantLightGodGift() {
-  try { if (localStorage.getItem(GIFT_LIGHT_GOD_KEY)) return null; } catch (e) { }
-  const no = GIFT_LIGHT_GOD_NO;
-  if (!S || !Array.isArray(S.box)) return null;
-  if (!S.box.some((m) => m && m.no === no)) {
-    const m = { no, lv: 5, exp: 0, plus: 0, sp: SP_MAX, st: {}, gift: 'light_god_v124' };
-    m.hp = maxHp(m);
-    S.box.push(m);
+const GIFT_REVOKED = 'revoked';
+function revokeLightGodGift() {
+  try { if (localStorage.getItem(GIFT_LIGHT_GOD_KEY) === GIFT_REVOKED) return false; } catch (e) { }
+  if (!S) return false;
+  let removed = 0;
+  const isGift = (m) => !!(m && m.gift === 'light_god_v124');
+  if (Array.isArray(S.party)) {
+    const before = S.party.length;
+    S.party = S.party.filter((m) => !isGift(m));
+    removed += before - S.party.length;
   }
-  try { markDex(no, true); } catch (e) { }
-  save();
-  try { localStorage.setItem(GIFT_LIGHT_GOD_KEY, '1'); } catch (e) { }
-  return monOf(no);
+  if (Array.isArray(S.box)) {
+    const before = S.box.length;
+    S.box = S.box.filter((m) => !isGift(m));
+    removed += before - S.box.length;
+  }
+  /* 파티가 비면 시작 몬스터를 되살린다(사용자가 플레이하던 몬스터는 위에서 지우지 않았다) */
+  if (Array.isArray(S.party) && !S.party.length) {
+    const st = monOf(starterOf(S.el).no);
+    S.party = [{ no: st.no, lv: 5, hp: maxHp({ no: st.no, lv: 5 }), exp: 0 }];
+  }
+  try { localStorage.setItem(GIFT_LIGHT_GOD_KEY, GIFT_REVOKED); } catch (e) { }
+  if (removed) save();
+  return removed > 0;
+}
+/* V1.3.4 — 신급 선물 지급은 중단(회수 요청). 호출부는 그대로 두고 null 만 돌려준다. */
+function grantLightGodGift() {
+  return null;
 }
 
 /* V1.3.3 — 조합석 체험 지급(계정당 1회). 원작에서 캐시아이템이라 상점에 없는 아이템.
@@ -537,6 +551,10 @@ function monCanvas(no, back, size, slot, fi) {
   const r = s.f[(fi || 0) % s.f.length];
   const sc = Math.min((size - 4) / r[2], (size - 4) / r[3]);
   const w = Math.round(r[2] * sc), h = Math.round(r[3] * sc);
+  /* V1.3.4 — 원작 창처럼 확대해서 보여 줄 때는 부드럽게 늘린다.
+     24px 스프라이트를 정수배가 아닌 크기(37px 등)로 픽셀 확대하면 한 열만 두 배가 되어
+     가운데 이음새가 더 도드라져 '반으로 잘린' 것처럼 보였다. 1:1 이하일 때는 그대로 둔다. */
+  if (sc > 1.8) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; }
   c.drawImage(IMG.mon, r[0], r[1], r[2], r[3], (size - w) / 2, size - h - 2, w, h);
   return cv;
 }
@@ -2317,10 +2335,11 @@ const Battle = {
   /* 전투 스프라이트: 원작 m_f 슬롯0(정면) 프레임을 그대로 재생한다.
      원작 전투 화면(APK 10_battle3)도 적·아군 모두 정면 모습이다.
      m_b_* 는 누운 자세로 저장돼 있어 전투에 쓰면 옆으로 쓰러진 것처럼 보인다. */
-  drawBat(g, no, kind, fi, size, back = false) {
+  drawBat(g, no, kind, fi, size, back = false, smooth = false) {
     if (!IMG.mon) return;
     /* V1.3.3 — 창(도감 상세 애니메이션)은 항상 정면(슬롯0)을 보여 준다.
        (배틀 연출은 drawBattle 이 슬롯2 옆모습을 쓴다) */
+    try { g.imageSmoothingEnabled = !!smooth; g.imageSmoothingQuality = 'high'; } catch (e) { }
     const front = sprFront(no);
     const sl = (front && (front.slots[0] || front.slots.find(Boolean))) || null;
     const fl = (sl && sl.f) || null;
@@ -2340,7 +2359,8 @@ const Battle = {
 
   /* 도감 상세의 애니메이션 미리보기 — 원작 정면(또는 뒷면) 대기 프레임을 그린다 */
   drawIn(g, no, back, slot, fi, size) {
-    this.drawBat(g, no, 'idle', fi, size, !!back);
+    /* V1.3.4 — 미리보기는 크게 확대되므로 원작 창처럼 부드럽게 그린다 */
+    this.drawBat(g, no, 'idle', fi, size, !!back, true);
   },
 
   drawGrave(g, fi, size) {
@@ -3465,7 +3485,7 @@ const Attr = {
       const ic = el('<i class="el"></i>');
       const r = UAR['el_s_' + el2];
       if (r) {
-        ic.style.backgroundImage = 'url(assets/ui/ui.webp?v=1.3.3)';
+        ic.style.backgroundImage = 'url(assets/ui/ui.webp?v=1.3.4)';
         ic.style.backgroundRepeat = 'no-repeat';
         ic.style.backgroundPosition = (-r[0] * 2) + 'px ' + (-r[1] * 2) + 'px';
         ic.style.backgroundSize = (IMG.ui ? IMG.ui.width * 2 : 2048) + 'px auto';
@@ -4111,7 +4131,7 @@ const Panels = {
     const timer = setInterval(() => {
       if ($('#detail').classList.contains('hide')) return clearInterval(timer);
       g.clearRect(0, 0, ac.width, ac.height);
-      g.imageSmoothingEnabled = false;
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';   /* V1.3.4 원작처럼 부드럽게 */
       Battle.drawIn(g, no, false, 2, fi++, ac.width);
     }, 140);
     const close = el('<button class="d-close">닫기</button>');
@@ -4585,7 +4605,7 @@ const Panels = {
     const sp = document.querySelector('#popBody .bigsp');
     if (sp) {
       const c = spCss(it.ic);
-      sp.style.cssText += ';display:inline-block;background-image:url(assets/ui/ui.webp?v=1.3.3);background-repeat:no-repeat;image-rendering:pixelated;' + c;
+      sp.style.cssText += ';display:inline-block;background-image:url(assets/ui/ui.webp?v=1.3.4);background-repeat:no-repeat;image-rendering:pixelated;' + c;
       sp.style.transform = 'scale(2.6)'; sp.style.transformOrigin = 'left top';
       sp.style.margin = '10px 26px 24px 8px';
     }
