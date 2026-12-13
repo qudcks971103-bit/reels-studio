@@ -7,7 +7,7 @@
 const MK = window.MK;
 const MKD = window.MKD || {};
 /* V1.2.6 — 전투에서 적·아군이 서로를 마주 보게(옆모습 슬롯2, 적은 좌우 반전) · 반쪽 몸통 13종
-   이음새 근본 복원 · 모든 이미지/CSS/JS 에 ?v=1.3.1 캐시 버스팅
+   이음새 근본 복원 · 모든 이미지/CSS/JS 에 ?v=1.3.2 캐시 버스팅
    V1.2.4 — 필드 몬스터 그림 깨짐(옆모습 슬롯) 수정 · NPC 이름/스프라이트/초상화를 원작 npc.nm 기준으로 통일
    · 전투 진영 원작대로 되돌림(적 왼쪽 / 아군 오른쪽) · 대화 화자 ID 정정 · 빛속성 신급 1회 지급 */
 /* V1.2.2 — 몬스터 그래픽을 '번호(no)'가 아니라 '고유 ID'로 연결, 포획/파티 편성 분리, 전투 UI 재배치 */
@@ -146,7 +146,7 @@ const Stage = {
 const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.3.1';
+const ASSET_V = '1.3.2';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -246,9 +246,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const EL_KR = { water: '물', fire: '불', wood: '풀', wind: '바람', light: '빛', dark: '어둠' };
 /* 원작 ui_battle.fbm 속성 아이콘(33×30)을 개별 PNG로 뽑아 둔 것 — CSS 도형 대신 원본 비트맵 */
 const EL_ICON = {
-  water: 'assets/ui/apk_el_water.png?v=1.3.1', fire: 'assets/ui/apk_el_fire.png?v=1.3.1',
-  wood: 'assets/ui/apk_el_wood.png?v=1.3.1', wind: 'assets/ui/apk_el_wind.png?v=1.3.1',
-  light: 'assets/ui/apk_el_light.png?v=1.3.1', dark: 'assets/ui/apk_el_dark.png?v=1.3.1',
+  water: 'assets/ui/apk_el_water.png?v=1.3.2', fire: 'assets/ui/apk_el_fire.png?v=1.3.2',
+  wood: 'assets/ui/apk_el_wood.png?v=1.3.2', wind: 'assets/ui/apk_el_wind.png?v=1.3.2',
+  light: 'assets/ui/apk_el_light.png?v=1.3.2', dark: 'assets/ui/apk_el_dark.png?v=1.3.2',
 };
 /* 원작 속성 상성 — item_attr.dat 는 속성을 수(water)·화(fire)·목(wood)·풍(wind)·광(light)·악(dark) 순으로 싣고,
    libjccvt.so Param_attrStrength(0x35d40) 는 (공격속성+1)%6 == 수비속성이면 '강함(+1)', (공격+5)%6 == 수비속성이면 '약함(-1)',
@@ -410,6 +410,20 @@ function grantLightGodGift() {
   save();
   try { localStorage.setItem(GIFT_LIGHT_GOD_KEY, '1'); } catch (e) { }
   return monOf(no);
+}
+
+/* V1.3.2 — 조합석 체험 지급(계정당 1회). 원작에서 캐시아이템이라 상점에 없는 아이템.
+   행운의보석 ×2, 신의보석 ×1 을 가방에 넣는다. 기존 세이브의 다른 아이템은 그대로. */
+const GIFT_JEWEL_KEY = 'mk_gift_jewel_v131';
+function grantJewelGift() {
+  try { if (localStorage.getItem(GIFT_JEWEL_KEY)) return null; } catch (e) { }
+  if (!S) return null;
+  if (!S.items) S.items = {};
+  S.items.j0 = (S.items.j0 || 0) + 2;
+  S.items.j1 = (S.items.j1 || 0) + 1;
+  try { localStorage.setItem(GIFT_JEWEL_KEY, '1'); } catch (e) { }
+  save();
+  return true;
 }
 
 /* ---------------------------------------------------------- monster stats */
@@ -2305,7 +2319,7 @@ const Battle = {
      m_b_* 는 누운 자세로 저장돼 있어 전투에 쓰면 옆으로 쓰러진 것처럼 보인다. */
   drawBat(g, no, kind, fi, size, back = false) {
     if (!IMG.mon) return;
-    /* V1.3.1 — 창(도감 상세 애니메이션)은 항상 정면(슬롯0)을 보여 준다.
+    /* V1.3.2 — 창(도감 상세 애니메이션)은 항상 정면(슬롯0)을 보여 준다.
        (배틀 연출은 drawBattle 이 슬롯2 옆모습을 쓴다) */
     const front = sprFront(no);
     const sl = (front && (front.slots[0] || front.slots.find(Boolean))) || null;
@@ -3451,7 +3465,7 @@ const Attr = {
       const ic = el('<i class="el"></i>');
       const r = UAR['el_s_' + el2];
       if (r) {
-        ic.style.backgroundImage = 'url(assets/ui/ui.webp?v=1.3.1)';
+        ic.style.backgroundImage = 'url(assets/ui/ui.webp?v=1.3.2)';
         ic.style.backgroundRepeat = 'no-repeat';
         ic.style.backgroundPosition = (-r[0] * 2) + 'px ' + (-r[1] * 2) + 'px';
         ic.style.backgroundSize = (IMG.ui ? IMG.ui.width * 2 : 2048) + 'px auto';
@@ -3919,6 +3933,90 @@ function usePotionOn(m) {
 }
 
 const PTITLE = { status: '상태', item: '아이템', party: '몬스터 리스트', quest: '퀘스트', net: '상점', option: '옵션', dex: '도감', island: '미지의 섬', world: '지도', combine: '몬스터 합성' };
+
+
+/* ============================================================ 원작 몬스터 조합 규칙
+   docs/apk-combine-formula.md · work/apk_re/combine.py (libjccvt.so Game_Monster_Mix_*)
+   · 두 재료는 같은 등급이어야 하고 갓(등급5)은 조합 불가
+   · 성공 → 등급+1, 실패 → 등급-1 (0/5 클램프, 실패해도 하급 몬스터가 나온다)
+   · 결과 속성 = TYPE_SUM[tA+tB], 결과 종족 = (결과등급·결과속성) 후보 중 '순번합' 선택표
+   · 비용 200 G, 성공률 = 등급별 기본(100/90/80/15/10) × 조합석 배율(1.7 / 2.2), 최대 100   */
+const MIX_EL = ['water', 'fire', 'wood', 'wind', 'light', 'dark'];   // 0수 1화 2목 3풍 4광 5악
+const MIX_TYPE_SUM = [3, 3, 4, 1, 5, 2, 0, 3, 4, 5, 1];
+const MIX_BASE_PCT = [100, 90, 80, 15, 10, 0];
+const MIX_JEWEL = { j0: { name: '행운의보석', mul: 170 }, j1: { name: '신의보석', mul: 220 } };
+const MIX_COST = 200;
+
+const MIX_GROUPS = (() => {
+  const g = {};
+  MON.forEach((m) => {
+    const k = GRADE_ORDER.indexOf(m.grade) + ':' + MIX_EL.indexOf(m.element);
+    (g[k] = g[k] || []).push(m.no);
+  });
+  Object.keys(g).forEach((k) => g[k].sort((a, b) => a - b));
+  return g;
+})();
+
+/* 선택표 (7-4). cand = 후보 수, gsz = 재료 (등급,속성) 그룹 크기, s = rankA+rankB */
+const MIX_T = {
+  c3g3: [0, 0, 1, 2, 2],
+  c4g3: [0, 0, 1, 2, 3],
+  c5g3: [0, 1, 2, 3, 4],
+  c4g4: [3, 0, 0, 1, 2, 3, 3],
+  c5g4: [0, 0, 1, 2, 3, 4, 4],
+  c4g5: [0, 0, 0, 1, 2, 1, 3, 3, 3],
+  c5g5: [0, 1, 0, 1, 2, 3, 3, 3, 3],
+};
+function mixPick(cand, gsz, s) {
+  if (cand === 3) {
+    if (gsz === 3) return s <= 4 ? MIX_T.c3g3[s] : null;
+    if (gsz === 4) return s > 6 ? null : (s === 0 || s === 5 || s === 6 ? 2 : (s === 3 || s === 4 ? 1 : 0));
+    if (gsz === 5) return [0, 0, 0, 1, 1, 2, 2, 2, 0][s] != null && s <= 8 ? [0, 0, 0, 1, 1, 2, 2, 2, 0][s] : null;
+    if (gsz === 2) return s <= 2 ? Math.min(s, 1) : null;
+  } else if (cand === 2) {
+    if (gsz === 2) return s <= 2 ? (s <= 1 ? 0 : 1) : null;
+    if (gsz === 3) return [0, 1, 0, 1, 1][s] != null && s <= 4 ? [0, 1, 0, 1, 1][s] : null;
+    if (gsz === 4) return s <= 6 ? [1, 0, 0, 0, 1, 1, 1][s] : null;
+    if (gsz === 5) return s <= 8 ? [0, 0, 0, 0, 1, 1, 1, 1, 0][s] : null;
+  } else if (cand === 4) {
+    if (gsz === 3) return s <= 4 ? MIX_T.c4g3[s] : null;
+    if (gsz === 4) return s <= 6 ? MIX_T.c4g4[s] : null;
+    if (gsz === 5) return s <= 8 ? MIX_T.c4g5[s] : null;
+    if (gsz === 2) return s <= 2 ? Math.min(s, 2) : null;
+  } else if (cand === 5) {
+    if (gsz === 3) return s <= 4 ? MIX_T.c5g3[s] : null;
+    if (gsz === 4) return s <= 6 ? MIX_T.c5g4[s] : null;
+    if (gsz === 5) return s <= 8 ? MIX_T.c5g5[s] : null;
+    if (gsz === 2) return s <= 2 ? Math.min(s, 2) : null;
+  }
+  return null;
+}
+
+function mixGradeOf(no) { return GRADE_ORDER.indexOf(monOf(no).grade); }
+function mixElemOf(no) { return MIX_EL.indexOf(monOf(no).element); }
+
+/* 성공/실패 결과 몬스터 번호. 규칙상 항상 정해진다(1,536쌍 × 성공/실패 검증 완료). */
+function mixResultNo(noA, noB, success) {
+  const gA = mixGradeOf(noA), tA = mixElemOf(noA), tB = mixElemOf(noB);
+  if (gA < 0 || tA < 0 || tB < 0) return null;
+  const gt = success ? Math.min(5, gA + 1) : Math.max(0, gA - 1);
+  const tt = MIX_TYPE_SUM[tA + tB];
+  const cand = MIX_GROUPS[gt + ':' + tt] || [];
+  const ga = MIX_GROUPS[gA + ':' + tA] || [];
+  const gb = MIX_GROUPS[gA + ':' + tB] || [];
+  if (!cand.length || !ga.length || !gb.length) return null;
+  const s = Math.max(0, ga.indexOf(noA)) + Math.max(0, gb.indexOf(noB));
+  const k = mixPick(cand.length, ga.length, s);
+  if (k == null || k >= cand.length) return null;
+  return cand[k];
+}
+
+/* 표시·판정 확률 (%) — 등급별 기본 × 조합석 배율, 최대 100 */
+function mixChancePct(gradeIdx, jewelKey) {
+  const base = MIX_BASE_PCT[gradeIdx] || 0;
+  const mul = (jewelKey && MIX_JEWEL[jewelKey]) ? MIX_JEWEL[jewelKey].mul / 100 : 1;
+  return Math.min(100, Math.round(base * mul));
+}
 
 const Panels = {
   open(name) {
@@ -4487,7 +4585,7 @@ const Panels = {
     const sp = document.querySelector('#popBody .bigsp');
     if (sp) {
       const c = spCss(it.ic);
-      sp.style.cssText += ';display:inline-block;background-image:url(assets/ui/ui.webp?v=1.3.1);background-repeat:no-repeat;image-rendering:pixelated;' + c;
+      sp.style.cssText += ';display:inline-block;background-image:url(assets/ui/ui.webp?v=1.3.2);background-repeat:no-repeat;image-rendering:pixelated;' + c;
       sp.style.transform = 'scale(2.6)'; sp.style.transformOrigin = 'left top';
       sp.style.margin = '10px 26px 24px 8px';
     }
@@ -4563,19 +4661,25 @@ const Panels = {
     slots.appendChild(el('<span class="cb-plus">+</span>'));
     slots.appendChild(mk('b'));
     wrap.appendChild(slots);
-    const ga = cs.a != null && list[cs.a] ? GRADE_ORDER.indexOf(monOf(list[cs.a].no).grade) : -1;
-    const gb = cs.b != null && list[cs.b] ? GRADE_ORDER.indexOf(monOf(list[cs.b].no).grade) : -1;
-    const rate = (cs.a != null && cs.b != null) ? Math.max(35, Math.min(95, 80 - Math.abs(ga - gb) * 12 + Math.min(ga, gb) * 3)) : 0;
-    wrap.appendChild(el('<div class="cb-info"><span>조합률 <b>' + (rate ? rate + '%' : '-') + '</b></span><span>조합비용 <b>1000 G</b></span></div>'));
-    if (cs.a != null && cs.b != null && list[cs.a] && list[cs.b]) {
-      const r = this.mixResult(list[cs.a], list[cs.b]);
-      if (r) {
+    const same = cs.a != null && cs.b != null && list[cs.a] && list[cs.b]
+      && monOf(list[cs.a].no).grade === monOf(list[cs.b].no).grade;
+    const gA = cs.a != null && list[cs.a] ? GRADE_ORDER.indexOf(monOf(list[cs.a].no).grade) : -1;
+    const gB = cs.b != null && list[cs.b] ? GRADE_ORDER.indexOf(monOf(list[cs.b].no).grade) : -1;
+    const rate = (same && gA >= 0 && gA < 5) ? mixChancePct(gA, this._jewel) : 0;
+    wrap.appendChild(el('<div class="cb-info"><span>조합률 <b>' + (rate ? rate + '%' : '-') + '</b></span><span>조합비용 <b>' + MIX_COST + ' G</b></span></div>'));
+    if (cs.a != null && cs.b != null && !same) wrap.appendChild(el('<div class="t2" style="color:#ff9b8a">동일한 등급만 조합 가능합니다</div>'));
+    if (cs.a != null && cs.b != null && same && gA === 5) wrap.appendChild(el('<div class="t2" style="color:#ff9b8a">갓 등급은 조합할 수 없습니다</div>'));
+    if (same && gA >= 0 && gA < 5) {
+      const okR = this.mixResult(list[cs.a], list[cs.b], true);
+      const ngR = this.mixResult(list[cs.a], list[cs.b], false);
+      [['상급', okR], ['하급', ngR]].forEach(([tag, r]) => {
+        if (!r) return;
         const pv = el('<div class="cb-preview"></div>');
-        pv.appendChild(monCanvas(r.no, false, 54, 0, 0));
-        pv.appendChild(el('<div class="g"><div class="t1">조합 결과 · ' + r.name + '</div>' +
-          '<div class="t2">' + r.gradeKr + ' · ' + EL_KR[r.element] + ' · 같은 속성은 한 단계 위 등급으로</div></div>'));
+        pv.appendChild(monCanvas(r.no, false, 44, 0, 0));
+        pv.appendChild(el('<div class="g"><div class="t1">' + tag + ' 결과 · ' + r.name + '</div>' +
+          '<div class="t2">' + r.gradeKr + ' · ' + EL_KR[r.element] + '</div></div>'));
         wrap.appendChild(pv);
-      }
+      });
     }
     const pickRow = el('<div class="t2" style="margin:2px 0 3px;color:#9fd0ff">지금 고르는 칸 · ' + (cs.pick === 'a' ? '첫 번째' : '두 번째') + '</div>');
     wrap.appendChild(pickRow);
@@ -4597,7 +4701,7 @@ const Panels = {
     wrap.appendChild(lb);
     const btns = el('<div class="cb-act"></div>');
     const go = el('<button class="mini-btn dark">조합하기</button>');
-    go.onclick = () => this.doCombine(rate);
+    go.onclick = () => this.doCombine(rate, this._jewel);
     const cl = el('<button class="mini-btn">초기화</button>');
     cl.onclick = () => { this._cs = { a: null, b: null, pick: 'a' }; this.combine(); };
     btns.appendChild(go); btns.appendChild(cl);
@@ -4605,54 +4709,62 @@ const Panels = {
     body.appendChild(wrap);
   },
 
-  /* EP.6 <몬스터 조합> — 같은 속성·한 단계 위 등급으로 합쳐진다 (결과는 미리보기와 동일) */
-  mixResult(A, B) {
-    const monA = monOf(A.no), monB = monOf(B.no);
-    const top = Math.max(GRADE_ORDER.indexOf(monA.grade), GRADE_ORDER.indexOf(monB.grade));
-    const tgt = Math.min(GRADE_ORDER.length - 1, top + 1);
-    const el = monA.element === monB.element ? monA.element : (monA.no < monB.no ? monA.element : monB.element);
-    let cands = MON.filter((m) => GRADE_ORDER.indexOf(m.grade) === tgt && m.element === el);
-    if (!cands.length) cands = MON.filter((m) => GRADE_ORDER.indexOf(m.grade) === tgt);
-    if (!cands.length) return null;
-    return cands[(A.no * 3 + B.no) % cands.length];
+  /* ── 원작 조합 규칙 (docs/apk-combine-formula.md) ──────────────────────
+     mixResult(A, B, success=true) → 결과 종족(MON 원소). success=false 면 하급 결과. */
+  mixResult(A, B, success) {
+    if (!A || !B) return null;
+    const no = mixResultNo(A.no, B.no, success !== false);
+    return no ? monOf(no) : null;
   },
+  /* 표시 확률 — 재료 등급 + 조합석 */
+  mixChance(A, jewelKey) {
+    if (!A) return 0;
+    return mixChancePct(mixGradeOf(A.no), jewelKey);
+  },
+  mixCost: MIX_COST,
+  mixJewel: MIX_JEWEL,
 
-  doCombine(rate) {
+  doCombine(rate, jewelKey) {
     const cs = this._cs || {};
     const list = S.party.concat(S.box);
     if (cs.a == null || cs.b == null) { UI.topToast('두 마리를 골라 주세요'); return; }
     if (cs.a === cs.b) { UI.topToast('서로 다른 몬스터를 골라 주세요'); return; }
-    if (S.gold < 1000) { UI.topToast('골드가 부족합니다 (1000 G)'); return; }
-    S.gold -= 1000;
-    const A = list[cs.a], B = list[cs.b];
-    const monA = monOf(A.no), monB = monOf(B.no);
-    const pre = this.mixResult(A, B);
-    const ok = Math.random() * 100 < (rate || 80);
-    // 재료 두 마리 제거
+    const A1 = list[cs.a], B1 = list[cs.b];
+    const monA = monOf(A1.no), monB = monOf(B1.no);
+    const gA = GRADE_ORDER.indexOf(monA.grade), gB = GRADE_ORDER.indexOf(monB.grade);
+    if (gA !== gB) { UI.topToast('동일한 등급만 조합 가능합니다'); return; }
+    if (gA === 5) { UI.topToast('갓 등급은 조합할 수 없습니다'); return; }
+    if (S.gold < MIX_COST) { UI.topToast('골드가 부족합니다 (200 G)'); return; }
+    const jewel = jewelKey || this._jewel || null;
+    const pct = mixChancePct(gA, jewel);
+    S.gold -= MIX_COST;
+    if (jewel && (S.items[jewel] || 0) > 0) S.items[jewel] = S.items[jewel] - 1;
+    this._jewel = null;
     const rem = (m) => {
       const pi = S.party.indexOf(m);
       if (pi >= 0) S.party.splice(pi, 1); else { const bi = S.box.indexOf(m); if (bi >= 0) S.box.splice(bi, 1); }
     };
-    rem(A); rem(B);
+    rem(A1); rem(B1);
     if (!S.party.length && S.box.length) S.party.push(S.box.shift());
     if (!S.party.length) S.party.push({ no: 1, lv: 1, hp: maxHp({ no: 1, lv: 1 }), exp: 0 });
-    let resMon = null;
-    if (ok) {
-      resMon = pre || pick(MON);
-      const lv = Math.max(1, Math.round((A.lv + B.lv) / 2) + 1);
-      const nm = { no: resMon.no, lv, hp: 0, exp: 0, plus: Math.max(A.plus || 0, B.plus || 0), nick: nickname(resMon.no) };
-      nm.hp = maxHp(nm);
-      addToBox(nm);
-      markDex(resMon.no, true);
-    }
+    const ok = Math.random() * 100 < pct;
+    const resNo = mixResultNo(A1.no, B1.no, ok);
+    const resMon = monOf(resNo || A1.no);
+    const lv = Math.max(1, Math.floor((A1.lv + B1.lv) / 2));
+    const nm = { no: resMon.no, lv, hp: 0, exp: 0, plus: Math.max(A1.plus || 0, B1.plus || 0), nick: nickname(resMon.no) };
+    nm.hp = maxHp(nm);
+    addToBox(nm);
+    markDex(resMon.no, true);
     save(); UI.hud();
     this._cs = { a: null, b: null, pick: 'a' };
     if (ok) {
       Audio2.sfx('levelup');
-      Pop.open('조합 완료', '<div style="text-align:center;color:#ffe6a8;font-size:12px">' + resMon.name + ' 탄생!</div>' +
-        '<div style="text-align:center;font-size:12px;color:#8fd6ff">' + resMon.gradeKr + ' · ' + EL_KR[resMon.element] + '</div>', () => this.combine());
+      Pop.open('상급 몬스터 조합 완료', '<div style="text-align:center;color:#ffe6a8;font-size:12px">' + resMon.name + ' 탄생!</div>' +
+        '<div style="text-align:center;font-size:12px;color:#8fd6ff">' + resMon.gradeKr + ' · ' + EL_KR[resMon.element] + ' · Lv.' + lv + '</div>', () => this.combine());
     } else {
-      Pop.open('조합 실패', '<div style="text-align:center;color:#ff9b8a;font-size:12px">조합에 실패했습니다...</div>', () => this.combine());
+      Audio2.sfx('flee');
+      Pop.open('하급 몬스터 조합 완료', '<div style="text-align:center;color:#ffd0a0;font-size:12px">조합은 실패했지만 ' + resMon.name + '이(가) 탄생했다</div>' +
+        '<div style="text-align:center;font-size:12px;color:#8fd6ff">' + resMon.gradeKr + ' · ' + EL_KR[resMon.element] + ' · Lv.' + lv + '</div>', () => this.combine());
     }
   },
 
@@ -4991,6 +5103,7 @@ function startNewGame(el2, no) {
   save(); refreshTitle();
   UI.hud();
   const giftNew = grantLightGodGift();            /* V1.2.4 선물 — 새 게임에서도 1회 */
+  grantJewelGift();                               /* V1.3.2 선물 — 조합석 체험분 */
   setTimeout(() => {
     Dlg.open([
       { who: '카카', portrait: 8, side: 'right', text: '사일러는 어디있지? 사실대로 말하는 게 좋을 거야.' },
@@ -5001,7 +5114,7 @@ function startNewGame(el2, no) {
     ], () => {
       Acq.add('it_ball_normal', '모험의 시작 · ' + starter.name, '');
       UI.toast('방향키를 꾹 누르면 계속 걷습니다');
-      if (giftNew) UI.topToast('빛속성 신급 「' + giftNew.name + '」를 보관함에 받았습니다');
+      if (giftNew) UI.topToast('신급 「' + giftNew.name + '」를 보관함에 받았습니다');
     });
   }, 700);
 }
@@ -5120,7 +5233,8 @@ function boot() {
       UI.hud();
       UI.toast('이어서 모험을 시작한다');
       const gift = grantLightGodGift();            /* V1.2.4 선물 — 계정(기기)당 1회 */
-      if (gift) setTimeout(() => UI.topToast('빛속성 신급 「' + gift.name + '」를 보관함에 받았습니다'), 900);
+      grantJewelGift();                            /* V1.3.2 선물 — 조합석 체험분 */
+      if (gift) setTimeout(() => UI.topToast('신급 「' + gift.name + '」를 보관함에 받았습니다'), 900);
     } else {
       playPrologue(startAttrSelect);
     }
@@ -5151,7 +5265,7 @@ window.MK_DEBUG = { get S() { return S; }, IMG, Stage, Dlg, Field, Battle, Panel
   spriteIndex() { return SPR; }, sprFront, sprBat, migrateSave,
   testBattle(n, lv) { const pool = poolFor(S.ch); const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild(pool[i % pool.length], lv || 5)); Battle.start({ enemy: arr }); } };
 
-/* V1.3.1 — 5대 창(STATUS·ITEM·PARTY·몬스터 관리소·배틀) UI 모듈이 쓰는 내부 API.
+/* V1.3.2 — 5대 창(STATUS·ITEM·PARTY·몬스터 관리소·배틀) UI 모듈이 쓰는 내부 API.
    엔진을 다시 쓰지 않고도 원작 창을 그릴 수 있도록 필요한 심볼만 노출한다. */
 window.MK130API = {
   get S() { return S; },
@@ -5160,6 +5274,7 @@ window.MK130API = {
   statOf, maxHp, expNeed, expToNext, statPlus, passivesOf, psum, nickname, addToBox, save, markDex, cureSt, stText,
   EL_KR, EL_ICON, GRADE_ORDER, GRADE_COLOR, EMO, drawEmo, clamp, rnd, pick, josa, SP_MAX, SAVE_KEY,
   newState, load, switchScreen, levelUpParty, fieldActive, assetUrl, ASSET_V,
+  mixResultNo, mixChancePct, mixGradeOf, MIX_JEWEL, MIX_COST, MIX_BASE_PCT,
   applyItemToMon, itemEffectText, monName, ownedItems, itmCss, MKI, PTL: (typeof PTITLE !== 'undefined' ? PTITLE : null),
 };
 boot();

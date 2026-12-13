@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build v1.3.1 landscape · 원작 5대 창 복원 -->
+<!-- build v1.3.2 landscape · 원작 5대 창 복원 -->
 <html lang="ko" data-wide>
 <head>
 <meta charset="utf-8">
@@ -12,18 +12,18 @@
 <meta name="application-name" content="몬스터 포획왕">
 <meta name="description" content="배틀몬스터 리부트 1:1 복원 팬게임">
 <title>몬스터 포획왕</title>
-<link rel="manifest" href="manifest.json?v=1.3.1">
-<link rel="apple-touch-icon" href="assets/ui/pwa-512.png?v=1.3.1">
-<link rel="icon" href="assets/ui/pwa-512.png?v=1.3.1">
+<link rel="manifest" href="manifest.json?v=1.3.2">
+<link rel="apple-touch-icon" href="assets/ui/pwa-512.png?v=1.3.2">
+<link rel="icon" href="assets/ui/pwa-512.png?v=1.3.2">
 <script>
-/* ── 고정 주소 자동 업데이트 (V1.3.1) ─────────────────────────────
+/* ── 고정 주소 자동 업데이트 (V1.3.2) ─────────────────────────────
    1) 게임 시작 1.2초 뒤, 그리고 앱으로 돌아올 때(visibilitychange/pageshow)마다
       version.json 을 no-store 로 받아 지금 실행 중인 빌드와 비교한다.
    2) 다르면 Cache Storage 만 비우고 현재 주소를 새로고침한다(?u=타임스탬프로
       브라우저 HTTP 캐시까지 우회 → 곧바로 history.replaceState 로 주소를 깔끔히 되돌림).
    3) localStorage 세이브(mk_save_v2/v3)는 절대 건드리지 않는다.
    4) 같은 버전으로 두 번 새로고침하지 않도록 sessionStorage 가드.          */
-window.MK_BUILD = '1.3.1';
+window.MK_BUILD = '1.3.2';
 (function () {
   try {
     if (history.replaceState && /[?&]u=\d+/.test(location.search)) {
@@ -79,9 +79,9 @@ window.MK_BUILD = '1.3.1';
   }
 })();
 </script>
-<link rel="stylesheet" href="css/game.css?v=1.3.1">
-<link rel="stylesheet" href="css/v126.css?v=1.3.1">
-<link rel="stylesheet" href="css/v130.css?v=1.3.1">
+<link rel="stylesheet" href="css/game.css?v=1.3.2">
+<link rel="stylesheet" href="css/v126.css?v=1.3.2">
+<link rel="stylesheet" href="css/v130.css?v=1.3.2">
 </head>
 <body>
 <div id="rotHint"><i></i><span>가로로 돌려 주세요</span></div>
@@ -89,7 +89,7 @@ window.MK_BUILD = '1.3.1';
 
   <!-- ===================== TITLE ===================== -->
   <section id="titleScreen" class="screen on">
-    <div class="tt-art"><img src="assets/bg/title.webp?v=1.3.1" alt=""></div>
+    <div class="tt-art"><img src="assets/bg/title.webp?v=1.3.2" alt=""></div>
     <div class="tt-glow"></div>
     <div class="tt-shade"></div>
 
@@ -101,8 +101,8 @@ window.MK_BUILD = '1.3.1';
       <button class="tt-btn" data-act="data">데이터워크</button>
     </div>
 
-    <div class="tt-logo"><img src="assets/ui/logo.png?v=1.3.1" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
-    <div class="tt-ver">V1.3.1</div>
+    <div class="tt-logo"><img src="assets/ui/logo.png?v=1.3.2" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
+    <div class="tt-ver">V1.3.2</div>
     <div class="tt-copy">Copyright @2011 Ensony. All Rights Reserved.</div>
     <div class="tt-meta" id="titleMeta"></div>
 
@@ -110,7 +110,7 @@ window.MK_BUILD = '1.3.1';
     <div class="tt-press" id="ttPress">
       <div class="press-bar" id="pressBar">게임하기</div>
       <div class="press-orb" id="pressOrb"><i class="sp" data-sp="magic0"></i></div>
-      <div class="press-logo"><img src="assets/ui/logo.png?v=1.3.1" alt=""></div>
+      <div class="press-logo"><img src="assets/ui/logo.png?v=1.3.2" alt=""></div>
       <div class="press-flash" id="pressFlash"></div>
     </div>
   </section>
@@ -294,7 +294,7 @@ window.MK_BUILD = '1.3.1';
     <div class="b-skillbar hide" id="battleSub"></div>
 
     <div class="b-entry hide" id="bEntry">
-      <img class="entry-logo" src="assets/ui/logo.png?v=1.3.1" alt="BATTLE MONSTER">
+      <img class="entry-logo" src="assets/ui/logo.png?v=1.3.2" alt="BATTLE MONSTER">
       <div class="entry-load"><canvas id="entryHero" width="64" height="64"></canvas><span>LOADING . . .</span></div>
     </div>
 
@@ -344,9 +344,9 @@ window.MK_BUILD = '1.3.1';
   <canvas id="touchFx" class="touch-fx"></canvas>
 </div>
 
-<script src="js/data.v110.js?v=1.3.1"></script>
-<script src="js/data.items.v120.js?v=1.3.1"></script>
-<script src="js/engine.v130.js?v=1.3.1"></script>
-<script src="js/ui.v130.js?v=1.3.1"></script>
+<script src="js/data.v110.js?v=1.3.2"></script>
+<script src="js/data.items.v120.js?v=1.3.2"></script>
+<script src="js/engine.v130.js?v=1.3.2"></script>
+<script src="js/ui.v130.js?v=1.3.2"></script>
 </body>
 </html>

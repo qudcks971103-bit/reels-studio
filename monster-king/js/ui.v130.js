@@ -1,5 +1,5 @@
 /* =========================================================================
-   몬스터 포획왕 V1.3.1 — 원작 5대 창 UI (STATUS · ITEM/NET · PARTY · 몬스터 관리소 · 배틀)
+   몬스터 포획왕 V1.3.2 — 원작 5대 창 UI (STATUS · ITEM/NET · PARTY · 몬스터 관리소 · 배틀)
    사용자가 보낸 원작 iOS 캡처 5장 + 6번째 동영상 분석을 그대로 옮긴 모듈.
    · 6탭 창: STATUS / ITEM / PARTY / QUEST / NET / OPTION (원작 ui.webp 탭)
    · 아이템·몬스터볼 아이콘: APK ui_item.fbm · ui.uiart 원본 타일
@@ -15,7 +15,7 @@
   const ELK = ['water', 'fire', 'wood', 'wind'];
   const ELTINT = { water: '#4fb8f0', fire: '#ff6a4a', wood: '#57c86a', wind: '#ffd75e', light: '#fff1a8', dark: '#b06cff', earth: '#c9a86a' };
   const TABS = [['status', 'STATUS'], ['item', 'ITEM'], ['party', 'PARTY'], ['quest', 'QUEST'], ['net', 'NET'], ['option', 'OPTION']];
-  const BALL_VER = '1.3.1';
+  const BALL_VER = '1.3.2';
 
   const UI_IMG = new Image();
   UI_IMG.src = 'assets/ui/ui.webp?v=' + BALL_VER;
@@ -702,7 +702,7 @@
         setTimeout(() => { A.Audio2.play('title'); A.switchScreen('title'); }, 200);
       }));
       wrap.appendChild(box);
-      const info = el('<div class="it-desc" style="min-height:40px"><div class="t1">[ <b>몬스터 포획왕 V1.3.1</b> ]</div><div class="t2 off">APK 배틀몬스터 리부트 UI 복원 · 개인 감상용</div></div>');
+      const info = el('<div class="it-desc" style="min-height:40px"><div class="t1">[ <b>몬스터 포획왕 V1.3.2</b> ]</div><div class="t2 off">APK 배틀몬스터 리부트 UI 복원 · 개인 감상용</div></div>');
       wrap.appendChild(info);
       body.appendChild(wrap);
     },
@@ -814,7 +814,7 @@
     open(mode, parent) {
       this.parent = parent;
       this.mode = mode || 'enhance';
-      this.page = 0; this.sel = 0; this.mat = null; this.a = null; this.b = null; this.busy = false; this.modeChosen = false; this.banner = null;
+      this.page = 0; this.sel = 0; this.mat = null; this.a = null; this.b = null; this.busy = false; this.modeChosen = false; this.banner = null; this.jewel = null;
       $('#mkMng').classList.add('on');
       this.render();
       narr(this.mode === 'combine' ? '두 마리를 골라 조합합니다' : '강화할 몬스터를 고르세요', true);
@@ -887,7 +887,11 @@
       if (this.mode === 'enhance') {
         html.push('<div class="mng-cost"><span>강화확률 <b id="mngRate">80%</b></span><span>강화비용 <b id="mngCost">G 100</b></span></div>');
       } else {
-        html.push('<div class="mng-cost"><span>조합률 <b id="mngRate">-</b></span><span>조합비용 <b>G 1,000</b></span></div>');
+        const jw = this.jewel && A.MIX_JEWEL[this.jewel] ? A.MIX_JEWEL[this.jewel] : null;
+        html.push('<div class="mng-cost"><span>조합률 <b id="mngRate">-</b></span><span>조합비용 <b>G 200</b></span>' +
+          '<span style="display:flex;align-items:center;gap:3px">조합석 <b id="mngJewel" style="color:' +
+          (jw ? '#ffd75e' : '#6d829a') + '">' + (jw ? jw.name : '(없음)') + '</b>' +
+          '<button data-j="pick" style="font-size:10px;padding:1px 6px;line-height:14px">선택</button></span></div>');
       }
       html.push('<div class="mng-foot"><button data-a="ok">OK</button><button data-a="back">BACK</button></div>');
       body.innerHTML = html.join('');
@@ -927,10 +931,16 @@
           if (this.busy) return;
           A.Audio2.sfx('select');
           if (this.mode === 'combine') {
-            if (this.a == null) this.a = idx;
-            else if (this.b == null && idx !== this.a) this.b = idx;
-            else { this.a = idx; this.b = null; }
-            this.sel = idx;
+            const gm = A.GRADE_ORDER.indexOf(mon.grade);
+            /* 원작 Mix_mKeyPressed — 갓(등급5)은 슬롯에 못 올리고, 두 재료 등급이 같아야 한다 */
+            if (gm === 5) { narr('갓 등급은 조합할 수 없습니다'); return; }
+            if (this.a == null) { this.a = idx; this.sel = idx; }
+            else if (idx === this.a) { this.a = null; this.sel = idx; }
+            else if (this.b == null) {
+              const ga = A.GRADE_ORDER.indexOf(A.monOf(list[this.a].no).grade);
+              if (ga !== gm) { narr('동일한 등급만 조합 가능합니다'); return; }
+              this.b = idx; this.sel = idx;
+            } else { this.a = idx; this.b = null; this.sel = idx; }
           } else this.sel = idx;
           this.render();
         };
@@ -982,13 +992,19 @@
         if (A1 && B1) row.appendChild(el('<span style="color:#ffd75e;font-size:11px">+</span>'));
         if (B1) row.appendChild(el('<span style="font-size:11px;color:#9fd0ff">' + A.monName(B1) + ' <b style="color:#9fc4e8;font-weight:400">Lv.' + B1.lv + '</b></span>'));
         info.appendChild(row);
-        const r = (A1 && B1) ? A.Panels.mixResult(A1, B1) : null;
-        if (r) {
-          const rr = el('<div style="display:flex;align-items:center;gap:5px;margin-top:2px"></div>');
-          rr.appendChild(A.monCanvas(r.no, false, 40, 0, 0));
-          rr.appendChild(el('<div><div style="font-size:11px;color:#ffe6a8">' + r.name + '</div>' +
-            '<div style="font-size:10px;color:' + GC[r.grade] + '">' + r.gradeKr + ' · ' + K[r.element] + '</div></div>'));
-          info.appendChild(rr);
+        const same = A1 && B1 && A.monOf(A1.no).grade === A.monOf(B1.no).grade;
+        if (A1 && B1 && !same) info.appendChild(el('<div style="font-size:10px;color:#ff9b8a">동일한 등급만 조합 가능합니다</div>'));
+        if (same) {
+          [['성공', true], ['실패', false]].forEach(([tag, ok]) => {
+            const r = A.Panels.mixResult(A1, B1, ok);
+            if (!r) return;
+            const rr = el('<div style="display:flex;align-items:center;gap:5px;margin-top:2px"></div>');
+            rr.appendChild(A.monCanvas(r.no, false, 34, 0, 0));
+            rr.appendChild(el('<div><div style="font-size:10px;color:#9fc4e8">' + tag + ' 시</div>' +
+              '<div style="font-size:11px;color:#ffe6a8">' + r.name + '</div>' +
+              '<div style="font-size:10px;color:' + GC[r.grade] + '">' + r.gradeKr + ' · ' + K[r.element] + '</div></div>'));
+            info.appendChild(rr);
+          });
         }
         info.appendChild(el('<div class="mng-stat"><b>조합</b><span>' + (A1 ? '1/2' : '0/2') + ' → ' + (B1 ? '2/2' : '1/2') + '</span></div>'));
       }
@@ -1026,9 +1042,9 @@
           const c = body.querySelector('#mngCost'); if (c) c.textContent = 'G ' + (100 + (m ? (m.plus || 0) * 20 : 0));
         } else {
           const A1 = this.a != null ? list[this.a] : null, B1 = this.b != null ? list[this.b] : null;
-          if (A1 && B1) {
-            const ga = A.GRADE_ORDER.indexOf(A.monOf(A1.no).grade), gb = A.GRADE_ORDER.indexOf(A.monOf(B1.no).grade);
-            rate.textContent = A.clamp(80 - Math.abs(ga - gb) * 12 + Math.min(ga, gb) * 3, 35, 95) + '%';
+          if (A1 && B1 && A.monOf(A1.no).grade === A.monOf(B1.no).grade) {
+            const ga = A.GRADE_ORDER.indexOf(A.monOf(A1.no).grade);
+            rate.textContent = (ga === 5 ? '조합불가' : A.mixChancePct(ga, this.jewel) + '%');
           } else rate.textContent = '-';
         }
       }
@@ -1036,6 +1052,8 @@
       const foot = body.querySelector('.mng-foot');
       foot.querySelector('[data-a="ok"]').onclick = () => this.ok();
       foot.querySelector('[data-a="back"]').onclick = () => this.back();
+      const jbtn = body.querySelector('.mng-cost [data-j="pick"]');
+      if (jbtn) jbtn.onclick = () => { if (this.busy) return; this.jewelPick(); };
     },
 
     /* 강화: OK → [강화를 선택 / 강화하기] 작은 판 (동영상 4:40 초) */
@@ -1098,7 +1116,7 @@
       const banner = document.querySelector('#mngBanner');
       if (banner) { banner.className = 'mng-banner'; banner.textContent = '몬스터 강화중...'; }
       if (circle) { circle.classList.remove('burst'); void circle.offsetWidth; circle.classList.add('burst'); circle.querySelector('.ring').style.animationDuration = '0.5s'; }
-      A.Audio2.sfx('magic');
+      A.Audio2.sfx('catch');
       const ok = Math.random() * 100 < rate;
       setTimeout(() => {
         if (ok) {
@@ -1122,24 +1140,58 @@
       }, 1250);
     },
 
+    /* 조합석(행운의보석·신의보석) 선택 — 원작 Mix_SetJewel */
+    jewelPick() {
+      const s = S();
+      const body = document.querySelector('#mkMng .mng-body');
+      if (body.querySelector('.mng-pick')) return;
+      const panel = el('<div class="mng-pick on"></div>');
+      panel.appendChild(el('<div class="hd">조합석을 고르세요</div>'));
+      const row = el('<div class="row"></div>');
+      const none = el('<button>사용 안 함</button>');
+      none.onclick = () => { this.jewel = null; Audio2select(); panel.remove(); this.render(); };
+      row.appendChild(none);
+      Object.keys(A.MIX_JEWEL).forEach((k) => {
+        const j = A.MIX_JEWEL[k];
+        const own = s.items[k] || 0;
+        const b = el('<button' + (own ? '' : ' disabled') + '>' + j.name + ' ×' + (j.mul / 100) + ' (' + own + ')</button>');
+        if (own) b.onclick = () => { this.jewel = k; Audio2select(); panel.remove(); this.render(); };
+        row.appendChild(b);
+      });
+      panel.appendChild(row);
+      const c = el('<button style="margin-top:3px">닫기</button>');
+      c.onclick = () => panel.remove();
+      panel.appendChild(c);
+      body.appendChild(panel);
+      Audio2select();
+    },
+
     doCombine() {
       const list = all();
       if (this.a == null || this.b == null) { narr('두 마리를 골라 주세요'); return; }
+      if (this.a === this.b) { narr('서로 다른 몬스터를 골라 주세요'); return; }
       const s = S();
-      if (s.gold < 1000) { narr('골드가 부족합니다 (1,000 G)'); return; }
       const A1 = list[this.a], B1 = list[this.b];
-      if (!A1 || !B1 || A1 === B1) { narr('서로 다른 몬스터를 골라 주세요'); return; }
-      const ga = A.GRADE_ORDER.indexOf(A.monOf(A1.no).grade), gb = A.GRADE_ORDER.indexOf(A.monOf(B1.no).grade);
-      const rate = A.clamp(80 - Math.abs(ga - gb) * 12 + Math.min(ga, gb) * 3, 35, 95);
-      const pre = A.Panels.mixResult(A1, B1);
-      s.gold -= 1000;
+      if (!A1 || !B1) { narr('두 마리를 골라 주세요'); return; }
+      const gram = A.GRADE_ORDER.indexOf(A.monOf(A1.no).grade), grbm = A.GRADE_ORDER.indexOf(A.monOf(B1.no).grade);
+      /* 원작: 두 재료 등급이 같아야 하고, 갓(등급5)은 조합 불가 */
+      if (gram !== grbm) { narr('동일한 등급만 조합 가능합니다'); return; }
+      if (gram === 5) { narr('갓 등급은 조합할 수 없습니다'); return; }
+      if (s.gold < A.MIX_COST) { narr('골드가 부족합니다 · G ' + fmt(A.MIX_COST) + ' 필요'); return; }
+      const jewel = this.jewel;
+      const pct = A.mixChancePct(gram, jewel);
+      s.gold -= A.MIX_COST;
+      if (jewel && (s.items[jewel] || 0) > 0) s.items[jewel] = (s.items[jewel] || 0) - 1;
+      this.jewel = null;
+      const resNo = A.mixResultNo(A1.no, B1.no, true);
+      const failNo = A.mixResultNo(A1.no, B1.no, false);
       this.busy = true;
       const circle = document.querySelector('#mkMng .mng-circle');
       const banner = document.querySelector('#mngBanner');
       if (banner) { banner.className = 'mng-banner'; banner.textContent = '몬스터 조합중...'; }
       if (circle) { circle.classList.remove('burst'); void circle.offsetWidth; circle.classList.add('burst'); }
-      A.Audio2.sfx('magic');
-      const ok = Math.random() * 100 < rate;
+      A.Audio2.sfx('catch');
+      const ok = Math.random() * 100 < pct;
       const rm = (mm) => {
         const pi = s.party.indexOf(mm);
         if (pi >= 0) s.party.splice(pi, 1);
@@ -1149,24 +1201,19 @@
         rm(A1); rm(B1);
         if (!s.party.length && s.box.length) s.party.push(s.box.shift());
         if (!s.party.length) s.party.push({ no: 1, lv: 1, hp: A.maxHp({ no: 1, lv: 1 }), exp: 0 });
-        if (ok) {
-          const res = pre || A.pick(A.MON);
-          const lv = Math.max(1, Math.round((A1.lv + B1.lv) / 2) + 1);
-          const nm = { no: res.no, lv, hp: 0, exp: 0, plus: Math.max(A1.plus || 0, B1.plus || 0), nick: A.nickname(res.no) };
-          nm.hp = A.maxHp(nm);
-          s.box.push(nm);
-          A.markDex(res.no, true);
-          const stt = stat(); stt.combine = (stt.combine || 0) + 1;
-          this.banner = { mode: 'combine', txt: '몬스터 조합 성공', cls: 'ok' };
-          if (banner) { banner.className = 'mng-banner ok'; banner.textContent = '몬스터 조합 성공'; }
-          A.Audio2.sfx('levelup');
-          narr(res.name + ' 탄생! · ' + res.gradeKr + ' · ' + K[res.element]);
-        } else {
-          this.banner = { mode: 'combine', txt: '몬스터 조합 실패', cls: 'fail' };
-          if (banner) { banner.className = 'mng-banner fail'; banner.textContent = '몬스터 조합 실패'; }
-          A.Audio2.sfx('flee');
-          narr('조합에 실패했습니다... 두 마리가 사라졌습니다');
-        }
+        /* 성공·실패 모두 결과 몬스터가 나온다 (실패 = 한 등급 아래) */
+        const res = A.monOf((ok ? resNo : failNo) || A1.no);
+        const lv = Math.max(1, Math.floor((A1.lv + B1.lv) / 2));
+        const nm = { no: res.no, lv, hp: 0, exp: 0, plus: Math.max(A1.plus || 0, B1.plus || 0), nick: A.nickname(res.no) };
+        nm.hp = A.maxHp(nm);
+        s.box.push(nm);
+        A.markDex(res.no, true);
+        const stt = stat(); stt.combine = (stt.combine || 0) + 1;
+        const txt = ok ? '상급 몬스터 조합 완료' : '하급 몬스터 조합 완료';
+        this.banner = { mode: 'combine', txt: txt, cls: ok ? 'ok' : 'fail' };
+        if (banner) { banner.className = 'mng-banner ' + (ok ? 'ok' : 'fail'); banner.textContent = txt; }
+        if (ok) A.Audio2.sfx('levelup'); else A.Audio2.sfx('flee');
+        narr(txt + ' · ' + res.name + ' Lv.' + lv + ' · ' + res.gradeKr + ' · ' + K[res.element]);
         this.busy = false;
         this.a = null; this.b = null; this.sel = 0;
         A.save(); A.UI.hud();
