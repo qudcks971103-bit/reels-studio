@@ -6,6 +6,8 @@
 (function () {
 const MK = window.MK;
 const MKD = window.MKD || {};
+/* V1.2.4 — 필드 몬스터 그림 깨짐(옆모습 슬롯) 수정 · NPC 이름/스프라이트/초상화를 원작 npc.nm 기준으로 통일
+   · 전투 진영 원작대로 되돌림(적 왼쪽 / 아군 오른쪽) · 대화 화자 ID 정정 · 빛속성 신급 1회 지급 */
 /* V1.2.2 — 몬스터 그래픽을 '번호(no)'가 아니라 '고유 ID'로 연결, 포획/파티 편성 분리, 전투 UI 재배치 */
 /* V1.2.1 — 화면별 타일셋 목록 대응(지도 타일 깨짐 수정). 위: V1.2.0 — 원작 APK item_basic.dat / item_food.dat 에서 뽑은 아이템 카탈로그 + ui_item.fbm 아이콘 */
 const MKI = window.MKI || { items: [], icons: {} };
@@ -60,8 +62,86 @@ function drawNoArt(g, size, x, y, w, h) {
 }
 const SAVE_KEY = 'mk_save_v2';
 
+/* ---------------------------------------------------------- 무대(Stage) 스케일러 (V1.2.5)
+   원작은 854×414 가로 게임이다. 게임 화면(#app)을 854×414 로 고정하고
+   뷰포트(안전영역 제외)에 맞춰 통째로 확대/축소한다.
+     · 가로로 열면: 화면 가운데에 비율 그대로 맞춘다(남는 곳은 레터박스)
+     · 세로로 열면: 무대를 90° 돌려 화면을 채우고 '가로로 돌려 주세요' 안내를 띄운다
+   이렇게 하면 390×844·667×375·844×390·1280×800 어디서도 UI 비율이 같다. */
+const Stage = {
+  W: 854, H: 414, scale: 1, rot: 0,
+  _probe: null,
+  insets() {
+    if (!this._probe) {
+      const d = document.createElement('div');
+      d.setAttribute('aria-hidden', 'true');
+      d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+        'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      document.body.appendChild(d);
+      this._probe = d;
+    }
+    const cs = getComputedStyle(this._probe);
+    return [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingRight) || 0,
+      parseFloat(cs.paddingBottom) || 0, parseFloat(cs.paddingLeft) || 0];
+  },
+  fit() {
+    const app = $('#app');
+    if (!app) return;
+    const vw = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 854);
+    const vh = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 414);
+    const [st, sr, sb, sl] = this.insets();
+    const aw = Math.max(1, vw - sl - sr), ah = Math.max(1, vh - st - sb);
+    const portrait = vh > vw * 1.02;
+    let s, tx, ty;
+    if (!portrait) {
+      /* 가로: 854×414 를 가능한 크게, 가운데 정렬 */
+      s = Math.min(aw / this.W, ah / this.H);
+      tx = sl + (aw - this.W * s) / 2;
+      ty = st + (ah - this.H * s) / 2;
+      this.rot = 0;
+    } else {
+      /* 세로: 90° 회전 → 회전 후 폭 = 414s, 높이 = 854s */
+      s = Math.min(aw / this.H, ah / this.W);
+      tx = sl + (aw + this.H * s) / 2;
+      ty = st + (ah - this.W * s) / 2;
+      this.rot = 90;
+    }
+    this.scale = s;
+    const t = this.rot ? `translate(${tx}px,${ty}px) rotate(90deg) scale(${s})`
+      : `translate(${tx}px,${ty}px) scale(${s})`;
+    if (app.style.transform !== t) app.style.transform = t;
+    document.documentElement.classList.toggle('portrait', portrait);
+    /* 세로일 때만 회전 안내 — 잠시 보였다가 사라진다 */
+    const hint = $('#rotHint');
+    if (hint) {
+      if (portrait) {
+        hint.classList.remove('off');
+        clearTimeout(this._ht);
+        this._ht = setTimeout(() => hint.classList.add('off'), 4200);
+      } else hint.classList.add('off');
+    }
+  },
+  /* 뷰포트 좌표(px) → 무대 좌표(px) — 데미지 숫자·이펙트 위치 계산용 */
+  pt(clientX, clientY) {
+    const app = $('#app').getBoundingClientRect();
+    const s = this.scale || 1;
+    if (this.rot) return { x: (clientY - app.top) / s, y: (app.right - clientX) / s };
+    return { x: (clientX - app.left) / s, y: (clientY - app.top) / s };
+  },
+  rect(r) {
+    const a = this.pt(r.left, r.top), b = this.pt(r.right, r.bottom);
+    return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+  },
+  init() {
+    this.fit();
+    window.addEventListener('resize', () => this.fit());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.fit(), 220));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.fit());
+  },
+};
+
 /* ---------------------------------------------------------- assets */
-const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null };
+const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null };
 function loadImg(src) {
   return new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 }
@@ -69,6 +149,8 @@ const READY = (async () => {
   const jobs = [loadImg('assets/atlas/monsters.webp'), loadImg('assets/ui/ui.webp'), loadImg('assets/ui/emo.webp'), loadImg('assets/ui/touch.webp'), loadImg(MKI.iconSheet || 'assets/ui/items.webp')];
   const tileJobs = Object.keys(MKD.tiles || {}).map((g) => loadImg(MKD.tiles[g].img).then((im) => { IMG.tiles[g] = im; }));
   const btJobs = ['field', 'temple', 'cave', 'desert', 'air'].map((k) => loadImg('assets/bg/bt_' + k + '.webp').then((im) => { IMG.bt[k] = im; }));
+  /* V1.2.5 — 원작 .ani 로 다시 조립한 가로용 전투 배경(404×196, 화면비 2.06) */
+  const bxJobs = ['field', 'temple', 'cave', 'desert', 'air'].map((k) => loadImg('assets/bg/bx_' + k + '.webp').then((im) => { IMG.bx[k] = im; }));
   const bgJobs = [];
   for (let ch = 1; ch <= 6; ch++) {
     bgJobs.push(loadImg('assets/bg/ch' + ch + '.webp').then((im) => { IMG.bg[ch] = im; }));
@@ -76,7 +158,7 @@ const READY = (async () => {
   }
   const [m, ui, emo, touch, itm] = await Promise.all(jobs);
   IMG.mon = m; IMG.art = m; IMG.ui = ui; IMG.emo = emo; IMG.touch = touch; IMG.itm = itm;   // 몬스터·주인공·초상화·아이콘 + 이모션 + 터치 이펙트
-  await Promise.all(tileJobs.concat(bgJobs, btJobs));
+  await Promise.all(tileJobs.concat(bgJobs, btJobs, bxJobs));
 })();
 
 /* ---------------------------------------------------------- helpers */
@@ -283,6 +365,31 @@ function load() {
     try { console.warn('[monster-king] 세이브 읽기 실패 — 원본 백업:', e && e.message); } catch (e3) { }
     return false;
   }
+}
+
+/* ---------------------------------------------------------- V1.2.4 선물
+   빛속성 신급 몬스터 1마리를 보관함(box)에 한 번만 지급한다.
+   · data.v110.js 에서 element==='light' && grade==='god' 인 몬스터는 두 마리 —
+     66 호라이(피트큐어/아군 전체 회복), 109 가브리엘(스킬라이즈/아군 스킬공격 상승).
+     그중 대표로 66 호라이를 준다.
+   · 파티에는 넣지 않는다(보관함에만) — 파티는 사용자가 직접 편성한다.
+   · localStorage['mk_gift_light_god_v124'] 플래그로 중복 지급을 막고,
+     기존 세이브는 건드리지 않고 box 배열 뒤에 한 마리만 더한다. */
+const GIFT_LIGHT_GOD_KEY = 'mk_gift_light_god_v124';
+const GIFT_LIGHT_GOD_NO = 66;               /* 호라이 — 빛속성 · 신급 */
+function grantLightGodGift() {
+  try { if (localStorage.getItem(GIFT_LIGHT_GOD_KEY)) return null; } catch (e) { }
+  const no = GIFT_LIGHT_GOD_NO;
+  if (!S || !Array.isArray(S.box)) return null;
+  if (!S.box.some((m) => m && m.no === no)) {
+    const m = { no, lv: 5, exp: 0, plus: 0, sp: SP_MAX, st: {}, gift: 'light_god_v124' };
+    m.hp = maxHp(m);
+    S.box.push(m);
+  }
+  try { markDex(no, true); } catch (e) { }
+  save();
+  try { localStorage.setItem(GIFT_LIGHT_GOD_KEY, '1'); } catch (e) { }
+  return monOf(no);
 }
 
 /* ---------------------------------------------------------- monster stats */
@@ -896,9 +1003,10 @@ const Field = {
     const defs = NPCS[S.area] || [];
     const m = this.area();
     this.npcs = defs.map((d) => {
+      const base = makeNpc(d);
       const VWn = vwOf(m);
-      const tx = clamp(Math.round((d.fx || 0.5) * VWn), 2, VWn - 3);
-      const ty = clamp(Math.round((d.fy || 0.5) * m.h), 2, m.h - 3);
+      const tx = clamp(Math.round((base.fx || 0.5) * VWn), 2, VWn - 3);
+      const ty = clamp(Math.round((base.fy || 0.5) * m.h), 2, m.h - 3);
       let x = tx, y = ty;
       if (this.blocked(x, y)) {
         outer: for (let r = 1; r < 10; r++) {
@@ -907,7 +1015,7 @@ const Field = {
           }
         }
       }
-      return Object.assign({}, d, { x, y, t: rnd(100) });
+      return Object.assign({}, base, { x, y, t: rnd(100) });
     });
   },
 
@@ -1045,16 +1153,19 @@ const Field = {
     }
   },
 
-  /* 몬스터 방향별 스프라이트 (V1.2.2)
-     APK m_f 슬롯 = 0 정면 / 1 뒷면(위에서 본 모습) / 2 옆모습(왼쪽을 봄).
-     필드에서 걷는 방향에 맞춰 골라 쓰고, 오른쪽으로 갈 때만 좌우를 뒤집는다. */
+  /* 몬스터 필드 스프라이트 (V1.2.4)
+     원작 APK m_f .ani 슬롯은 '정면(0) / 위에서 본 모습(1) / 옆모습(2)' 인데,
+     슬롯2(옆모습)는 일부 몬스터(예: 8 카카계열·49·50·51)에서 몸통 파츠가 빠진 채 저장돼 있어
+     그대로 그리면 오른쪽이 잘린 그림이 나온다 — 사용자가 본 깨진 그림의 원인.
+     원작 필드(영상 속 실제 필드)도 몬스터를 정면·뒷모습으로만 보여 주므로
+     위로 걸을 때만 슬롯1(뒷모습), 나머지는 슬롯0(정면)을 쓴다. 그림이 항상 온전하다. */
   monFieldFrame(no, dir, fi) {
     const rec = sprFront(no);
     if (!rec) return null;
-    const si = (dir === 'up') ? 1 : (dir === 'left' || dir === 'right') ? 2 : 0;
-    const sl = rec.slots[si] || rec.slots[0];
+    const back = (dir === 'up') && rec.slots[1] && rec.slots[1].f && rec.slots[1].f.length;
+    const sl = back ? rec.slots[1] : (rec.slots[0] || rec.slots.find(Boolean));
     if (!sl || !sl.f.length) return null;
-    return { f: sl.f[fi % sl.f.length], flip: dir === 'right' };
+    return { f: sl.f[fi % sl.f.length], flip: false };
   },
 
   /* 방향별 스프라이트: 0=아래(앞), 1=위(뒤), 2=왼쪽(오른쪽은 좌우반전) */
@@ -1131,12 +1242,21 @@ const Field = {
     for (const a of actors) {
       if (a.npc) {
         const n = a.npc;
-        const rec = AT.npc[n.sprite] || AT.npc[0];
-        const h = 26, w = rec ? Math.round(rec.w * h / rec.h) : 20;
+        /* V1.2.4 — 수호자는 NPC 그림이 아니라 그 지역 수호자 '몬스터' 그림으로 세운다 */
+        let rec = AT.npc[n.sprite] || null, ffMon = null;
+        if (n.mon) ffMon = this.monFieldFrame(n.mon, 'down', Math.floor(this.t / 220));
+        const h = n.mon ? 30 : 26, w = rec ? Math.round(rec.w * h / rec.h) : 20;
         const px = n.x * 16 + 8 + ox, py = n.y * 16 + oy;
         c.fillStyle = 'rgba(0,0,0,.35)';
-        c.beginPath(); c.ellipse(px, py + 3, 9, 4, 0, 0, 6.3); c.fill();
-        if (rec) drawArt(c, rec.rect, px - w / 2, py - h + 2, w, h);
+        c.beginPath(); c.ellipse(px, py + 3, n.mon ? 11 : 9, 4, 0, 0, 6.3); c.fill();
+        if (ffMon) {
+          const fr = ffMon.f;
+          const mh = 30, mw = Math.round(fr[2] * mh / fr[3]);
+          c.drawImage(IMG.mon, fr[0], fr[1], fr[2], fr[3], px - mw / 2, py - mh + 2, mw, mh);
+        } else if (rec || !n.mon) {
+          if (rec) drawArt(c, rec.rect, px - w / 2, py - h + 2, w, h);
+          else drawNoArt(c, 20, px - 10, py - 26, 20, 26);
+        }
         if (this.near === n) drawEmo(c, 'ex', px, py - h - 1, 1.05, 0.95 * (0.7 + 0.3 * Math.sin(this.t / 180)));
       } else if (a.roam) {
         const r = a.roam;
@@ -1208,16 +1328,18 @@ function speaker(spk) { return NPCN[spk] || ''; }
 function storyOf(key) {
   const raw = ST[key] || [];
   if (!raw.length) return [];
-  const who = (spk) => (spk === 0 ? '루엔' : (NPCN[spk] || ''));
-  /* .cht 페이지 = [u16 초상화ID][u8 스피커][u8 면][u8 플래그][u16 예약][u16 길이][텍스트]
-     이름과 초상화는 스피커 번호로 고른다(fc<번호>.fbm = 그 인물 초상화).
-     초상화가 없는 인물은 그림 없이 이름만 띄운다. */
+  /* .cht 페이지 레코드 (원작 파일 실측)
+       u16 화자ID | u8 상대ID | u8 면 | u8 플래그 | u16 예약 | u16 길이 | 텍스트
+     V1.2.4 — 화자 ID 는 앞의 u16 이다. V1.2.2 까지는 뒤의 u8(대화 상대)을 화자로 써서
+     두 사람이 주고받는 장면마다 이름과 초상화가 서로 바뀌었다 (원작 evt0001: u16=2 레아 '루디님?').
+     화자 ID 로 이름(NPCN)과 초상화(fc<ID>)를 함께 고르므로 둘이 어긋날 수 없다. */
   const mk = (i, pause) => {
     const rec = raw[i];
-    const spk = rec.length > 2 ? rec[1] : rec[0];
+    const spk = rec.length > 2 ? rec[0] : 0;
     const text = rec.length > 2 ? rec[2] : rec[1];
+    const nm = (typeof spk === 'number' && spk >= 0 && spk < NPCN.length) ? (NPCN[spk] || '') : '';
     const portrait = (AT.portrait && AT.portrait[spk] != null) ? spk : null;
-    return { who: who(spk), text, portrait, side: (spk === 0 || spk === 1) ? 'left' : 'right', pause: pause || 0 };
+    return { who: nm, text, portrait, side: spk === 0 ? 'left' : 'right', pause: pause || 0 };
   };
   const ev = EVT[key];
   const g = (ev && ev.g) ? ev.g.slice() : null;
@@ -1250,61 +1372,104 @@ function storyScene(keys, done) {
   if (!q.length) { done && done(); return; }
   Dlg.open(q, done);
 }
-/* NPC 이름과 일치하는 원작 npc####.cht 대사 */
-function npcScript(name) {
-  if (!name) return null;
-  for (let i = 25; i <= 51; i++) {
-    const nm = NPCN[i];
-    if (nm && (name.indexOf(nm) >= 0 || nm.indexOf(name) >= 0)) {
-      const k = 'npc' + String(i).padStart(4, '0');
-      if (NPCHT[k] && NPCHT[k].length) return NPCHT[k].map((l) => ({ who: name, portrait: (AT.portrait && AT.portrait[l.length > 2 ? l[1] : l[0]] != null) ? (l.length > 2 ? l[1] : l[0]) : null, side: 'right', text: l.length > 2 ? l[2] : l[1] }));
-    }
-  }
-  return null;
+/* 원작 npc####.cht 대사 — NPC 번호(ID)로 바로 찾는다 (예전에는 이름 문자열로 찾아 오매칭됐다) */
+function npcScript(n) {
+  const id = (n && typeof n === 'object') ? n.nid : n;
+  if (id == null) return null;
+  const k = 'npc' + String(id).padStart(4, '0');
+  const lines = NPCHT[k];
+  if (!lines || !lines.length) return null;
+  return lines.map((l) => ({
+    who: (NPCN[l[0]] || ''),
+    portrait: (AT.portrait && AT.portrait[l[0]] != null) ? l[0] : null,
+    side: 'right', text: l[2],
+  }));
 }
 
+/* ---------------------------------------------------------- 원작 NPC (V1.2.4)
+   근거 — APK assets/npc.nm : 52레코드 × 21바이트
+     [0] 플래그 | [1..14] 이름(EUC-KR) | [17] 필드 스프라이트 n_f_XX | [18] 스프라이트 변형 | [19] 상점/기능 코드
+   · 필드 그림 = n_f_<17>.fbm → 아틀라스 atlas.npc[17]
+   · 초상화   = fc<ID>.fbm   → 아틀라스 atlas.portrait[ID]  (fc00~06·08·09·46~49 = 13명만 있음)
+   · 이름     = npc.nm 의 이름  (MKD.npcs = data.v110.js 에 이미 들어 있음)
+   V1.2.2 까지는 이름·스프라이트·초상화를 손으로 따로 적어 두어서
+   '상인 벨라'가 파란 몬스터 그림 + 붉은 머리 남자 초상화, '마을 아이'가 로브 마법사 + 핑크머리 초상화로 나왔다.
+   이제 세 값 모두 NPC 번호 하나에서 나오므로 서로 어긋날 수 없다. */
+const NPC_SPR = {
+  0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10, 11: 11,
+  12: 2, 13: 13, 14: 14, 15: 15, 16: 16, 17: 16, 18: 13, 19: 13, 20: 20, 21: 7,
+  22: 20, 23: 23, 24: 11, 25: 15, 26: 7, 27: 27, 28: 28, 29: 23, 30: 30, 31: 15,
+  32: 32, 33: 27, 34: 10, 35: 20, 36: 36, 37: 37, 38: 7, 39: 27, 40: 36, 41: 30,
+  42: 10, 43: 32, 44: 28, 45: 15, 46: 46, 47: 47, 48: 48, 49: 49, 50: 14, 51: 14,
+};
+function npcInfo(nid) {
+  const sp = NPC_SPR[nid] != null ? NPC_SPR[nid] : nid;
+  return {
+    nid,
+    name: NPCN[nid] || '',
+    sprite: AT.npc[sp] ? sp : null,
+    portrait: (AT.portrait && AT.portrait[nid] != null) ? nid : null,
+  };
+}
+/* 지역별 배치 — 전부 원작 NPC 번호로만 적는다 (번호 → 이름·그림·초상화 자동).
+   role: chief(볼 지급) / shop(상점) / heal(회복) / hint(원작 잡담) / guardian(수호자 몬스터, chapters.guardian) */
 const NPCS = {
   0: [
-    { id: 'chief', name: '촌장 메이', sprite: 2, portrait: 2, fx: 0.5, fy: 0.35, role: 'chief' },
-    { id: 'kid', name: '마을 아이', sprite: 5, portrait: 3, fx: 0.31, fy: 0.55, role: 'hint' },
-    { id: 'shop', name: '상인 벨라', sprite: 8, portrait: 4, fx: 0.68, fy: 0.6, role: 'shop' },
+    { nid: 11, role: 'chief', fx: 0.5, fy: 0.35 },       /* 촌장 */
+    { nid: 47, role: 'shop', fx: 0.31, fy: 0.55 },       /* 아이템상인 */
+    { nid: 49, role: 'heal', fx: 0.68, fy: 0.6 },        /* 여관주인 — 몬스터 치료 */
+    { nid: 32, role: 'hint', fx: 0.22, fy: 0.78 },       /* 빌리 */
   ],
   1: [
-    { id: 'hint1', name: '길잡이 루디', sprite: 4, portrait: 1, fx: 0.45, fy: 0.5, role: 'hint' },
-    { id: 'heal', name: '치유사', sprite: 11, portrait: 47, fx: 0.7, fy: 0.4, role: 'heal' },
+    { nid: 38, role: 'hint', fx: 0.45, fy: 0.5 },        /* 로빈 */
+    { nid: 49, role: 'heal', fx: 0.7, fy: 0.4 },
   ],
   2: [
-    { id: 'guard1', name: '숲의 수호자', sprite: 14, portrait: 5, fx: 0.5, fy: 0.28, role: 'guardian' },
-    { id: 'shop2', name: '떠돌이 상인', sprite: 8, portrait: 4, fx: 0.66, fy: 0.66, role: 'shop' },
+    { nid: 0, role: 'guardian', fx: 0.5, fy: 0.28 },
+    { nid: 47, role: 'shop', fx: 0.66, fy: 0.66 },
   ],
-  4: [{ id: 'hint2', name: '지도 제작자', sprite: 7, portrait: 1, fx: 0.4, fy: 0.55, role: 'hint' }],
+  4: [{ nid: 41, role: 'hint', fx: 0.4, fy: 0.55 }],     /* 엠마 */
   5: [
-    { id: 'guard2', name: '버섯왕의 그림자', sprite: 16, portrait: 5, fx: 0.5, fy: 0.3, role: 'guardian' },
-    { id: 'heal2', name: '약초꾼', sprite: 11, portrait: 47, fx: 0.7, fy: 0.6, role: 'heal' },
+    { nid: 0, role: 'guardian', fx: 0.5, fy: 0.3 },
+    { nid: 49, role: 'heal', fx: 0.7, fy: 0.6 },
   ],
-  67: [{ id: 'desert', name: '사막 안내인', sprite: 3, portrait: 1, fx: 0.45, fy: 0.5, role: 'hint' }],
-  68: [{ id: 'shop3', name: '오아시스 상인', sprite: 8, portrait: 4, fx: 0.6, fy: 0.45, role: 'shop' }],
+  67: [{ nid: 43, role: 'hint', fx: 0.45, fy: 0.5 }],    /* 행크 — 여행자 */
+  68: [{ nid: 48, role: 'shop', fx: 0.6, fy: 0.45 }],    /* 장비상인 */
   69: [
-    { id: 'guard3', name: '안지오의 늑대', sprite: 15, portrait: 5, fx: 0.5, fy: 0.3, role: 'guardian' },
-    { id: 'heal3', name: '숲의 치유사', sprite: 11, portrait: 47, fx: 0.72, fy: 0.55, role: 'heal' },
+    { nid: 0, role: 'guardian', fx: 0.5, fy: 0.3 },
+    { nid: 49, role: 'heal', fx: 0.72, fy: 0.55 },
   ],
-  71: [{ id: 'lost', name: '길 잃은 여행자', sprite: 6, portrait: 1, fx: 0.4, fy: 0.6, role: 'hint' }],
-  74: [{ id: 'd1', name: '사막 상인', sprite: 8, portrait: 4, fx: 0.5, fy: 0.5, role: 'shop' }],
+  71: [{ nid: 35, role: 'hint', fx: 0.4, fy: 0.6 }],     /* 톰포드 */
+  74: [{ nid: 47, role: 'shop', fx: 0.5, fy: 0.5 }],
   76: [
-    { id: 'guard4', name: '늪의 주술사', sprite: 13, portrait: 5, fx: 0.5, fy: 0.28, role: 'guardian' },
-    { id: 'sw1', name: '습지지기', sprite: 4, portrait: 1, fx: 0.35, fy: 0.65, role: 'hint' },
+    { nid: 0, role: 'guardian', fx: 0.5, fy: 0.28 },
+    { nid: 29, role: 'hint', fx: 0.35, fy: 0.65 },       /* 미나 */
   ],
-  80: [{ id: 'r1', name: '카라반 장인', sprite: 8, portrait: 4, fx: 0.45, fy: 0.55, role: 'shop' }],
-  81: [{ id: 'r2', name: '유적 안내인', sprite: 7, portrait: 1, fx: 0.55, fy: 0.5, role: 'hint' }],
-  88: [{ id: 'r3', name: '숲의 파수꾼', sprite: 14, portrait: 47, fx: 0.4, fy: 0.45, role: 'heal' }],
-  89: [{ id: 'r4', name: '별을 보는 자', sprite: 6, portrait: 1, fx: 0.6, fy: 0.5, role: 'hint' }],
-  90: [{ id: 'guard5', name: '사막의 화신', sprite: 16, portrait: 5, fx: 0.5, fy: 0.3, role: 'guardian' }],
-  97: [{ id: 'i1', name: '표류한 선원', sprite: 3, portrait: 1, fx: 0.4, fy: 0.55, role: 'hint' }],
-  110: [{ id: 'i2', name: '섬의 상인', sprite: 8, portrait: 4, fx: 0.55, fy: 0.45, role: 'shop' }],
-  114: [{ id: 'i3', name: '폐허의 기록자', sprite: 7, portrait: 1, fx: 0.5, fy: 0.5, role: 'hint' }],
-  115: [{ id: 'i4', name: '마지막 등대지기', sprite: 4, portrait: 47, fx: 0.45, fy: 0.5, role: 'heal' }],
-  121: [{ id: 'guard6', name: '봉인의 여왕', sprite: 13, portrait: 9, fx: 0.5, fy: 0.28, role: 'guardian' }],
+  80: [{ nid: 48, role: 'shop', fx: 0.45, fy: 0.55 }],
+  81: [{ nid: 45, role: 'hint', fx: 0.55, fy: 0.5 }],    /* 루키 */
+  88: [{ nid: 49, role: 'heal', fx: 0.4, fy: 0.45 }],
+  89: [{ nid: 42, role: 'hint', fx: 0.6, fy: 0.5 }],     /* 민디 */
+  90: [{ nid: 0, role: 'guardian', fx: 0.5, fy: 0.3 }],
+  97: [{ nid: 33, role: 'hint', fx: 0.4, fy: 0.55 }],    /* 잭 */
+  110: [{ nid: 48, role: 'shop', fx: 0.55, fy: 0.45 }],
+  114: [{ nid: 26, role: 'hint', fx: 0.5, fy: 0.5 }],    /* 알렉스 */
+  115: [{ nid: 49, role: 'heal', fx: 0.45, fy: 0.5 }],
+  121: [{ nid: 0, role: 'guardian', fx: 0.5, fy: 0.28 }],
 };
+/* 배치된 NPC 하나를 완성한다 — 번호에서 이름·필드 그림·초상화를, 수호자면 그 지역 수호자 몬스터를 채운다 */
+function makeNpc(d) {
+  if (d.role === 'guardian') {
+    const ch = (MK.chapters || []).find((c) => c.guardian && c.guardian.area === S.area) ||
+      (MK.chapters || []).find((c) => c.id === S.ch && c.guardian);
+    const g = (ch && ch.guardian) || null;
+    return Object.assign({}, d, {
+      nid: null, id: 'guard' + S.area, name: g ? g.name : '수호자',
+      mon: g ? g.no : null, sprite: null, portrait: null,
+    });
+  }
+  const info = npcInfo(d.nid);
+  return Object.assign({}, d, { id: 'npc' + d.nid, name: info.name, sprite: info.sprite, portrait: info.portrait });
+}
 
 /* ---------------------------------------------------------- encounter tables */
 const ENC = {
@@ -1515,8 +1680,10 @@ const WorldMap = {
        지도가 창 밖으로 12px 삐져나와 가로 스크롤·잘림이 생기지 않는다. */
     const cs = getComputedStyle(this.host);
     const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-    const w = Math.max(180, (this.host.clientWidth || 340) - padX);
-    const h = Math.max(240, Math.min(420, Math.round(window.innerHeight * 0.42)));
+    const w = Math.max(180, (this.host.clientWidth || 640) - padX);
+    /* V1.2.5 — 가로 무대(414px) 기준 높이. 창(window)이 아니라 무대 높이에서 뽑는다 */
+    const hostH = (this.host.clientHeight || 320) - ((parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0));
+    const h = Math.max(150, Math.min(300, Math.round(hostH * 0.86)));
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     cv.style.width = w + 'px'; cv.style.height = h + 'px';
@@ -1865,197 +2032,73 @@ const Battle = {
     if (t === 3) return 'air';           // 해변(하늘 배경)
     return 'field';                      // 숲·습지·비공정
   },
-  /* 원작 배틀맵 합성 소스에서 '아래 장면'(전투가 벌어지는 공터/홀)만 잘라 쓴다.
-     [자르기 시작행, 끝행] — assets/bg/bt_*.webp 는 두 장면을 세로로 붙여 둔 합성본이라
-     위쪽 장면은 버리고 아래 장면만 전투 배경으로 쓴다. */
-  BG_CROP: { field: [128, 400], cave: [136, 372], temple: [154, 364], desert: [164, 386], air: [176, 378] },
-
-  /* 세로 화면용 전투 배경을 한 번만 합성해 캐시한다.
-     ① 위: 장면 위쪽 숲/천장 색에서 뽑은 광량 그라데이션 (검은 띠 없이 이어짐)
-     ② 가운데: 원작 장면(1:1 픽셀 유지, 폭이 넘치면 중앙 크롭)
-     ③ 아래: 장면 바닥색에서 이어지는 어두운 지면 — 지면 끝까지 발이 닿는다 */
-  composeBg(kind, vw, vh, bandTop, bandBot) {
-    const im = IMG.bt[kind];
-    if (!im) return null;
-    const cp = this.BG_CROP[kind] || this.BG_CROP.field;
-    const sy0 = cp[0], sy1 = Math.min(cp[1], im.height);
-    const sh = sy1 - sy0, sw = im.width;
-    /* V1.2.2 — 전투 무대(.b-stage) 높이에 맞춰 장면을 앉힌다.
-       화면 전체 높이 기준으로 고정하면 세로 화면에서 장면이 아래로 밀려 몬스터가 허공에 뜬다. */
-    const bt = (bandTop == null) ? vh * 0.14 : bandTop;
-    const bb = (bandBot == null) ? vh * 0.76 : bandBot;
-    const bandH = Math.max(140, bb - bt);
-    /* 원작 장면(640×272)을 화면 폭에 맞춘 배율로, 무대 '아래쪽'에 앉힌다.
-       위쪽은 장면 색에서 뽑은 하늘 그라데이션, 아래는 장면 바닥색이 이어지는 지면. */
-    const fitW = vw / sw;
-    /* 세로 화면에서는 폭에 맞추면 장면이 너무 납작해지므로, 높이 기준으로 확대하되 1.8배까지만 키운다 */
-    const scaleH = Math.min((bandH * 0.68) / sh, 1.8);
-    const sceneH = Math.round(Math.max(sh * fitW, sh * scaleH));
-    const sceneTop = Math.round(bb - sceneH);
-    const scale = sceneH / sh;
-    const dw = Math.round(sw * scale), dh = sceneH;
-    const cv = document.createElement('canvas');
-    cv.width = vw; cv.height = vh;
-    const c = cv.getContext('2d');
-    c.imageSmoothingEnabled = false;
-
-    /* 색 추출용 임시 캔버스 */
-    const tmp = document.createElement('canvas');
-    tmp.width = dw; tmp.height = dh;
-    const t = tmp.getContext('2d');
-    t.imageSmoothingEnabled = false;
-    t.drawImage(im, 0, sy0, sw, sh, 0, 0, dw, dh);
-    const pick = (x, y, w, h) => {
-      try {
-        const d = t.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data;
-        let r = 0, g = 0, b = 0, n = 0;
-        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
-        return [r / n, g / n, b / n];
-      } catch (e) { return [12, 16, 20]; }
-    };
-    /* 장면 위쪽 밝은 띠(광선) 색과 맨 윗줄 색 */
-    let hi = [20, 40, 60];
-    try {
-      const bh = Math.min(Math.round(dh * 0.30), 120);
-      const d = t.getImageData(0, Math.round(dh * 0.06), dw, bh).data;
-      const px = [];
-      for (let i = 0; i < d.length; i += 16) { px.push([d[i] + d[i + 1] + d[i + 2], d[i], d[i + 1], d[i + 2]]); }
-      px.sort((a, b) => a[0] - b[0]);
-      const top = px.slice(Math.max(0, px.length - Math.max(40, px.length >> 3)));
-      let r = 0, g = 0, b = 0;
-      top.forEach((q) => { r += q[1]; g += q[2]; b += q[3]; });
-      hi = [r / top.length, g / top.length, b / top.length];
-    } catch (e) { }
-    const topC = pick(0, 0, dw, 8);
-    const botC = pick(0, dh - 3, dw, 3);
-    const rgb = (a, k) => 'rgb(' + Math.round(a[0] * k) + ',' + Math.round(a[1] * k) + ',' + Math.round(a[2] * k) + ')';
-
-    /* ① 위쪽 하늘 */
-    const sky = c.createLinearGradient(0, 0, 0, sceneTop);
-    sky.addColorStop(0, rgb(hi, .16));
-    sky.addColorStop(.42, rgb(hi, .72));
-    sky.addColorStop(.85, rgb(topC, 1.1));
-    sky.addColorStop(1, rgb(topC, 1));
-    c.fillStyle = sky; c.fillRect(0, 0, vw, sceneTop + 2);
-
-    /* ② 원작 장면 (픽셀 1:1 유지, 넘치는 좌우는 중앙 크롭) */
-    c.drawImage(im, 0, sy0, sw, sh, Math.round((vw - dw) / 2), sceneTop, dw, dh);
-
-    /* ②-b 장면 윗변 이음새 지우기 — 하늘색을 살짝 덮어 톱니 경계를 감춘다 */
-    const seamH = Math.round(dh * 0.06);
-    const seam = c.createLinearGradient(0, sceneTop - 2, 0, sceneTop + seamH);
-    seam.addColorStop(0, rgb(topC, 1));
-    seam.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = seam;
-    c.globalAlpha = .5;
-    c.fillRect(0, sceneTop - 2, vw, seamH + 2);
-    c.globalAlpha = 1;
-
-    /* ③ 아래쪽 지면 — 장면 바닥색에서 화면 끝까지 */
-    const yb = sceneTop + dh;
-    if (yb < vh) {
-      const g2 = c.createLinearGradient(0, yb, 0, vh);
-      g2.addColorStop(0, rgb(botC, 1));
-      g2.addColorStop(.25, rgb(botC, .72));
-      g2.addColorStop(.65, rgb(botC, .36));
-      g2.addColorStop(1, rgb(botC, .14));
-      c.fillStyle = g2; c.fillRect(0, yb, vw, vh - yb);
-      /* 장면 하단 픽셀을 살짝 이어 붙여 경계를 지운다 */
-      c.globalAlpha = .5;
-      c.drawImage(im, 0, sy1 - 2, sw, 2, 0, yb - 1, dw, 4);
-      c.globalAlpha = 1;
-    }
-    /* ③-b 원작의 '빛줄기' 혼합 모드 — 장면 위에 가산 합성(lighter)으로 빛기둥을 얹는다.
-       숲·신전·하늘 배경에서만. (원작 배경의 광선 연출 복원) */
-    if (kind === 'field' || kind === 'temple' || kind === 'air') {
-      const beams = kind === 'temple' ? 3 : 4;
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < beams; i++) {
-        const bx = Math.round(vw * (0.16 + i * 0.22));
-        const wdt = Math.max(14, Math.round(vw * (0.055 + (i % 2) * 0.02)));
-        const bg2 = c.createLinearGradient(bx - wdt, sceneTop, bx + wdt * 2.2, yb);
-        const a0 = 0.10 + (i % 2) * 0.04;
-        bg2.addColorStop(0, 'rgba(180,230,255,' + a0 + ')');
-        bg2.addColorStop(.55, 'rgba(150,215,255,' + (a0 * 0.55) + ')');
-        bg2.addColorStop(1, 'rgba(120,190,240,0)');
-        c.fillStyle = bg2;
-        c.beginPath();
-        c.moveTo(bx - wdt, sceneTop);
-        c.lineTo(bx + wdt * 0.45, sceneTop);
-        c.lineTo(bx + wdt * 2.1, yb);
-        c.lineTo(bx - wdt * 0.2, yb);
-        c.closePath();
-        c.fill();
-      }
-      c.restore();
-    }
-
-    /* ④ 위아래만 살짝 어둡게 (HUD 가독성) */
-    const gr = c.createLinearGradient(0, 0, 0, vh);
-    gr.addColorStop(0, 'rgba(0,0,0,.34)');
-    gr.addColorStop(.2, 'rgba(0,0,0,0)');
-    gr.addColorStop(.62, 'rgba(0,0,0,0)');
-    gr.addColorStop(1, 'rgba(0,0,0,.42)');
-    c.fillStyle = gr; c.fillRect(0, 0, vw, vh);
-    return cv;
-  },
-
+  /* V1.2.5 — 전투 배경.
+     원작 APK 배틀맵(mapN_a/b/c)을 .ani 조립 규칙대로 다시 합성해 만든
+     assets/bg/bx_*.webp (404×196 = 원작 화면비 2.06) 를 쓴다.
+     · 위쪽에 빈 하늘 띠를 덧대지 않는다 (V1.2.4 의 '나무 잘림' 원인)
+     · 장면을 화면에 꽉 채우고(cover) 아래변을 화면 아래에 맞춘다 → 넘치는 위쪽만 잘린다
+     · 픽셀 확대는 nearest(픽셀아트) */
   drawBg() {
     const cv = $('#battleBg');
     if (!cv) return;
-    /* 전투 화면 크기 기준 (넓은 PC 화면에서 #app 이 좁아져도 그림이 눌리지 않는다) */
     const scr = $('#battleScreen');
-    const vw = Math.round((scr && scr.clientWidth) || window.innerWidth);
-    const vh = Math.round((scr && scr.clientHeight) || window.innerHeight);
+    const vw = Math.round((scr && scr.clientWidth) || Stage.W);
+    const vh = Math.round((scr && scr.clientHeight) || Stage.H);
     if (cv.width !== vw || cv.height !== vh) { cv.width = vw; cv.height = vh; }
     const c = cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.imageSmoothingEnabled = false;
     c.fillStyle = '#05080e'; c.fillRect(0, 0, vw, vh);
     const kind = this.bgKind();
+    const im = IMG.bx && IMG.bx[kind];
+    if (im && im.width && im.height) {
+      /* 원작 캡처처럼 배경을 조금 더 당겨 보여 준다(1.22배) — 가운데 빛과 길이 커진다 */
+      const s = Math.max(vw / im.width, vh / im.height) * (this.BG_ZOOM || 1.22);
+      const dw = Math.round(im.width * s), dh = Math.round(im.height * s);
+      const dx = Math.round((vw - dw) / 2), dy = Math.round(vh - dh);
+      c.drawImage(im, dx, dy, dw, dh);
+    } else if (IMG.bt && IMG.bt[kind]) {
+      /* 예비: 새 배경을 못 읽었을 때 옛 합성본이라도 채운다 */
+      const im2 = IMG.bt[kind];
+      const s = Math.max(vw / im2.width, vh / im2.height);
+      const dw = Math.round(im2.width * s), dh = Math.round(im2.height * s);
+      c.drawImage(im2, Math.round((vw - dw) / 2), Math.round(vh - dh), dw, dh);
+    }
+    /* 무대 아래쪽 = 지면선 — 몬스터가 이 선 위에 선다 */
     const stage = document.querySelector('.b-stage');
-    let bandTop = vh * 0.14, bandBot = vh * 0.76;
+    let groundY = vh * 0.74;
     if (stage && scr) {
       const sr = scr.getBoundingClientRect(), tr = stage.getBoundingClientRect();
-      bandTop = Math.max(0, tr.top - sr.top);
-      bandBot = Math.min(vh, tr.bottom - sr.top);
+      groundY = Math.min(vh, tr.bottom - sr.top);
     }
-    this._band = { top: bandTop, bottom: bandBot };
-    const key = kind + '|' + vw + 'x' + vh + '|' + Math.round(bandTop) + ',' + Math.round(bandBot);
-    if (!this._bgCache) this._bgCache = {};
-    if (!this._bgCache[key]) this._bgCache[key] = this.composeBg(kind, vw, vh, bandTop, bandBot);
-    const bg = this._bgCache[key];
-    if (!bg) return;
-    c.drawImage(bg, 0, 0);
-    /* 장면 지면선(= 무대 아래쪽) — 몬스터가 이 선 위에 선다 */
-    this._groundY = Math.round(bandBot);
+    this._groundY = Math.round(groundY);
+    this._band = { top: 0, bottom: this._groundY };
   },
 
-  /* 원작 진영 배치 — 아군 왼쪽, 적 오른쪽. 1/2/3마리 모두 대각선으로 겹쳐 선다. */
+  /* 원작 진영 배치 (V1.2.5 — 원작 배틀 캡처 IMG_9910 기준)
+     · 적은 왼쪽 한 줄(세로 열), 아군은 오른쪽 한 줄(세로 열)로 계단식으로 선다
+     · x = 화면 가로 %, y = 무대 위 발 위치(0=무대 위쪽, 1=무대 아래쪽)
+     · 뒤에 선 몬스터일수록 조금 작게(s) 그려 원근을 준다 */
   FORM: {
-    /* V1.2.2 — 원작(배틀몬스터 리부트)과 같은 진영: 아군이 왼쪽, 적이 오른쪽.
-       아군은 오른쪽(적 쪽)을, 적은 왼쪽(아군 쪽)을 바라본다 → 옆모습 슬롯을 서로 반대로 그린다.
-       x = 화면 가로 %, d = 지면에서 뒤로 물러난 픽셀(원근), s = 크기 배율 */
     enemy: {
-      1: [{ x: 70, d: 0, s: 1 }],
-      2: [{ x: 64, d: 30, s: .88 }, { x: 79, d: 0, s: .97 }],
-      3: [{ x: 62, d: 62, s: .72 }, { x: 73, d: 31, s: .82 }, { x: 84, d: 0, s: .92 }],
+      1: [{ x: 29, y: 0.78, s: 1 }],
+      2: [{ x: 29, y: 0.58, s: .92 }, { x: 29, y: 0.86, s: 1 }],
+      3: [{ x: 29, y: 0.42, s: .84 }, { x: 29, y: 0.68, s: .92 }, { x: 29, y: 0.94, s: 1 }],
     },
     ally: {
-      1: [{ x: 30, d: 0, s: 1 }],
-      2: [{ x: 22, d: 30, s: .88 }, { x: 38, d: 0, s: .97 }],
-      3: [{ x: 14, d: 62, s: .72 }, { x: 26, d: 31, s: .82 }, { x: 38, d: 0, s: .92 }],
+      1: [{ x: 69, y: 0.76, s: 1 }],
+      2: [{ x: 69, y: 0.54, s: .92 }, { x: 69, y: 0.82, s: 1 }],
+      3: [{ x: 69, y: 0.38, s: .84 }, { x: 69, y: 0.64, s: .92 }, { x: 69, y: 0.90, s: 1 }],
     },
   },
 
-  /* 무대 크기에 맞춰 몬스터 크기·위치를 다시 잡는다 (화면 회전·리사이즈에도 한 번에 대응) */
+  /* 무대 크기에 맞춰 몬스터 크기·위치를 다시 잡는다.
+     원작 캡처처럼 몬스터는 화면 높이의 1/5 안팎, 세로 열로 계단식 배치. */
   layout() {
     const stage = document.querySelector('.b-stage');
-    const sh = stage ? Math.max(120, stage.clientHeight) : 320;
-    const sw = stage ? Math.max(200, stage.clientWidth) : 390;
-    /* 세로 화면에서는 높이, 넓은 화면에서는 폭도 함께 본다 — PC에서 몬스터가 작아 보이지 않게 */
-    const base = Math.round(clamp(Math.min(sh * 0.34, sw * 0.17), 74, 190));
+    const sh = stage ? Math.max(120, stage.clientHeight) : 288;
+    const sw = stage ? Math.max(200, stage.clientWidth) : 854;
+    const base = Math.round(clamp(Math.min(sh * 0.235, sw * 0.088), 46, 96));
     const put = (sel, arr) => {
       document.querySelectorAll(sel).forEach((n, i) => {
         const f = (arr[Math.min(i, arr.length - 1)] || arr[0]);
@@ -2063,9 +2106,9 @@ const Battle = {
         const cv = n.querySelector('canvas');
         if (cv) { cv.style.width = px + 'px'; cv.style.height = px + 'px'; }
         n.style.width = px + 'px';
-        n.style.height = Math.round(px * 1.06) + 'px';
+        n.style.height = Math.round(px * 1.02) + 'px';
         n.style.left = f.x + '%';
-        n.style.bottom = (6 + (f.d || 0)) + 'px';
+        n.style.bottom = Math.round((1 - (f.y == null ? 0.8 : f.y)) * sh) + 'px';
         n.style.marginLeft = (-px / 2) + 'px';
         n.dataset.scale = f.s;
       });
@@ -2102,6 +2145,10 @@ const Battle = {
         const at = card.querySelector('.attr');
         const ar = UAR['el_s_' + mon.element];
         if (ar) at.style.cssText += ';' + spCss('el_s_' + mon.element);
+        /* 원작 캡처처럼 카드 썸네일 뒤를 몬스터 속성색으로 물들인다 */
+        const faceEl = card.querySelector('.face');
+        const TINT = { water: '#123a63', fire: '#5a1a10', wind: '#1b4a2c', dark: '#2a1b3a', light: '#4a3a14', earth: '#3a2c16' };
+        faceEl.style.background = 'linear-gradient(' + (TINT[mon.element] || '#12202e') + ',#0a1420)';
         const cv = card.querySelector('.face canvas'), g = cv.getContext('2d');
         g.imageSmoothingEnabled = false;
         const rec = sprFront(m.no);
@@ -2190,24 +2237,22 @@ const Battle = {
     else tn.classList.add('hide');
   },
 
-  /* 전투 스프라이트 (V1.2.2) — 원작 전투 화면과 같게 '옆모습' 슬롯(2)을 쓴다.
-     · 적(오른쪽)은 왼쪽을 보는 옆모습 그대로
-     · 아군(왼쪽)은 좌우를 뒤집어 오른쪽(적)을 바라보게 그린다
-     원작 영상(배틀몬스터 리부트, 854×414)에서도 아군은 왼쪽에서 적을, 적은 오른쪽에서 아군을 바라본다. */
+  /* 전투 스프라이트 (V1.2.4) — 원작 전투 화면처럼 '정면(슬롯0)'으로 그린다.
+     V1.2.2 는 옆모습 슬롯(2)을 썼는데, 그 슬롯은 일부 몬스터에서 파츠가 빠진 채 저장돼 있어
+     전투에서도 그림이 잘려 보였다. 원작 배틀 영상에서도 적·아군 모두 정면 모습이다.
+     진영은 적 왼쪽 / 아군 오른쪽 — 서로를 향해 몸을 날리는 방향만 다르게 준다. */
   drawBattle(g, no, kind, fi, size, ally) {
     if (!IMG.mon) return;
     const rec = sprFront(no);
-    const sl = rec && (rec.slots[2] || rec.slots[rec.pose - 1] || rec.slots[0]);
+    const sl = rec && (rec.slots[rec.pose - 1] || rec.slots[0]);
     if (!sl || !sl.f.length) { drawNoArt(g, size, 0, 0, size, size); return; }
     const r = sl.f[fi % sl.f.length];
     const sc = Math.min((size - 6) / r[2], (size - 6) / r[3]);
     const w = r[2] * sc, h = r[3] * sc;
-    const lunge = kind === 'atk' ? (ally ? 1 : -1) * size * 0.11 : 0;
+    /* 적(왼쪽)은 오른쪽으로, 아군(오른쪽)은 왼쪽으로 상대를 향해 달려든다 */
+    const lunge = kind === 'atk' ? (ally ? -1 : 1) * size * 0.11 : 0;
     const dx = (size - w) / 2 + lunge, dy = size - h - 3;
-    g.save();
-    if (ally) { g.translate(size, 0); g.scale(-1, 1); }
     g.drawImage(IMG.mon, r[0], r[1], r[2], r[3], dx, dy, w, h);
-    g.restore();
   },
 
   /* 전투 스프라이트: 원작 m_f 슬롯0(정면) 프레임을 그대로 재생한다.
@@ -2999,11 +3044,11 @@ const Battle = {
     const node = document.querySelector(sel);
     const layer = $('#dmgLayer');
     if (!node || !layer) return;
-    const r = node.getBoundingClientRect();
+    const r = Stage.rect(node.getBoundingClientRect());
     const d = el('<div class="dmg miss"></div>');
     ['miss0', 'miss1', 'miss2'].forEach((k) => d.appendChild(spDiv(k)));
-    d.style.left = (r.left + r.width / 2) + 'px';
-    d.style.top = (r.top + r.height * 0.32) + 'px';
+    d.style.left = (r.x + r.w / 2) + 'px';
+    d.style.top = (r.y + r.h * 0.32) + 'px';
     layer.appendChild(d);
     setTimeout(() => d.remove(), 900);
   },
@@ -3011,7 +3056,7 @@ const Battle = {
   popText(sel, txt, cls) {
     const node = document.querySelector(sel);
     const layer = $('#dmgLayer');
-    const r = node ? node.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+    const r = node ? Stage.rect(node.getBoundingClientRect()) : { x: Stage.W / 2, y: Stage.H / 2, w: 0, h: 0 };
     const d = el('<div class="dmg ' + (cls || '') + '">' + txt + '</div>');
     const nums = /^-?\d+$/.test(txt);
     if (nums && UAR['dmg0']) {
@@ -3022,8 +3067,8 @@ const Battle = {
       });
       if (txt[0] === '-') d.insertBefore(el('<span style="color:#ff7a7a;font-size:12px;margin-right:1px">-</span>'), d.firstChild);
     }
-    d.style.left = (r.left + r.width / 2) + 'px';
-    d.style.top = (r.top + r.height * 0.35) + 'px';
+    d.style.left = (r.x + r.w / 2) + 'px';
+    d.style.top = (r.y + r.h * 0.35) + 'px';
     layer.appendChild(d);
     setTimeout(() => d.remove(), 900);
   },
@@ -3249,8 +3294,9 @@ const TouchFx = {
     this.cv.height = Math.round(this.H * dpr);
   },
   spawn(x, y) {
-    const r = this.cv ? this.cv.getBoundingClientRect() : { left: 0, top: 0 };
-    this.items.push({ x: x - r.left, y: y - r.top, t0: performance.now(), dur: 400, tiny: Math.random() < 0.45 });
+    /* V1.2.5 — 무대가 확대/회전되어 있으므로 화면 좌표를 무대 좌표로 변환한다 */
+    const p = Stage.pt(x, y);
+    this.items.push({ x: p.x, y: p.y, t0: performance.now(), dur: 400, tiny: Math.random() < 0.45 });
     if (this.items.length > 6) this.items.shift();
   },
   draw() {
@@ -3548,8 +3594,9 @@ function back() {
 function talk(n) {
   const ch = MK.chapters.find((c) => c.id === S.ch);
   if (n.role === 'guardian') {
+    /* 수호자 — 필드에 몬스터 그림으로 서 있고, 말을 걸면 그 몬스터와의 결투로 이어진다 */
     Dlg.open([
-      { who: n.name, portrait: n.portrait, text: '…돌아가라. 아직 네가 올 곳이 아니다.' },
+      { who: n.name, portrait: null, text: '…돌아가라. 아직 네가 올 곳이 아니다.' },
     ], () => {
       Dlg.open([{ who: '루엔', portrait: 0, text: '레아를 찾으러 왔다. 비켜.' }], () => {
         startBoss(ch);
@@ -3579,26 +3626,18 @@ function talk(n) {
     });
     return;
   }
-  const aut = npcScript(n.name);            // 원작 npc####.cht 대사가 있으면 그대로
+  const aut = npcScript(n);                 // 원작 npc####.cht 대사 (NPC 번호로 찾는다)
   if (aut) { Dlg.open(aut); return; }
-  const lines = NPCS_LINES[n.id] || ['...'];
+  const lines = NPCS_LINES[n.nid] || NPCS_LINES[n.role] || ['...'];
   Dlg.open(lines.map((t, i) => ({ who: i === 0 ? n.name : '', portrait: i === 0 ? n.portrait : null, text: t })));
 }
 
+/* 원작 대화가 없는 경우의 대체 대사 — 예전 id가 아니라 NPC 번호/역할로 찾는다 */
 const NPCS_LINES = {
-  kid: ['수풀에서 몬스터가 튀어나와요.', '약하게 만들면 잡기 쉬워요. 아저씨가 그랬어요.'],
-  hint1: ['고헨숲3 북쪽에 수호자가 있어. 남쪽에서 올라가면 돼.', '수호자는 도망치지 않아. 마음 단단히 먹어.'],
-  hint2: ['길은 막혀 있지 않아. 화면 끝까지 걸어가면 다음 숲이 나와.', '지도는 오른쪽 아래에 붙여 뒀어.'],
-  desert: ['사막의 몬스터는 물을 이겨. 불로 덤비면 혼난다.', '물약은 챙겼나? 없으면 여기서 사 가.'],
-  lost: ['여기서 계속 가면 발트란숲. 길을 잃었으면 마을로 돌아가.', '삐에로의 부하들이 길목에 숨어 있어. 조심해.'],
-  sw1: ['늪 물이 썩으면 몬스터가 난폭해져.', '제단 근처는 가지 마. 아직 주술이 살아 있어.'],
-  r2: ['론도사막 북쪽, 쿠레오숲. 모래 화신이 거기 있어.', '메이슨 놈들이 여기까지 왔어. 돌아갈 데도 없지.'],
-  r4: ['쿠레오숲3. 사막의 화신이 잠들어 있어.', '깨우면 마지막이야. 각오해.'],
-  i1: ['폭풍에 떠밀려 왔어. 이 섬에는 모든 몬스터가 산다더군.', '돌아가는 길은 없어. 앞으로 가는 수밖에.'],
-  i3: ['섬이 강해지면 몬스터도 강해져. 그게 이 섬의 규칙이야.', '레벨을 올리고 다시 와.'],
-  i4: ['봉인의 제단은 이 길 끝에 있어.', '여왕을 넘지 못하면 아무것도 끝나지 않아.'],
+  11: ['이 숲은 예전엔 이렇게 어둡지 않았는데…', '레아가 사라진 뒤로 몬스터들이 흉포해졌어.'],
+  32: ['몬스터 속성마다 특징이 있다는건 누구나 다 알죠.', '수풀에서 몬스터가 튀어나와요. 약하게 만들면 잡기 쉬워요.'],
+  49: ['어서 오세요. 당신의 몬스터를 안전하게 치료해드립니다.'],
 };
-
 /* ---------------------------------------------------------- shop */
 function openShop() {
   /* 원작 item_basic.dat / item_food.dat 가격을 그대로 쓴다 (가격 0인 항목은 기본값) */
@@ -4926,9 +4965,10 @@ function startNewGame(el2, no) {
   Audio2.play('field');
   save(); refreshTitle();
   UI.hud();
+  const giftNew = grantLightGodGift();            /* V1.2.4 선물 — 새 게임에서도 1회 */
   setTimeout(() => {
     Dlg.open([
-      { who: '카카', portrait: 7, side: 'right', text: '사일러는 어디있지? 사실대로 말하는 게 좋을 거야.' },
+      { who: '카카', portrait: 8, side: 'right', text: '사일러는 어디있지? 사실대로 말하는 게 좋을 거야.' },
       { who: '루엔', portrait: 0, side: 'left', text: '사일러!! 그 녀석을 반드시 찾아야 해.' },
       { who: '루엔', portrait: 0, side: 'left', text: '형은 쓰러졌다. 레아는 사라졌다. 삐에로 짓이 틀림없어.' },
       { who: '', text: josa(starter.name, '이') + ' 손 안에 들어왔다. ' + EL_KR[starter.element] + ' 속성의 힘이 느껴진다.' },
@@ -4936,6 +4976,7 @@ function startNewGame(el2, no) {
     ], () => {
       Acq.add('it_ball_normal', '모험의 시작 · ' + starter.name, '');
       UI.toast('방향키를 꾹 누르면 계속 걷습니다');
+      if (giftNew) UI.topToast('빛속성 신급 「' + giftNew.name + '」를 보관함에 받았습니다');
     });
   }, 700);
 }
@@ -5053,6 +5094,8 @@ function boot() {
       Audio2.play('field');
       UI.hud();
       UI.toast('이어서 모험을 시작한다');
+      const gift = grantLightGodGift();            /* V1.2.4 선물 — 계정(기기)당 1회 */
+      if (gift) setTimeout(() => UI.topToast('빛속성 신급 「' + gift.name + '」를 보관함에 받았습니다'), 900);
     } else {
       playPrologue(startAttrSelect);
     }
@@ -5061,6 +5104,7 @@ function boot() {
   $('#pgOk').onclick = (e) => { e.stopPropagation(); pgNext(); };
   $('#prologue').addEventListener('click', () => pgNext());
 
+  Stage.init();
   TouchFx.init();
   /* 화면 회전·창 크기 변경: 전투 중이면 배경·배치·커서를 다시 계산한다 */
   window.addEventListener('resize', () => {
@@ -5078,7 +5122,7 @@ function boot() {
   document.addEventListener('pointerdown', unlock);
 }
 
-window.MK_DEBUG = { get S() { return S; }, Field, Battle, Panels, FX, startWild, startBoss, save, load, newState, NPCS, Pop, Attr, ResultWin, WorldMap, TouchFx, Acq, STORY, QS, maxHp, monOf, statOf,
+window.MK_DEBUG = { get S() { return S; }, IMG, Stage, Dlg, Field, Battle, Panels, FX, startWild, startBoss, save, load, newState, NPCS, Pop, Attr, ResultWin, WorldMap, TouchFx, Acq, STORY, QS, maxHp, monOf, statOf,
   spriteIndex() { return SPR; }, sprFront, sprBat, migrateSave,
   testBattle(n, lv) { const pool = poolFor(S.ch); const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild(pool[i % pool.length], lv || 5)); Battle.start({ enemy: arr }); } };
 boot();

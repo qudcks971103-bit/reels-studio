@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- build v1.2.5 landscape -->
 <html lang="ko" data-wide>
 <head>
 <meta charset="utf-8">
@@ -8,9 +9,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>몬스터 포획왕</title>
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XvZ0AAAAASUVORK5CYII=">
-<link rel="stylesheet" href="css/game.css?v=1.2.4">
+<link rel="stylesheet" href="css/game.css?v=1.2.5">
+<link rel="stylesheet" href="css/v125.css?v=1.2.5">
 </head>
 <body>
+<div id="rotHint"><i></i><span>가로로 돌려 주세요</span></div>
 <div id="app">
 
   <!-- ===================== TITLE ===================== -->
@@ -28,7 +31,7 @@
     </div>
 
     <div class="tt-logo"><img src="assets/ui/logo.png" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
-    <div class="tt-ver">V1.2.4</div>
+    <div class="tt-ver">V1.2.5</div>
     <div class="tt-copy">Copyright @2011 Ensony. All Rights Reserved.</div>
     <div class="tt-meta" id="titleMeta"></div>
 
@@ -188,6 +191,15 @@
       <div class="dmg-layer" id="dmgLayer"></div>
     </div>
 
+    <!-- 원작 원형 키: AUTO(왼쪽) / MON INFO·CAPTURE·CLR·OK(오른쪽) — 화면 기준 고정 -->
+    <div class="b-keys" id="battleKeys">
+      <button class="circ rb moninfo" id="btnMonInfo"><span class="sp" data-sp="key_moninfo"></span></button>
+      <button class="circ rb auto" id="btnAuto"><span class="sp" data-sp="key_auto"></span></button>
+      <button class="circ rb capture" id="btnCapture"><span class="sp" data-sp="key_capture"></span></button>
+      <button class="circ rb battle-clr" id="btnBattleClr"><span class="sp" data-sp="key_clr"></span></button>
+      <button class="circ rb battle-ok" id="btnOk"><span class="sp" data-sp="key_ok"></span></button>
+    </div>
+
     <div class="b-bottom">
       <div class="b-msg" id="battleLog">야생 몬스터가 덤벼들었다!</div>
 
@@ -201,14 +213,6 @@
           <button class="wb down" data-act="item" aria-label="아이템"><i class="bi bi-item"></i><b>아이템</b></button>
         </div>
 
-        <!-- 원작 원형 키: MON INFO / AUTO / CAPTURE / CLR / OK -->
-        <div class="b-keys" id="battleKeys">
-          <button class="circ rb moninfo" id="btnMonInfo"><span class="sp" data-sp="key_moninfo"></span></button>
-          <button class="circ rb auto" id="btnAuto"><span class="sp" data-sp="key_auto"></span></button>
-          <button class="circ rb capture" id="btnCapture"><span class="sp" data-sp="key_capture"></span></button>
-          <button class="circ rb battle-clr" id="btnBattleClr"><span class="sp" data-sp="key_clr"></span></button>
-          <button class="circ rb battle-ok" id="btnOk"><span class="sp" data-sp="key_ok"></span></button>
-        </div>
       </div>
 
       <!-- 하단: 아군 HP/SP 카드 (원작처럼 3장) -->
@@ -269,8 +273,8 @@
   <canvas id="touchFx" class="touch-fx"></canvas>
 </div>
 
-<script src="js/data.v110.js?v=1.2.4"></script>
-<script src="js/data.items.v120.js?v=1.2.4"></script>
-<script src="js/engine.v124.js?v=1.2.4"></script>
+<script src="js/data.v110.js?v=1.2.5"></script>
+<script src="js/data.items.v120.js?v=1.2.5"></script>
+<script src="js/engine.v125.js?v=1.2.5"></script>
 </body>
 </html>

@@ -1,0 +1,253 @@
+/* =========================================================================
+   몬스터 포획왕 V1.2.5 — 가로(Landscape) 레이아웃
+   ─ 원작 배틀몬스터 리부트는 854×414 가로 게임이다. 화면 전체를 854×414
+     '무대(#app)'로 고정하고, 뷰포트에 맞춰 통째로 확대/축소한다.
+     → 어떤 기기·창 크기에서도 UI 비율과 배치가 원작과 같고 겹치지 않는다.
+   ─ 세로로 열면 무대를 90° 돌려 채우고, 상단에 '가로로 돌려 주세요' 안내를 띄운다.
+   ─ 아이폰 노치·홈바는 세이프에어리어만큼 여백을 두고 그 안에 맞춘다(JS 계산).
+   game.css 뒤에 로드되어 가로 배치만 덮어쓴다.
+   ========================================================================= */
+:root{--stage-w:854px;--stage-h:414px}
+html,body{height:100%;overflow:hidden;background:#000}
+#app{
+  position:fixed;left:0;top:0;width:854px;height:414px;max-width:none;margin:0;
+  transform-origin:0 0;overflow:hidden;background:#000;
+  box-shadow:0 0 60px rgba(0,0,0,.95);
+}
+#rotHint{
+  position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);
+  z-index:300;display:none;align-items:center;gap:7px;
+  padding:7px 16px;border-radius:18px;background:rgba(8,14,24,.92);
+  border:1px solid #7fa8cc;color:#eaf3ff;font-size:13px;letter-spacing:0;
+  box-shadow:0 4px 16px rgba(0,0,0,.6);white-space:nowrap;pointer-events:none;
+}
+#rotHint i{width:14px;height:20px;border:2px solid #9fc4e8;border-radius:2px;display:inline-block;
+  animation:rotTurn 1.8s ease-in-out infinite;transform-origin:50% 50%}
+@keyframes rotTurn{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+html.portrait #rotHint{display:flex}
+#rotHint.off{opacity:0;transition:opacity .6s}
+
+/* ======================================================= TITLE (가로) */
+#titleScreen{--tt-pad-top:0px;--tt-pad-bottom:0px;padding:0}
+#titleScreen.on{display:block}
+.tt-art{height:100%;top:0}
+.tt-art img{object-position:50% 26%}
+.tt-art::after{background:linear-gradient(rgba(0,0,0,0) 46%,rgba(0,0,0,.62) 74%,rgba(0,0,0,.92) 100%)}
+.tt-glow{height:100%}
+.tt-shade{background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,0) 30%,rgba(0,0,0,0) 52%,rgba(0,0,0,.5) 74%,#000 98%)}
+.tt-menu{position:absolute;left:50%;top:22px;transform:translateX(-50%);width:188px;gap:6px;z-index:4}
+.tt-btn{height:29px;font-size:12px}
+.tt-logo{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);width:212px;margin:0;opacity:.96;z-index:2}
+.tt-reboot{margin-top:-4px;font-size:20px}
+.tt-ver{position:absolute;left:0;right:0;bottom:30px;text-align:center;margin:0;z-index:3}
+.tt-copy{bottom:8px}
+.tt-meta{position:absolute;left:0;right:0;bottom:8px;text-align:right;padding-right:10px}
+.tt-press{padding:0}
+.tt-press.on .press-bar{width:290px}
+
+/* ======================================================= SLOT SELECT (가로) */
+.slot-win{width:430px;padding:0 0 30px}
+.slot-hd{height:24px;margin:3px 3px 6px}
+.slot-row{height:80px;margin:0 6px 6px}
+.slot-row .s-name{top:10px;font-size:13px}
+.slot-row .s-mode{top:38px;font-size:12px}
+.slot-row .s-face{top:-10px;width:88px;height:96px}
+.slot-foot{bottom:5px;padding:0 8px}
+
+/* ======================================================= PROLOGUE (가로) */
+.pg-text{left:10%;right:10%;top:50%;font-size:22px;line-height:1.75}
+#prologue .circ.skip{left:10px;top:10px}
+#prologue .circ.ok{right:10px;bottom:10px}
+
+/* ======================================================= FIELD (가로) */
+.f-hud{left:8px;top:8px}
+.f-portrait{width:46px;height:52px;border-width:2px}
+.f-portrait .sp{width:42px;height:48px}
+.f-stat{margin-left:5px;min-width:146px}
+.f-row{gap:7px;margin-bottom:1px}
+.f-bar{height:11px;margin-bottom:2px}
+.f-bar em{font-size:11px;line-height:11px}
+.f-exp{font-size:11px}
+.f-mini{right:8px;top:8px;width:108px}
+.mini-tab{height:17px;line-height:17px;font-size:11px}
+.mini-body canvas{height:96px}
+.f-area{top:auto;bottom:auto;left:0;right:0;top:44%;font-size:22px}
+.f-quest{left:8px;top:78px;max-width:206px}
+/* D-pad — 원작처럼 왼쪽 아래 */
+.pad{left:10px;bottom:10px;width:138px;height:138px;opacity:.92}
+.pbtn{width:58px;height:58px}
+.pbtn.up{left:40px;top:0}
+.pbtn.left{left:0;top:40px}
+.pbtn.right{left:80px;top:40px}
+.pbtn.down{left:40px;top:80px}
+/* 저장/도감 — D-pad 오른쪽 */
+.fkeys{flex-direction:column;gap:8px}
+.fkeys.left{left:158px;bottom:14px;top:auto}
+.fkeys.right{right:8px;top:auto;bottom:10px;flex-direction:row;align-items:flex-end;gap:8px}
+.fkeys.right .circ.ok{margin-top:0}
+.fkeys.right .circ{width:44px;height:44px}
+.fkeys.right .circ.ok{width:54px;height:54px}
+.toasts{bottom:auto;top:47%;}
+.npc-tip{bottom:auto;top:52%}
+
+/* ======================================================= BATTLE (가로)
+   원작 배틀 캡처(attachments/2026-12-13/IMG_9910)에 맞춘 배치:
+     · 배경: 화면 전체를 채우는 숲(위아래 검은 띠 없음)
+     · 위: 적 3마리 상태판이 화면 가운데에 나란히
+     · 아래: 아군 3마리 카드가 화면 가운데에 나란히, 그 위에 대사 띠
+     · 왼쪽: 적 세로 열 / 오른쪽: 아군 세로 열(계단식)
+     · 왼쪽 중간에 반투명 AUTO 원형 버튼
+   ======================================================= */
+#battleScreen{background:#04070d;overflow:hidden}
+#battleScreen.on{display:block}
+.battle-bg{position:absolute;inset:0;width:100%;height:100%}
+.b-scrim{background:
+  radial-gradient(120% 90% at 50% 42%,rgba(0,0,0,0) 40%,rgba(0,0,0,.28) 78%,rgba(0,0,0,.46) 100%),
+  linear-gradient(rgba(0,0,0,.34),rgba(0,0,0,0) 16%,rgba(0,0,0,0) 72%,rgba(0,0,0,.3) 90%,rgba(0,0,0,.48) 100%)}
+
+/* ---- 위: 적 상태판 3칸 (가운데) ---- */
+.b-top{position:absolute;left:0;right:0;top:0;height:40px;z-index:6;display:block;padding:0}
+.b-enemy-plates{position:absolute;left:50%;top:3px;transform:translateX(-50%);display:flex;justify-content:center;gap:5px;width:auto;max-width:none}
+.ep{flex:0 0 176px;max-width:176px;width:176px;height:35px;padding:1px 4px 1px 1px;gap:4px;background:rgba(10,8,6,.72);border:1px solid rgba(201,164,92,.9)}
+.ep .attr{width:30px;height:30px;background-size:auto;transform:scale(1)}
+.ep .lines{gap:0}
+.ep .gl{height:12px;line-height:12px}
+.ep .gl b{font-size:11px}
+.ep .gl em{font-size:11px}
+.ep .gb{height:3px}
+.ep .gb.spb{height:2px}
+.b-target{display:none!important;position:absolute;left:50%;top:39px;transform:translateX(-50%);min-height:14px;white-space:nowrap;z-index:7;
+  font-size:12px;color:#eaf3ff;text-shadow:1px 1px 0 #000,0 0 4px rgba(0,0,0,.9);background:none;border:none}
+.b-turn{position:absolute;left:8px;top:4px;bottom:auto;margin:0;transform:none;font-size:12px;opacity:.95;z-index:9}
+
+/* ---- 무대 ---- */
+.b-stage{position:absolute;left:0;right:0;top:36px;bottom:92px;min-height:0;z-index:3;overflow:visible}
+.b-enemies,.b-allies{inset:0}
+.mon.enemy,.mon.ally{transition:opacity .3s,transform .18s}
+
+/* ---- 아래: 대사 띠 + 아군 카드 3장 (가운데) ---- */
+.b-bottom{position:absolute;left:0;right:0;bottom:0;height:92px;z-index:7;display:block;padding:0}
+.b-msg{
+  position:absolute;left:0;right:0;bottom:52px;height:32px;min-height:32px;padding:3px 14px;font-size:14px;
+  align-items:center;
+  background:rgba(4,6,10,.72);border-top:1px solid rgba(255,255,255,.18);border-bottom:1px solid rgba(255,255,255,.14);
+  text-shadow:1px 1px 0 #000;
+}
+.b-controls{position:static;min-height:0}
+.b-party{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);display:flex;justify-content:center;gap:4px;width:auto}
+.pc{flex:0 0 148px;max-width:148px;width:148px;height:46px;max-height:46px;overflow:hidden;padding:1px 3px;gap:3px;background:rgba(10,8,6,.78)}
+.pc .face{width:34px;height:34px}
+.pc .lines{gap:0}
+.pc .gl{height:11px;line-height:11px}
+.pc .gl b,.pc .gl em{font-size:11px}
+.pc .gb{height:3px}
+.pc .gb.spb{height:2px}
+.pc .attr{display:none}
+.pc .exp{bottom:0;height:2px}
+.pc.acting::after{top:-12px}
+
+/* ---- 기능 키: AUTO는 왼쪽 중간, 나머지는 오른쪽 세로 열 ---- */
+#battleKeys{position:absolute;inset:0;display:block;margin:0;z-index:8;pointer-events:none}
+#battleKeys .circ.rb{position:absolute;pointer-events:auto}
+.circ.rb.moninfo{right:8px;bottom:auto;top:96px;width:40px;height:40px}
+.circ.rb.auto{
+  left:14px;right:auto;top:auto;bottom:200px;width:74px;height:74px;
+  background:radial-gradient(circle at 50% 46%,rgba(30,38,50,.42),rgba(8,12,18,.28));
+  border:2px solid rgba(220,236,255,.5);box-shadow:none;opacity:.9}
+.circ.rb.auto .sp{transform:scale(1.7);opacity:.9}
+.circ.rb.capture{right:8px;bottom:auto;top:150px;width:44px;height:44px}
+.circ.rb.battle-clr{right:8px;bottom:auto;top:210px;width:38px;height:38px}
+.circ.rb.battle-ok{right:8px;bottom:auto;top:258px;width:46px;height:46px}
+.circ.rb .sp{transform:scale(1.15)}
+.circ.rb.battle-ok .sp{transform:scale(1.45)}
+
+/* 명령 크로스 — 적·아군 사이 빈 공간에 뜬다 (몬스터를 가리지 않음) */
+.b-wheel{position:absolute;left:356px;right:auto;bottom:118px;width:124px;height:124px;z-index:9}
+.b-wheel .wb{width:41px;height:41px;border-width:2px;background:linear-gradient(rgba(22,32,48,.92),rgba(7,12,20,.92))}
+.b-wheel .wb b{display:none}
+.b-wheel .wb.up{left:41px;top:0}
+.b-wheel .wb.left{left:0;top:41px}
+.b-wheel .wb.center{left:41px;top:41px}
+.b-wheel .wb.right{left:82px;top:41px}
+.b-wheel .wb.down{left:41px;top:82px}
+.bi{width:32px;height:32px;background-size:384px 32px;transform:none}
+.bi.bi-atk{background-position:0 0}
+.bi.bi-def{background-position:-64px 0}
+.bi.bi-run{background-position:-128px 0}
+.bi.bi-item{background-position:-192px 0}
+.bi.bi-skill{background-position:-256px 0}
+.b-wheel .wb:active .bi.bi-atk{background-position:-32px 0}
+.b-wheel .wb:active .bi.bi-def{background-position:-96px 0}
+.b-wheel .wb:active .bi.bi-run{background-position:-160px 0}
+.b-wheel .wb:active .bi.bi-item{background-position:-224px 0}
+.b-wheel .wb:active .bi.bi-skill{background-position:-288px 0}
+
+/* 스킬·아이템·포획 창 — 오른쪽 위(몬스터 위를 살짝 덮는 원작 창) */
+.b-skillbar{left:auto;right:8px;top:44px;width:404px;max-height:264px;overflow:auto;z-index:22}
+.b-skillbar .sh b{font-size:14px}
+.b-skillbar .sitem{padding:5px 6px}
+
+.entry-logo{width:34%;max-width:320px}
+.entry-load{right:6%;bottom:10%}
+.dmg .sp{transform:scale(1.7)}
+
+/* ======================================================= DIALOG (가로) */
+#dialog .dlg-skip{left:10px;top:10px}
+#dialog .dlg-ok{right:10px;top:10px}
+.dlg-portrait{right:6px;bottom:104px;width:176px;height:288px}
+.dlg-portrait.left{left:6px}
+.dlg-wrap{left:8px;right:8px;bottom:8px}
+.dlg-name{bottom:100%;left:12px;font-size:13px;padding:2px 12px 1px;line-height:17px}
+.dlg-box{min-height:92px;padding:9px 14px 18px}
+.dlg-text{font-size:22px;line-height:1.5;min-height:34px}
+.dlg-choices{position:absolute;left:0;right:0;bottom:100%;margin-bottom:6px;gap:6px;flex-wrap:nowrap}
+.dlg-choices button{height:34px;min-width:0;font-size:13px}
+
+/* ======================================================= PANEL (가로) */
+#panel{padding:0}
+.p-sheet{width:806px;height:386px;max-height:none}
+.tabbar{padding:2px 2px 1px;gap:2px;height:46px;overflow:hidden;align-items:stretch}
+.tabbar button{padding:1px 0 1px;justify-content:center}
+.tabbar button .lb{font-size:11px;line-height:12px}
+.tabbar button .sp{transform:scale(.78);transform-origin:center;margin:-4px 0}
+.p-head{padding:4px 10px 3px}
+.p-head h2{font-size:13px}
+.p-body{padding:7px 9px}
+.p-foot{padding:3px 8px}
+.dex-grid{grid-template-columns:repeat(9,1fr)}
+.dex-cell canvas{max-height:42px}
+.it-grid{grid-template-columns:repeat(8,minmax(0,1fr))}
+.it-slot .sp{transform:scale(1.3)}
+.pt-slots{gap:5px}
+.pt-slot{height:78px}
+.pt-slot canvas{width:46px;height:46px}
+.world-cv{max-height:238px;width:auto;margin:0 auto}
+.wm-info{min-height:18px}
+.cb-list{max-height:150px}
+.cb-slot{width:70px;height:70px}
+.cb-slot canvas{width:64px;height:64px}
+.q-item{padding:3px}
+.q-detail{position:static}
+#pBody{overflow:auto}
+
+#detail{padding:0}
+.d-sheet{width:430px;max-height:390px;overflow:auto}
+.d-sheet .d-hero canvas{width:88px;height:88px}
+
+/* ======================================================= 팝업 (가로) */
+.pop-win{width:320px}
+.rs-win{width:340px}
+.at-win{width:360px}
+.cf-win{width:270px}
+.rs-items{max-height:110px}
+
+/* ======================================================= 기타 */
+.toast-wrap{bottom:20px}
+body.battling .toast-wrap{bottom:120px}
+.acq-log{left:8px;bottom:126px;max-width:60%}
+.lvup{top:16%}
+.catch-banner{top:34%}
+.world-cv{width:auto}
+
+/* 세로로 열었을 때: 무대를 90° 돌려 채우므로 내부 여백은 JS가 계산한다 */
+html.portrait #app{box-shadow:none}
