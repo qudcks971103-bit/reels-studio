@@ -1802,6 +1802,7 @@ const Battle = {
     this.island = opts.island || null;
     switchScreen('battle');
     document.body.classList.add('battling');
+    { const al = $('#acqLog'); if (al) al.innerHTML = ''; }   /* 필드에서 남은 획득 알림 정리 */
     Audio2.play('battle');
     this.drawBg();
     this.render(true);
@@ -2034,13 +2035,13 @@ const Battle = {
        x = 화면 가로 %, d = 지면에서 뒤로 물러난 픽셀(원근), s = 크기 배율 */
     enemy: {
       1: [{ x: 70, d: 0, s: 1 }],
-      2: [{ x: 65, d: 26, s: .90 }, { x: 79, d: 0, s: .98 }],
-      3: [{ x: 59, d: 44, s: .82 }, { x: 70, d: 24, s: .90 }, { x: 80, d: 0, s: .98 }],
+      2: [{ x: 64, d: 30, s: .88 }, { x: 79, d: 0, s: .97 }],
+      3: [{ x: 62, d: 62, s: .72 }, { x: 73, d: 31, s: .82 }, { x: 84, d: 0, s: .92 }],
     },
     ally: {
       1: [{ x: 30, d: 0, s: 1 }],
-      2: [{ x: 24, d: 26, s: .90 }, { x: 37, d: 0, s: .98 }],
-      3: [{ x: 20, d: 44, s: .82 }, { x: 31, d: 24, s: .90 }, { x: 42, d: 0, s: .98 }],
+      2: [{ x: 22, d: 30, s: .88 }, { x: 38, d: 0, s: .97 }],
+      3: [{ x: 14, d: 62, s: .72 }, { x: 26, d: 31, s: .82 }, { x: 38, d: 0, s: .92 }],
     },
   },
 
