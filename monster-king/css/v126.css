@@ -71,7 +71,7 @@ html.portrait #rotHint{display:flex}
 .f-mini{right:8px;top:8px;width:108px}
 .mini-tab{height:17px;line-height:17px;font-size:11px}
 .mini-body canvas{height:96px}
-.f-area{top:auto;bottom:auto;left:0;right:0;top:44%;font-size:22px}
+.f-area{top:auto;bottom:auto;left:0;right:0;top:30%;font-size:22px}
 .f-quest{left:8px;top:78px;max-width:206px}
 /* D-pad — 원작처럼 왼쪽 아래 */
 .pad{left:10px;bottom:10px;width:138px;height:138px;opacity:.92}
