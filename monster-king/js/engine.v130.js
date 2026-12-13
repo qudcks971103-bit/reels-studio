@@ -76,16 +76,50 @@ function drawNoArt(g, size, x, y, w, h) {
 }
 const SAVE_KEY = 'mk_save_v2';
 
-/* ---------------------------------------------------------- 무대(Stage) 스케일러 (V1.2.5)
+/* ---------------------------------------------------------- 무대(Stage) 스케일러 (V1.2.5 → V1.4.1)
    원작은 854×414 가로 게임이다. 게임 화면(#app)을 854×414 로 고정하고
-   뷰포트(안전영역 제외)에 맞춰 통째로 확대/축소한다.
+   뷰포트에 맞춰 통째로 확대/축소한다.
      · 가로로 열면: 화면 가운데에 비율 그대로 맞춘다(남는 곳은 레터박스)
-     · 세로로 열면: 무대를 90° 돌려 화면을 채우고 '가로로 돌려 주세요' 안내를 띄운다
-   이렇게 하면 390×844·667×375·844×390·1280×800 어디서도 UI 비율이 같다. */
+     · 세로로 열면: 무대를 90° 돌려 화면에 맞추고 '가로로 돌려 주세요' 안내를 띄운다
+
+   V1.4.1 — 아이폰 세로·인앱브라우저에서 화면이 잘리던 문제 수정
+     (1) 기준을 window.innerWidth/Height 가 아니라 '실제로 보이는 사각형'(visualViewport)
+         으로 잡는다. 인앱브라우저는 주소창·툴바가 접히고 펴지는 동안 innerHeight 를
+         실제보다 크게 돌려주고 resize 도 늦게 보내서 무대가 화면 밖으로 넘쳤다.
+     (2) 세로(무대를 돌린 상태)에서는 화면 좌우 안전영역을 쓰지 않는다. iOS 가 가로에서
+         잰 좌우 인셋(노치 47~59px)을 세로에서도 돌려주면 무대가 한쪽으로 밀리고
+         반대쪽에 검은 띠가 남았다.
+     (3) transform 을 적용한 뒤 실제 사각형을 다시 재서, 넘친 만큼 줄이고 가운데로
+         다시 놓는다(소수점·늦은 레이아웃까지 스스로 보정).
+     (4) resize·orientationchange·visualViewport(resize/scroll)·pageshow·
+         visibilitychange·ResizeObserver 에 즉시 반응하고, 첫 몇 초는 0.2초 간격으로
+         한 번 더 확인한다(아이폰이 화면 크기를 늦게 확정하는 경우). */
 const Stage = {
   W: 854, H: 414, scale: 1, rot: 0,
-  _probe: null,
-  insets() {
+  _probe: null, _raf: 0, _w: 0,
+
+  /* 지금 실제로 보이는 화면 사각형(CSS px) */
+  viewRect() {
+    const de = document.documentElement;
+    const vv = window.visualViewport;
+    const list = [];
+    if (vv && vv.width > 0 && vv.height > 0) {
+      list.push({ l: vv.offsetLeft || 0, t: vv.offsetTop || 0, w: vv.width, h: vv.height });
+    }
+    if (window.innerWidth > 0 && window.innerHeight > 0) {
+      list.push({ l: 0, t: 0, w: window.innerWidth, h: window.innerHeight });
+    }
+    if (de && de.clientWidth > 0 && de.clientHeight > 0) {
+      list.push({ l: 0, t: 0, w: de.clientWidth, h: de.clientHeight });
+    }
+    if (!list.length) return { l: 0, t: 0, w: this.W, h: this.H };
+    /* 여러 값이 있으면 가장 작은(= 가장 보수적인) 사각형을 쓴다 */
+    let r = list[0];
+    for (let i = 1; i < list.length; i++) if (list[i].w * list[i].h < r.w * r.h) r = list[i];
+    return r;
+  },
+
+  insets(portrait) {
     if (!this._probe) {
       const d = document.createElement('div');
       d.setAttribute('aria-hidden', 'true');
@@ -95,35 +129,52 @@ const Stage = {
       this._probe = d;
     }
     const cs = getComputedStyle(this._probe);
-    return [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingRight) || 0,
+    const raw = [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingRight) || 0,
       parseFloat(cs.paddingBottom) || 0, parseFloat(cs.paddingLeft) || 0];
+    const r = this._vr || this.viewRect();
+    /* 비정상적으로 큰 값(화면의 1/3 이상)은 브라우저가 잘못 준 값으로 보고 버린다 */
+    const sane = (v, total) => (v > 0 && v < total * 0.34 ? v : 0);
+    if (portrait) {
+      /* 세로 — 위/아래(상태바·홈 인디케이터)만 반영, 좌우 인셋은 무시 */
+      return [sane(raw[0], r.h), 0, sane(raw[2], r.h), 0];
+    }
+    return [sane(raw[0], r.h), sane(raw[1], r.w), sane(raw[2], r.h), sane(raw[3], r.w)];
   },
+
+  apply(app, tx, ty, s) {
+    const t = this.rot
+      ? `translate(${tx.toFixed(3)}px,${ty.toFixed(3)}px) rotate(90deg) scale(${s.toFixed(5)})`
+      : `translate(${tx.toFixed(3)}px,${ty.toFixed(3)}px) scale(${s.toFixed(5)})`;
+    if (app.style.transform !== t) app.style.transform = t;
+  },
+
   fit() {
     const app = $('#app');
     if (!app) return;
-    const vw = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 854);
-    const vh = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 414);
-    const [st, sr, sb, sl] = this.insets();
-    const aw = Math.max(1, vw - sl - sr), ah = Math.max(1, vh - st - sb);
-    const portrait = vh > vw * 1.02;
-    let s, tx, ty;
-    if (!portrait) {
-      /* 가로: 854×414 를 가능한 크게, 가운데 정렬 */
-      s = Math.min(aw / this.W, ah / this.H);
-      tx = sl + (aw - this.W * s) / 2;
-      ty = st + (ah - this.H * s) / 2;
-      this.rot = 0;
-    } else {
-      /* 세로: 90° 회전 → 회전 후 폭 = 414s, 높이 = 854s */
-      s = Math.min(aw / this.H, ah / this.W);
-      tx = sl + (aw + this.H * s) / 2;
-      ty = st + (ah - this.W * s) / 2;
-      this.rot = 90;
+    const rect = this.viewRect();
+    this._vr = rect;
+    const portrait = rect.h > rect.w * 1.02;
+    const [st, sr, sb, sl] = this.insets(portrait);
+    const al = rect.l + sl, at = rect.t + st;
+    const aw = Math.max(1, rect.w - sl - sr), ah = Math.max(1, rect.h - st - sb);
+    this.rot = portrait ? 90 : 0;
+    const place = (s) => (portrait
+      ? [al + (aw + this.H * s) / 2, at + (ah - this.W * s) / 2]   /* 세로: 회전 후 폭 414s·높이 854s */
+      : [al + (aw - this.W * s) / 2, at + (ah - this.H * s) / 2]);  /* 가로: 854×414 그대로 */
+    let s = portrait ? Math.min(aw / this.H, ah / this.W) : Math.min(aw / this.W, ah / this.H);
+    /* 적용해 보고, 보이는 사각형을 넘치면 넘친 비율만큼 줄여 다시 놓는다 */
+    let [tx, ty] = place(s);
+    this.apply(app, tx, ty, s);
+    for (let i = 0; i < 3; i++) {
+      const r = app.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) break;
+      const k = Math.min((rect.w - 0.75) / r.width, (rect.h - 0.75) / r.height);
+      if (k > 0.9999) break;
+      s *= k;
+      [tx, ty] = place(s);
+      this.apply(app, tx, ty, s);
     }
-    this.scale = s;
-    const t = this.rot ? `translate(${tx}px,${ty}px) rotate(90deg) scale(${s})`
-      : `translate(${tx}px,${ty}px) scale(${s})`;
-    if (app.style.transform !== t) app.style.transform = t;
+    this.scale = +s.toFixed(5);
     document.documentElement.classList.toggle('portrait', portrait);
     /* 세로일 때만 회전 안내 — 잠시 보였다가 사라진다 */
     const hint = $('#rotHint');
@@ -134,6 +185,28 @@ const Stage = {
         this._ht = setTimeout(() => hint.classList.add('off'), 4200);
       } else hint.classList.add('off');
     }
+    /* V1.4.1 — 필드 캔버스가 무대(854×414)와 다른 크기로 잡혀 있으면(창 크기로 잘못
+       잡히면 무대의 일부만 그려져 화면이 잘린 것처럼 보인다) 여기서 바로 고친다. */
+    try {
+      const F = (window.MK_DEBUG && window.MK_DEBUG.Field) || null;
+      if (F && F.cv && $('#fieldScreen') && $('#fieldScreen').classList.contains('on')
+        && (F.W !== this.W || F.H !== this.H)) F.resize();
+    } catch (e) { }
+  },
+
+  fitSoon() {
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this.fit(); });
+  },
+
+  /* 첫 몇 초는 브라우저가 화면 크기를 늦게 확정하는 경우를 위해 계속 확인한다 */
+  watch(ms) {
+    clearInterval(this._w);
+    const t0 = Date.now();
+    this._w = setInterval(() => {
+      this.fit();
+      if (Date.now() - t0 >= ms) { clearInterval(this._w); this._w = 0; }
+    }, 200);
   },
   /* 뷰포트 좌표(px) → 무대 좌표(px) — 데미지 숫자·이펙트 위치 계산용 */
   pt(clientX, clientY) {
@@ -148,9 +221,25 @@ const Stage = {
   },
   init() {
     this.fit();
-    window.addEventListener('resize', () => this.fit());
-    window.addEventListener('orientationchange', () => setTimeout(() => this.fit(), 220));
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.fit());
+    const soon = () => this.fitSoon();
+    window.addEventListener('resize', soon);
+    window.addEventListener('orientationchange', () => {
+      this.fit();
+      setTimeout(soon, 80); setTimeout(soon, 240); setTimeout(soon, 600);
+    });
+    window.addEventListener('pageshow', soon);
+    window.addEventListener('load', soon);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { soon(); setTimeout(soon, 160); }
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', soon);
+      window.visualViewport.addEventListener('scroll', soon);
+    }
+    if (window.ResizeObserver) {
+      try { new ResizeObserver(soon).observe(document.documentElement); } catch (e) { }
+    }
+    this.watch(5200);
   },
 };
 
@@ -158,7 +247,7 @@ const Stage = {
 const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null, obj: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.4.0';
+const ASSET_V = '1.4.1';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -672,10 +761,18 @@ const Field = {
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     /* V1.2.2 — window 기준이 아니라 '게임 화면(#app)' 기준 크기로 캔버스를 잡는다.
-       PC처럼 화면이 넓어 #app 이 가운데로 좁혀질 때 window 폭으로 잡으면 그림이 가로로 눌린다. */
+       PC처럼 화면이 넓어 #app 이 가운데로 좁혀질 때 window 폭으로 잡으면 그림이 가로로 눌린다.
+       V1.4.1 — 숨김 화면이면 host.clientWidth 가 0 이라 예전에는 window 크기로 떨어졌고,
+       그 상태로 필드에 들어오면 390×844 캔버스를 854×414 무대에 그려 화면 절반이 잘렸다.
+       이제는 언제나 무대(#app) 크기를 쓰고, 그래도 0 이면 무대 상수로 간다. */
     const host = this.cv.parentElement || document.getElementById('app');
-    this.W = Math.max(1, Math.round(host.clientWidth || window.innerWidth));
-    this.H = Math.max(1, Math.round(host.clientHeight || window.innerHeight));
+    const app = document.getElementById('app');
+    const hw = Math.round((host && host.clientWidth) || 0);
+    const hh = Math.round((host && host.clientHeight) || 0);
+    const aw = Math.round((app && app.clientWidth) || 0) || Stage.W;
+    const ah = Math.round((app && app.clientHeight) || 0) || Stage.H;
+    this.W = Math.max(1, hw > 0 ? Math.min(hw, aw) : aw);
+    this.H = Math.max(1, hh > 0 ? Math.min(hh, ah) : ah);
     this.cv.width = Math.round(this.W * dpr); this.cv.height = Math.round(this.H * dpr);
     this.cv.style.width = this.W + 'px'; this.cv.style.height = this.H + 'px';
     this.dpr = dpr;
@@ -1011,8 +1108,9 @@ const Field = {
     this.cv = cv;
     if (!this.ctx) this.ctx = cv.getContext('2d');
     const host = cv.parentElement || document.getElementById('app');
-    const w = host ? host.clientWidth : window.innerWidth;
-    const h = host ? host.clientHeight : window.innerHeight;
+    const app = document.getElementById('app');
+    const w = Math.round((host && host.clientWidth) || (app && app.clientWidth) || 0) || Stage.W;
+    const h = Math.round((host && host.clientHeight) || (app && app.clientHeight) || 0) || Stage.H;
     if (!cv.width || !cv.height || !this.W || !this.H || this.W !== w || this.H !== h) this.resize();
   },
 
