@@ -326,10 +326,10 @@ img{image-rendering:pixelated}
 .encflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .18s}
 .fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .3s;z-index:8}
 
-/* ======================================================= BATTLE (V1.2.2 재배치)
-   세로(390×844)·가로/와이드(1280×800) 어디서도 UI가 한쪽으로 쏠리지 않게 3단 flex 구조로 바꿨다.
+/* ======================================================= BATTLE (V1.2.4 진영 원복)
+   세로(390×844)·가로/와이드(1280×800) 어디서도 UI가 한쪽으로 쏠리지 않게 3단 flex 구조 (V1.2.2 유지).
      .b-top    적 상태 판 + 기능 키 (고정 높이)
-     .b-stage  전투 무대 — 왼쪽 아군, 오른쪽 적 (남는 높이 전부)
+     .b-stage  전투 무대 — 왼쪽 적, 오른쪽 아군 (V1.2.4 에서 원작대로 원복)
      .b-bottom 전투 메시지 → 명령 크로스 → 아군 카드 (고정 높이)
    각 구역은 서로 겹치지 않고, 팝업(스킬·아이템 창)만 조작부 위에 뜬다. */
 #battleScreen{background:#04070d;overflow:hidden}
@@ -384,7 +384,7 @@ img{image-rendering:pixelated}
   font-size:12px;color:#fff;text-shadow:1px 1px 0 #000;letter-spacing:0;white-space:nowrap;
 }
 
-/* ---------------- 무대: 좌 아군 / 우 적 ---------------- */
+/* ---------------- 무대: 좌 적 / 우 아군 (V1.2.4 원작 진영) ---------------- */
 .b-stage{position:relative;flex:1 1 auto;min-height:132px;z-index:3;overflow:hidden}
 .b-enemies,.b-allies{position:absolute;inset:0;pointer-events:none}
 .b-enemies .mon,.b-allies .mon{position:absolute;pointer-events:auto;transition:opacity .3s}
