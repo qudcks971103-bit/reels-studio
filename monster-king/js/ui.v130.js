@@ -214,7 +214,7 @@
         ic.className = 'ic';
         const r = UAR('tab_' + k + '_off');
         if (r) { ic.style.backgroundPosition = (-r[0]) + 'px ' + (-r[1]) + 'px'; ic.style.width = r[2] + 'px'; ic.style.height = r[3] + 'px'; }
-        ic.style.transform = 'scale(.86)';
+        ic.style.transform = 'scale(.84)';
         b.appendChild(ic);
         const l = document.createElement('div'); l.className = 'lb'; l.textContent = lb; b.appendChild(l);
         b.onclick = () => { A.Audio2.sfx('select'); this.open(k, true); };
@@ -561,7 +561,7 @@
         const mon = A.monOf(m.no);
         const b = el('<div class="pt-ball' + (idx === this.sel ? ' on' : '') + (i < s.party.length ? ' used' : '') + '"><span class="e">E</span></div>');
         b.style.setProperty('--fc', ELTINT[mon.element] || '#3c5166');
-        b.appendChild(monsterBall(mon.element, 32));
+        b.appendChild(monsterBall(mon.element, 30));
         b.onclick = () => {
           A.Audio2.sfx('select');
           if (this.sel === idx) this.partyOk(); else { this.sel = idx; this.render(); }
@@ -590,7 +590,7 @@
         const mx = A.maxHp(m);
         const left = el('<div class="pt-left"></div>');
         left.appendChild(el('<div class="aura"></div>'));
-        left.appendChild(A.monCanvas(m.no, false, 98, 0, 0));
+        left.appendChild(A.monCanvas(m.no, false, 88, 0, 0));
         const gs = el('<div class="pt-gauges"></div>');
         gs.appendChild(el('<div class="pt-g"><b>HP</b><div class="bar"><i style="width:' + Math.round(Math.max(0, m.hp) / mx * 100) + '%"></i></div><em>' + m.hp + '/' + mx + '</em></div>'));
         const spv = m.sp == null ? A.SP_MAX : m.sp;
@@ -883,7 +883,7 @@
       const bnr = this.banner && this.banner.mode === this.mode ? this.banner : { txt: (this.mode === 'enhance' ? '몬스터 강화' : '몬스터 조합'), cls: '' };
       html.push('<div class="mng-banner ' + (bnr.cls || '') + '" id="mngBanner">' + bnr.txt + '</div>');
       html.push('<div class="mng-stage"><div class="mng-circle"><div class="ring"></div><div class="ring b"></div><div class="spark"></div></div>' +
-        '<div class="mng-info" id="mngInfo"></div>' + (this.mode === 'enhance' ? '<div class="mng-mat" id="mngMat"></div>' : '') + '</div>');
+        '<div class="mng-info" id="mngInfo"></div></div>');
       if (this.mode === 'enhance') {
         html.push('<div class="mng-cost"><span>강화확률 <b id="mngRate">80%</b></span><span>강화비용 <b id="mngCost">G 100</b></span></div>');
       } else {
@@ -899,7 +899,7 @@
         if (!src) return;
         r.style.backgroundPosition = (-src[0]) + 'px ' + (-src[1]) + 'px';
         r.style.width = src[2] + 'px'; r.style.height = src[3] + 'px';
-        r.style.transform = i === 0 ? 'scale(1.64)' : 'scale(1.26)';
+        r.style.transform = i === 0 ? 'scale(1.82)' : 'scale(1.42)';
       });
       const spark = body.querySelector('.mng-circle .spark');
       const bs = UAR('fx_burst_10');
@@ -955,7 +955,7 @@
         if (A1 && !B1) circle.appendChild(el('<div style="position:absolute;bottom:6px;left:0;right:0;text-align:center;color:#6d829a;font-size:10px">두 번째를 고르세요</div>'));
         else if (A1 && B1) circle.appendChild(el('<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#ffd75e;font-size:16px;z-index:3">+</div>'));
       } else if (m) {
-        circle.appendChild(A.monCanvas(m.no, false, 64, 0, 0));
+        circle.appendChild(A.monCanvas(m.no, false, 72, 0, 0));
       } else {
         circle.appendChild(el('<div style="color:#6d829a;font-size:11px">비어 있음</div>'));
       }
@@ -993,8 +993,12 @@
         info.appendChild(el('<div class="mng-stat"><b>조합</b><span>' + (A1 ? '1/2' : '0/2') + ' → ' + (B1 ? '2/2' : '1/2') + '</span></div>'));
       }
 
-      // 재료 칸 (강화)
-      const mat = body.querySelector('#mngMat');
+      // 재료 칸 (강화) — 이름/스탯 아래에 붙인다
+      let mat = null;
+      if (this.mode === 'enhance') {
+        mat = el('<div class="mng-mat" id="mngMat"></div>');
+        info.appendChild(mat);
+      }
       if (mat) {
         const s2 = S();
         const mi = this.mat || this.matItem();
