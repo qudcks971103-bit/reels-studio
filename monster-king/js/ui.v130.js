@@ -1,5 +1,5 @@
 /* =========================================================================
-   몬스터 포획왕 V1.3.0 — 원작 5대 창 UI (STATUS · ITEM/NET · PARTY · 몬스터 관리소 · 배틀)
+   몬스터 포획왕 V1.3.1 — 원작 5대 창 UI (STATUS · ITEM/NET · PARTY · 몬스터 관리소 · 배틀)
    사용자가 보낸 원작 iOS 캡처 5장 + 6번째 동영상 분석을 그대로 옮긴 모듈.
    · 6탭 창: STATUS / ITEM / PARTY / QUEST / NET / OPTION (원작 ui.webp 탭)
    · 아이템·몬스터볼 아이콘: APK ui_item.fbm · ui.uiart 원본 타일
@@ -15,7 +15,7 @@
   const ELK = ['water', 'fire', 'wood', 'wind'];
   const ELTINT = { water: '#4fb8f0', fire: '#ff6a4a', wood: '#57c86a', wind: '#ffd75e', light: '#fff1a8', dark: '#b06cff', earth: '#c9a86a' };
   const TABS = [['status', 'STATUS'], ['item', 'ITEM'], ['party', 'PARTY'], ['quest', 'QUEST'], ['net', 'NET'], ['option', 'OPTION']];
-  const BALL_VER = '1.3.0';
+  const BALL_VER = '1.3.1';
 
   const UI_IMG = new Image();
   UI_IMG.src = 'assets/ui/ui.webp?v=' + BALL_VER;
@@ -702,7 +702,7 @@
         setTimeout(() => { A.Audio2.play('title'); A.switchScreen('title'); }, 200);
       }));
       wrap.appendChild(box);
-      const info = el('<div class="it-desc" style="min-height:40px"><div class="t1">[ <b>몬스터 포획왕 V1.3.0</b> ]</div><div class="t2 off">APK 배틀몬스터 리부트 UI 복원 · 개인 감상용</div></div>');
+      const info = el('<div class="it-desc" style="min-height:40px"><div class="t1">[ <b>몬스터 포획왕 V1.3.1</b> ]</div><div class="t2 off">APK 배틀몬스터 리부트 UI 복원 · 개인 감상용</div></div>');
       wrap.appendChild(info);
       body.appendChild(wrap);
     },
