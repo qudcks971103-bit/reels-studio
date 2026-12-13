@@ -2275,7 +2275,10 @@ const Battle = {
   drawBattle(g, no, kind, fi, size, ally) {
     if (!IMG.mon) return;
     const rec = sprFront(no);
-    const side = rec && rec.slots && rec.slots[2];
+    /* rec.bat = 전투에 쓸 슬롯 번호(기본 2=옆모습). 옆모습이 두 동강으로 저장된
+       23(이그니스)·51(만드라고라)은 0(정면)으로 지정해 잘린 그림이 나오지 않게 한다. */
+    const bi = (rec && rec.bat != null) ? rec.bat : 2;
+    const side = rec && rec.slots && rec.slots[bi];
     const sl = (side && side.f && side.f.length) ? side
       : (rec && (rec.slots[rec.pose - 1] || rec.slots[0]));
     if (!sl || !sl.f.length) { drawNoArt(g, size, 0, 0, size, size); return; }
