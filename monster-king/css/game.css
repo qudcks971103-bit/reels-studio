@@ -78,8 +78,15 @@ img{image-rendering:pixelated}
 
 /* ======================================================= TITLE */
 /* 원작 타이틀: 용의 얼굴 아트를 화면 폭에 꽉 차게(가로 크롭 없이) 올리고
-   그 아래 중앙에 메뉴 → 로고 → 버전 → 저작권을 한 축에 세운다. */
-#titleScreen{background:#000}
+   그 아래 중앙에 메뉴 → 로고 → 버전 → 저작권을 한 축에 세운다.
+   V1.2.3 — 화면 높이가 달라져도 겹치지 않도록 메뉴·로고·버전을 %좌표 대신
+   세로 흐름(flex)으로 쌓고, 아트/저작권만 배경에 절대 배치한다. */
+#titleScreen{background:#000;--tt-safe:env(safe-area-inset-bottom,0px);
+  --tt-pad-top:clamp(20px,28vh,260px);--tt-pad-bottom:calc(clamp(52px,9.5vh,104px) + var(--tt-safe))}
+#titleScreen.on{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:var(--tt-pad-top) 0 var(--tt-pad-bottom);
+}
 .tt-art{position:absolute;left:0;right:0;top:0;height:min(52vh,470px);overflow:hidden}
 .tt-art::after{content:'';position:absolute;inset:0;
   background:linear-gradient(rgba(0,0,0,0) 52%,rgba(0,0,0,.72) 82%,#000 100%)}
@@ -97,7 +104,7 @@ img{image-rendering:pixelated}
 .tt-shade{position:absolute;inset:0;pointer-events:none;background:
   linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,0) 26%,rgba(0,0,0,0) 44%,rgba(0,0,0,.55) 62%,#000 96%)}
 .tt-menu{
-  position:absolute;left:50%;top:53%;transform:translate(-50%,-50%);
+  position:relative;left:auto;top:auto;transform:none;flex:none;
   display:flex;flex-direction:column;gap:9px;width:216px;z-index:3;
 }
 .tt-btn{
@@ -121,20 +128,33 @@ img{image-rendering:pixelated}
 .tt-btn.on::before{left:-12px;border-right:7px solid #cfe6ff}
 .tt-btn.on::after{right:-12px;border-left:7px solid #cfe6ff}
 
-.tt-logo{position:absolute;left:50%;top:74%;transform:translate(-50%,-50%);width:168px;opacity:.94;z-index:2;pointer-events:none}
+.tt-logo{position:relative;left:auto;top:auto;transform:none;flex:none;width:168px;margin-top:16px;opacity:.94;z-index:2;pointer-events:none}
 .tt-logo img{width:100%;filter:drop-shadow(0 3px 6px rgba(0,0,0,.9))}
 .tt-reboot{display:block;text-align:center;margin-top:-2px;font-size:24px;letter-spacing:0;text-indent:0;
   color:#e23b2c;text-shadow:1px 1px 0 #000,0 0 10px rgba(226,59,44,.55)}
-.tt-ver{position:absolute;left:50%;top:83%;transform:translateX(-50%);font-size:12px;color:#e8eef8;text-shadow:1px 1px 0 #000;z-index:3}
-.tt-copy{position:absolute;left:0;right:0;bottom:2.2%;text-align:center;font-size:12px;color:#8e99a8;letter-spacing:0}
-.tt-meta{position:absolute;left:0;right:0;bottom:6.5%;text-align:center;font-size:12px;color:#8fb0d0;z-index:3}
+.tt-ver{position:relative;left:auto;top:auto;transform:none;flex:none;margin-top:6px;font-size:12px;color:#e8eef8;text-shadow:1px 1px 0 #000;z-index:3}
+.tt-copy{position:absolute;left:0;right:0;bottom:calc(2.2% + var(--tt-safe));text-align:center;font-size:12px;color:#8e99a8;letter-spacing:0;z-index:4}
+.tt-meta{position:absolute;left:0;right:0;bottom:calc(6.5% + var(--tt-safe));text-align:center;font-size:12px;color:#8fb0d0;z-index:4}
+/* 아주 낮은 화면(가로 모드·작은 창)에서도 넘치지 않게 축소 */
+@media (max-height:620px){
+  .tt-menu{width:196px;gap:6px}
+  .tt-btn{height:27px}
+  .tt-logo{width:138px;margin-top:10px}
+  .tt-reboot{font-size:19px}
+  #titleScreen{--tt-pad-top:10px;--tt-pad-bottom:calc(44px + var(--tt-safe))}
+}
 
-/* 게임하기 누른 순간의 연출 (원작: 회색 바 + 보라 오브 → 로고 플래시) */
-.tt-press{position:absolute;inset:0;display:none;z-index:9}
-.tt-press.on{display:block}
+/* 게임하기 누른 순간의 연출 (원작: 회색 바 + 보라 오브 → 로고 플래시)
+   오브 → 바 → 로고를 세로 흐름으로 쌓아 서로 가리지 않게 한다. */
+.tt-press{
+  position:absolute;inset:0;display:none;z-index:9;
+  flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:var(--tt-pad-top) 0 var(--tt-pad-bottom);
+}
+.tt-press.on{display:flex}
 #titleScreen.pressing .tt-menu,#titleScreen.pressing .tt-logo{opacity:0;transition:opacity .15s}
 .press-bar{
-  position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);
+  position:relative;left:auto;top:auto;transform:none;order:2;flex:none;
   width:0;height:30px;opacity:0;
   background:linear-gradient(rgba(238,244,252,.98),rgba(206,218,232,.98));
   border:1px solid #fff;border-radius:2px;box-shadow:0 0 18px rgba(190,220,255,.9);
@@ -144,20 +164,20 @@ img{image-rendering:pixelated}
 }
 .tt-press.on .press-bar{width:300px;opacity:1}
 .press-orb{
-  position:absolute;left:50%;top:36%;transform:translate(-50%,-50%) scale(.2);
-  width:64px;height:64px;opacity:0;z-index:5;
+  position:relative;left:auto;top:auto;order:1;flex:none;
+  transform:scale(.2);width:88px;height:88px;opacity:0;z-index:5;
   filter:drop-shadow(0 0 16px rgba(160,120,255,1));
   transition:transform .3s cubic-bezier(.2,1.4,.5,1),opacity .2s;
 }
-.tt-press.on .press-orb{transform:translate(-50%,-50%) scale(1);opacity:1;animation:orbPulse .5s infinite alternate}
-.press-orb .sp{width:64px;height:64px;background-size:auto;transform:scale(64/88);transform-origin:0 0;filter:sepia(1) saturate(6) hue-rotate(180deg) brightness(1.15);mix-blend-mode:screen}
+.tt-press.on .press-orb{transform:scale(1);opacity:1;animation:orbPulse .5s infinite alternate}
+.press-orb .sp{filter:sepia(1) saturate(6) hue-rotate(180deg) brightness(1.15);mix-blend-mode:screen}
 @keyframes orbPulse{from{filter:drop-shadow(0 0 8px rgba(160,120,255,.8))}
   to{filter:drop-shadow(0 0 24px rgba(210,180,255,1))}}
 .press-logo{
-  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.4);
-  width:230px;opacity:0;z-index:3;transition:all .34s cubic-bezier(.2,1.2,.4,1);
+  position:relative;left:auto;top:auto;order:3;flex:none;
+  transform:scale(.4);width:230px;opacity:0;z-index:3;transition:all .34s cubic-bezier(.2,1.2,.4,1);
 }
-.tt-press.on .press-logo{transform:translate(-50%,-50%) scale(1);opacity:1}
+.tt-press.on .press-logo{transform:scale(1);opacity:1}
 .press-logo img{width:100%;filter:drop-shadow(0 0 26px rgba(200,230,255,.95)) brightness(1.35)}
 .press-flash{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .1s}
 .press-flash.on{opacity:.92}

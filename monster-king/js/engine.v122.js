@@ -1511,7 +1511,11 @@ const WorldMap = {
   resize() {
     const cv = this.cv;
     if (!cv) return;
-    const w = this.host.clientWidth || 340;
+    /* V1.2.3 — host(#pBody)의 clientWidth는 padding까지 포함하므로 안쪽 여백을 빼야
+       지도가 창 밖으로 12px 삐져나와 가로 스크롤·잘림이 생기지 않는다. */
+    const cs = getComputedStyle(this.host);
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    const w = Math.max(180, (this.host.clientWidth || 340) - padX);
     const h = Math.max(240, Math.min(420, Math.round(window.innerHeight * 0.42)));
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
