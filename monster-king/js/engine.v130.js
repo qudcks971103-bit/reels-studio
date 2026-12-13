@@ -1275,7 +1275,7 @@ const Field = {
         /* V1.2.4 — 수호자는 NPC 그림이 아니라 그 지역 수호자 '몬스터' 그림으로 세운다 */
         let rec = AT.npc[n.sprite] || null, ffMon = null;
         if (n.mon) ffMon = this.monFieldFrame(n.mon, 'down', Math.floor(this.t / 220));
-        const h = n.mon ? 30 : 26, w = rec ? Math.round(rec.w * h / rec.h) : 20;
+        const h = n.mon ? 38 : 36, w = rec ? Math.round(rec.w * h / rec.h) : 26;
         const px = n.x * 16 + 8 + ox, py = n.y * 16 + oy;
         c.fillStyle = 'rgba(0,0,0,.35)';
         c.beginPath(); c.ellipse(px, py + 3, n.mon ? 11 : 9, 4, 0, 0, 6.3); c.fill();
@@ -1298,7 +1298,7 @@ const Field = {
           const ff = this.monFieldFrame(r.no, r.dir, Math.floor(this.t / 190 + r.hop));
           if (ff) {
             const fr = ff.f;
-            const h = 22, w = Math.round(fr[2] * h / fr[3]);
+            const h = 30, w = Math.round(fr[2] * h / fr[3]);
             c.save();
             if (ff.flip) { c.translate(px, 0); c.scale(-1, 1); c.translate(-px, 0); }
             c.drawImage(IMG.mon, fr[0], fr[1], fr[2], fr[3], px - w / 2, py - h + 2, w, h);
@@ -1325,7 +1325,7 @@ const Field = {
       } else if (hf) {
         const fi = this.moving ? Math.floor(this.walkT / WALK_FRAME_MS) % hf.f.length : 0;
         const r = hf.f[fi];
-        const h = 30, w = Math.round(r[2] * h / r[3]);
+        const h = 42, w = Math.round(r[2] * h / r[3]);
         const px = pp.x * 16 + 8 + ox, py = pp.y * 16 + oy;
         c.fillStyle = 'rgba(0,0,0,.38)';
         c.beginPath(); c.ellipse(px, py + 4, 8, 4, 0, 0, 6.3); c.fill();
@@ -5171,5 +5171,17 @@ function boot() {
 window.MK_DEBUG = { get S() { return S; }, IMG, Stage, Dlg, Field, Battle, Panels, FX, startWild, startBoss, save, load, newState, NPCS, Pop, Attr, ResultWin, WorldMap, TouchFx, Acq, STORY, QS, maxHp, monOf, statOf,
   spriteIndex() { return SPR; }, sprFront, sprBat, migrateSave,
   testBattle(n, lv) { const pool = poolFor(S.ch); const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild(pool[i % pool.length], lv || 5)); Battle.start({ enemy: arr }); } };
+
+/* V1.3.0 — 5대 창(STATUS·ITEM·PARTY·몬스터 관리소·배틀) UI 모듈이 쓰는 내부 API.
+   엔진을 다시 쓰지 않고도 원작 창을 그릴 수 있도록 필요한 심볼만 노출한다. */
+window.MK130API = {
+  get S() { return S; },
+  MON, ITEM, MKD, MKI, AT, UAR, SPR, IMG, Stage, Audio2, UI, Field, Battle, Panels, Dlg, FX, Pop, Acq, QS,
+  $, el, spCss, spDiv, itmDiv, itemOf, monCanvas, drawMonFrame, drawArt, sprFront, sprBat, monOf,
+  statOf, maxHp, expNeed, expToNext, statPlus, passivesOf, psum, nickname, addToBox, save, markDex, cureSt, stText,
+  EL_KR, EL_ICON, GRADE_ORDER, GRADE_COLOR, EMO, drawEmo, clamp, rnd, pick, josa, SP_MAX, SAVE_KEY,
+  newState, load, switchScreen, levelUpParty, fieldActive, assetUrl, ASSET_V,
+  applyItemToMon, itemEffectText, monName, ownedItems, itmCss, MKI, PTL: (typeof PTITLE !== 'undefined' ? PTITLE : null),
+};
 boot();
 })();
