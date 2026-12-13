@@ -16,6 +16,18 @@ const MKI = window.MKI || { items: [], icons: {} };
 const ITEM = {};
 (MKI.items || []).forEach((it) => { ITEM[it.k] = it; });
 const AT = MK.atlas;
+/* V1.4.0 — 원작 .mif 필드 데이터(오브젝트 7,816개·히든상자 68개·포털 783개·스폰 451개)와
+   주인공 걷기/대시 슬롯(3~8)은 data.items.v120.js 끝에 붙은 window.MKF 가 싣는다.
+   data.v110.js 의 아틀라스에는 정지 슬롯(0·1·2)만 있어서, 걷기 슬롯을 여기서 합쳐 준다. */
+const MKF = window.MKF || { area: {}, obj: {}, hero: {} };
+(function mergeHeroSlots() {
+  const H = MKF.hero || {};
+  ['3', '4', '5', '6', '7', '8'].forEach((k) => {
+    const h = H[k];
+    /* 걷기·대시 프레임은 새 아틀라스(field_v140.webp = IMG.obj)에 있다 — sheet 표시로 구분한다 */
+    if (h && Array.isArray(h.f)) AT.hero[k] = { f: h.f, w: h.w, h: h.h, sheet: 'obj' };
+  });
+})();
 const UAR = MK.uiart || {};
 const FXF = MK.fx || {};
 
@@ -143,10 +155,10 @@ const Stage = {
 };
 
 /* ---------------------------------------------------------- assets */
-const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null };
+const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null, obj: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.3.4';
+const ASSET_V = '1.4.0';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -170,8 +182,8 @@ const READY = (async () => {
     bgJobs.push(loadImg('assets/bg/ch' + ch + '.webp').then((im) => { IMG.bg[ch] = im; }));
     if (ch <= 2) bgJobs.push(loadImg('assets/bg/ch' + ch + '_fg.webp').then((im) => { IMG.fg[ch] = im; }));
   }
-  const [m, ui, emo, touch, itm] = await Promise.all(jobs);
-  IMG.mon = m; IMG.art = m; IMG.ui = ui; IMG.emo = emo; IMG.touch = touch; IMG.itm = itm;   // 몬스터·주인공·초상화·아이콘 + 이모션 + 터치 이펙트
+  const [m, ui, emo, touch, itm, objsheet] = await Promise.all(jobs.concat([loadImg(MKF.sheet || 'assets/atlas/field_v140.webp')]));
+  IMG.mon = m; IMG.art = m; IMG.ui = ui; IMG.emo = emo; IMG.touch = touch; IMG.itm = itm; IMG.obj = objsheet;   // 몬스터·주인공·초상화·아이콘 + 이모션 + 터치 이펙트 + 필드 오브젝트
   await Promise.all(tileJobs.concat(bgJobs, btJobs, bxJobs));
 })();
 
@@ -316,6 +328,7 @@ function newState() {
     box: [],
     dex: {}, items: { normal: 8, super: 2, hyper: 0, c0: 3, c1: 1, ball_fire: 1, m0: 1, m1: 1 },
     boost: {}, ver: 3,
+    boxes: {},   /* V1.4.0 — 연 히든 상자(지역 번호 = 1). 원작 Map_boxSetExist 비트필드와 같은 역할 */
     ch: 1, cleared: {}, steps: 0, isl: { lv: 1, exp: 0, cleared: {}, unlocked: false }, st: 0, stp: 0,
     time: Date.now(),
   };
@@ -341,9 +354,15 @@ function migrateSave(d) {
   out.boost = merge(base.boost, d.boost);
   out.isl = merge(base.isl, d.isl);
   out.dex = merge({}, d.dex);
+  /* V1.4.0 — 아주 옛 저장값에는 도감 값이 1 같은 숫자로 들어 있다. 그대로 두면 markDex 가 던진다. */
+  Object.keys(out.dex).forEach((k) => {
+    const v = out.dex[k];
+    if (!v || typeof v !== 'object') out.dex[k] = { seen: 1 };
+  });
   out.q = merge({}, d.q);
   out.qp = merge({}, d.qp);
   out.cleared = merge({}, d.cleared);
+  out.boxes = merge({}, d.boxes);   /* V1.4.0 — 예전 세이브에는 없는 키라 빈 객체로 시작(진행 중이던 상자는 다시 닫혀 있다) */
   if (!out.isl.cleared) out.isl.cleared = {};
   if (typeof out.isl.lv !== 'number' || out.isl.lv < 1) out.isl.lv = 1;
   if (typeof out.isl.exp !== 'number') out.isl.exp = 0;
@@ -561,8 +580,15 @@ function monCanvas(no, back, size, slot, fi) {
 
 /* ---------------------------------------------------------- field */
 const TILE = 16;          // 한 타일 = 16px
-const TILE_MS = 170;      // 한 타일을 걷는 시간(ms) — 보간 이동
-const WALK_FRAME_MS = 90; // 걷기 애니메이션 프레임 간격(ms)
+/* V1.4.0 — 원작 이동 속도로 맞춤
+   원작 Field_Hero_procMOVE 는 걷기 6px/게임틱·20fps = 120px/s → 16px 타일 한 칸 = 133ms.
+   V1.3.x 는 170ms(94px/s)로 원작보다 1.28배 느렸다(사용자가 "원작이 1.25배 빨랐다"고 한 그 차이). */
+const TILE_MS = 133;      // 한 타일을 걷는 시간(ms) — 보간 이동
+/* 원작 걷기 8프레임 × 50ms = 400ms = 48px = 3타일 (Field_Hero_procAction 슬롯 3·4·5) */
+const WALK_FRAME_MS = 50; // 걷기 애니메이션 프레임 간격(ms)
+/* 주인공은 2탭 정지/걷기 슬롯의 셀 높이가 38~42px 로 달라서, 42px 고정으로 늘리면
+   걷기 시작할 때 몸이 커졌다 작아졌다 한다. 원작처럼 '픽셀 고정 배율'로 그린다. */
+const HERO_K = 42 / 39;
 
 /* ---------------- 야생 조우 빈도 (V1.1.0) ----------------
    이전: 9~18걸음마다 62% 판정 → 걷는 내내 전투가 끊이지 않았다.
@@ -653,7 +679,9 @@ const Field = {
     this.cv.width = Math.round(this.W * dpr); this.cv.height = Math.round(this.H * dpr);
     this.cv.style.width = this.W + 'px'; this.cv.style.height = this.H + 'px';
     this.dpr = dpr;
-    this.scale = this.W < 380 ? 2 : 2;
+    /* V1.4.0 — 사용자가 요청한 0.6배 시야. 원작 16px 타일을 그대로 두고 화면 배율만 낮춰
+       나무·던전·배회 몬스터·상자까지 한눈에 들어오게 한다(기존 2 → 1.2). */
+    this.scale = 1.2;
   },
 
   /* 원작 D-pad: 버튼을 꾹 누르면 계속 걷고, 손가락을 떼지 않고 다른 방향으로 밀면 그 방향으로 꺾인다.
@@ -1010,6 +1038,7 @@ const Field = {
       }
     }
     this.px = S.x; this.py = S.y;
+    this._arrive = area + ':' + S.x + ',' + S.y;   /* V1.4.0 — 포털 도착 지점에서 즉시 재워프 금지 */
     this.step = null; this.walkT = 0; this.moving = false;
     this.trail = [];
     this.placeNpcs();
@@ -1035,22 +1064,163 @@ const Field = {
     save();
   },
 
+  /* V1.4.0 — 원작 .mif 지역 데이터(오브젝트·상자·포털·스폰·출현종)를 한 번만 풀어 캐시한다 */
+  fieldData(area) {
+    this._fd = this._fd || {};
+    const k = String(area);
+    if (this._fd[k] !== undefined) return this._fd[k];
+    const src = (MKF.area || {})[k];
+    let out = null;
+    if (src) {
+      const nums = (s) => (s ? String(s).split(';').filter(Boolean).map((v) => v.split(',').map(Number)) : []);
+      out = {
+        name: src.name, t: src.t, w: src.w, h: src.h,
+        objs: nums(src.o).map((p) => ({ x: p[0], y: p[1], fr: p[2] })),
+        boxes: nums(src.b).map((p) => ({ x: p[0], y: p[1] })),
+        portals: nums(src.p).map((p) => ({ x: p[0], y: p[1], dest: p[2], flag: p[3], dx: p[4], dy: p[5] })),
+        spawns: nums(src.s).map((p) => ({ x: p[0], y: p[1] })),
+        mons: nums(src.m).map((p) => ({ no: p[0], w: p[1] })),
+      };
+    }
+    this._fd[k] = out;
+    return out;
+  },
+
+  /* 오브젝트 프레임 → 아틀라스 rect. 100 이상은 obj_f_99(프레임 = 슬롯+100),
+     0~99 는 지역 타일셋의 obj_f_0{type+1} 시트. 이 APK 에 없는 시트(obj_f_06)는 그리지 않는다. */
+  objSheetKey(fr, t) {
+    if (fr >= 100) return '99';
+    const k = '0' + (t + 1);
+    return (MKF.obj || {})[k] ? k : null;
+  },
+  objRect(fr, t) {
+    const key = this.objSheetKey(fr, t);
+    if (!key) return null;
+    const arr = (MKF.obj || {})[key];
+    const r = arr && arr[fr >= 100 ? fr - 100 : fr];
+    return (r && r.length === 4) ? r : null;
+  },
+
+  /* 이 지역에서 그려야 할 오브젝트(상자 176/177 은 상태를 따로 그리므로 뺀다) */
+  areaObjs(area) {
+    this._ao = this._ao || {};
+    const k = String(area);
+    if (this._ao[k]) return this._ao[k];
+    const fd = this.fieldData(area);
+    const m = MK.maps[area];
+    const list = [];
+    if (fd && m) {
+      const VW = vwOf(m);
+      for (const o of fd.objs) {
+        if (o.x < 0 || o.y < 0 || o.x >= VW || o.y >= m.h) continue;
+        if (o.fr === 176 || o.fr === 177) continue;       /* 상자는 boxes/세이브 상태로 그린다 */
+        const r = this.objRect(o.fr, fd.t);
+        if (!r) continue;
+        list.push({ x: o.x, y: o.y, fr: o.fr, r });
+      }
+      /* 상자 — 닫힘(176) / 열림(177) */
+      for (const b of fd.boxes) {
+        const open = !!(S.boxes && S.boxes[k]);
+        const r = this.objRect(open ? 177 : 176, fd.t);
+        if (!r) continue;
+        list.push({ x: b.x, y: b.y, fr: open ? 177 : 176, r, box: true });
+      }
+    }
+    this._ao[k] = list;
+    return list;
+  },
+  /* 상자를 열었으므로 그 지역 오브젝트 캐시를 버린다(닫힘 → 열림 그림 교체) */
+  invalidateObjs(area) { if (this._ao) delete this._ao[String(area)]; },
+
+  /* 히든 상자 — 원작 Field_Box_mKeyPressed 처럼 가까이서 OK */
+  boxNear() {
+    if (!fieldActive()) return null;
+    const fd = this.fieldData(S.area);
+    if (!fd || !fd.boxes.length || !S.boxes || S.boxes[String(S.area)]) return null;
+    const px = S.x * 16 + 8, py = S.y * 16 + 16;
+    let best = null, bd = 1e9;
+    for (const b of fd.boxes) {
+      const d = Math.hypot((b.x * 16 + 8) - px, (b.y * 16 + 16) - py);
+      if (d <= 30 && d < bd) { bd = d; best = b; }
+    }
+    return best;
+  },
+  openBox(b) {
+    if (!b) return;
+    S.boxes = S.boxes || {};
+    S.boxes[String(S.area)] = 1;
+    this.invalidateObjs(S.area);
+    Audio2.sfx('select');
+    /* 원작 Battle_Drop_BOX() — 골드 / 회복약 / 몬스터볼 */
+    const roll = Math.random();
+    if (roll < 0.45) {
+      const g = 40 + rnd(8) * 20;
+      S.gold = (S.gold || 0) + g;
+      Acq.add(null, '골드 +' + g + ' (보물상자)');
+      UI.topToast('보물상자 · 골드 +' + g);
+    } else if (roll < 0.75) {
+      Acq.item('c0', 1 + rnd(2), '보물상자에서 획득');
+    } else if (roll < 0.95) {
+      Acq.item('normal', 1 + rnd(2), '보물상자에서 획득');
+    } else {
+      Acq.item('super', 1, '보물상자에서 획득');
+    }
+    save(); UI.hud();
+  },
+
   placeRoamers() {
     const m = this.area();
     this.roam = [];
-    if (!m || m.type > 3) return;
-    /* 필드에 돌아다니는 야생 — 예전 2~3마리에서 1~2마리로 줄이고, 플레이어와는 7칸 이상 떨어뜨린다 */
+    if (!m) return;
+    const fd = this.fieldData(S.area);
+    const px = S.x * 16 + 8, py = S.y * 16 + 8;
+    if (fd && fd.spawns.length) {
+      /* 원작 .mif 스폰 지점 — 홈 좌표 = 스폰 좌표, 출현종은 mini.mmi 가중치 추첨 */
+      for (const sp of fd.spawns) {
+        const wx = sp.x * 16 + 8, wy = sp.y * 16 + 8;
+        if (wx < 0 || wy < 0) continue;
+        if (Math.hypot(wx - px, wy - py) < 56) continue;    /* 화면 들어오자마자 닿지 않도록 */
+        this.roam.push(this.makeRoamer(this.pickSpawnNo(fd.mons), wx, wy));
+      }
+      return;
+    }
+    if (fd) return;                                   /* 마을·내부(스폰 0)에는 배회 몬스터가 없다 */
+    /* .mif 데이터가 없는 화면은 예전처럼 —— 지금은 149개 전 지역 데이터가 있어 사실상 쓰이지 않는다 */
+    if (m.t > 3) return;
     const n = 1 + (Math.random() < 0.5 ? 1 : 0);
     for (let i = 0; i < n; i++) {
       let tx = 0, ty = 0, tries = 0;
       do { tx = 2 + rnd(Math.max(1, vwOf(m) - 4)); ty = 2 + rnd(Math.max(1, m.h - 4)); tries++; }
       while ((this.blocked(tx, ty) || (Math.abs(tx - S.x) < 7 && Math.abs(ty - S.y) < 7)) && tries < 60);
       if (tries >= 60) continue;
-      this.roam.push({
-        no: pick(poolFor(S.ch)), x: tx, y: ty, px: tx, py: ty, dir: 'down',
-        step: null, wait: 400 + rnd(1400), alert: 0, hop: rnd(10),
-      });
+      this.roam.push(this.makeRoamer(pick(poolFor(S.ch)), tx * 16 + 8, ty * 16 + 8));
     }
+  },
+
+  makeRoamer(no, wx, wy) {
+    return {
+      no, hx: wx, hy: wy, x: wx, y: wy, tx: wx, ty: wy, dir: 'down',
+      state: 0, wait: 300 + rnd(1200), emo: 0, emoT0: 0, hop: rnd(10), moveT: 0,
+    };
+  },
+  pickSpawnNo(mons) {
+    if (!mons || !mons.length) return pick(poolFor(S.ch));
+    const tot = mons.reduce((a, b) => a + (b.w || 0), 0) || 1;
+    let r = Math.random() * tot;
+    for (const m of mons) { r -= (m.w || 0); if (r <= 0) return m.no; }
+    return mons[0].no;
+  },
+  /* 스폰 지점 ±40px(±2.5타일) 안의 막히지 않은 점을 새 배회 목표로 */
+  pickWander(r) {
+    const m = this.area();
+    if (!m) return;
+    const VW = vwOf(m) * 16, HH = m.h * 16;
+    for (let i = 0; i < 14; i++) {
+      const tx = clamp(r.hx + (Math.random() * 80 - 40), 8, VW - 8);
+      const ty = clamp(r.hy + (Math.random() * 80 - 40), 8, HH - 8);
+      if (!this.blocked(Math.floor(tx / 16), Math.floor(ty / 16))) { r.tx = tx; r.ty = ty; return; }
+    }
+    r.tx = r.hx; r.ty = r.hy;
   },
 
   placeNpcs() {
@@ -1114,6 +1284,8 @@ const Field = {
         if (this.trail.length > 22) this.trail.pop();
         S.x = st.tx; S.y = st.ty;
         S.steps = (S.steps || 0) + 1;
+        /* 원작 .mif 포털(783개) — 던전·지역 입구 타일을 밟으면 도착 좌표로 이동 */
+        if (this.stepPortal()) { this.moving = false; return; }
         this.stepCheck();
         if (!fieldActive()) { this.moving = false; return; }
       }
@@ -1171,37 +1343,81 @@ const Field = {
       tip.style.top = Math.round(ny) + 'px';
       tip.style.transform = 'translate(-50%,-100%)';
     }
+    /* 히든 상자 — 가까이 서면 '보물상자 조사' 안내(OK 를 누르면 열린다) */
+    this.nearBox = this.boxNear();
+    if (!this.near && this.nearBox && fieldActive()) {
+      const b = this.nearBox;
+      const tip = $('#npcTip');
+      tip.classList.remove('hide');
+      $('#npcTipText').textContent = '보물상자 조사';
+      const sc2 = this.scale;
+      tip.style.left = Math.round((b.x * 16 + 8 - this.camX) * sc2) + 'px';
+      tip.style.bottom = 'auto';
+      tip.style.top = Math.round((b.y * 16 + 2 - this.camY) * sc2 - sc2 * 24 - 4) + 'px';
+      tip.style.transform = 'translate(-50%,-100%)';
+    }
 
     /* 필드를 돌아다니는 야생 몬스터 — 닿으면 조우 */
     this.updateRoamers(dt, pp);
   },
 
+  /* V1.4.0 — 원작 Field_procCurr 배회 AI (Field_Monster_procCurr → Field_procCurr(obj, 4, 4000))
+     · 이동 4px/게임틱(20fps) = 80px/s — 주인공 걷기 120px/s 의 0.67배
+     · 스폰 지점 ±40px 배회 / 63px(4타일) 안에 들어오면 '!' 후 추적 (4000 = 63²)
+     · 126px(8타일) 밖으로 나가면 '?' 후 스폰 자리로 복귀 (16000 = 126²)
+     · 24px(1.5타일) 접촉하면 전투 (원작은 랜덤 인카운터가 아니라 필드 접촉) */
   updateRoamers(dt, pp) {
-    if (!this.roam) return;
+    if (!this.roam || !this.roam.length) return;
+    const SPD = 80, DET = 63, REL = 126, TOUCH = 24;
+    const hx = pp.x * 16 + 8, hy = pp.y * 16 + 8;
     for (const r of this.roam) {
-      if (r.step) {
-        r.step.t += dt;
-        const k = clamp(r.step.t / 420, 0, 1);
-        r.px = r.step.fx + (r.step.tx - r.step.fx) * k;
-        r.py = r.step.fy + (r.step.ty - r.step.fy) * k;
-        if (k >= 1) { r.x = r.step.tx; r.y = r.step.ty; r.step = null; r.wait = 500 + rnd(1600); }
-      } else {
-        r.wait -= dt;
-        if (r.wait <= 0) {
-          const dirs = [[0, 1, 'down'], [0, -1, 'up'], [1, 0, 'right'], [-1, 0, 'left']];
-          const d = dirs[rnd(4)];
-          const nx = r.x + d[0], ny = r.y + d[1];
-          r.dir = d[2];
-          if (!this.blocked(nx, ny)) r.step = { fx: r.x, fy: r.y, tx: nx, ty: ny, t: 0 };
-          r.wait = 300 + rnd(500);
+      const dx = hx - r.x, dy = hy - r.y;
+      const dist = Math.hypot(dx, dy);
+      if (r.state === 1) {                                   /* 추적 */
+        if (dist > REL) { r.state = 2; r.emo = 2; r.emoT0 = this.t; r.tx = r.hx; r.ty = r.hy; }
+        else { r.tx = hx; r.ty = hy; }
+      } else if (r.state === 0) {                            /* 배회 */
+        if (dist < DET) { r.state = 1; r.emo = 1; r.tx = hx; r.ty = hy; }
+        else {
+          r.wait -= dt;
+          if (Math.hypot(r.tx - r.x, r.ty - r.y) < 2) {
+            r.moveT = 0;
+            if (r.wait <= 0) { this.pickWander(r); r.wait = 500 + rnd(1500); }
+          }
         }
+      } else if (r.state === 2) {                            /* 복귀 */
+        if (Math.hypot(r.hx - r.x, r.hy - r.y) < 2) {
+          r.state = 0; r.hx = r.x; r.hy = r.y; r.wait = 400 + rnd(1200); r.moveT = 0;
+        } else { r.tx = r.hx; r.ty = r.hy; }
       }
-      const dx = Math.abs(r.x - Math.round(pp.x)), dy = Math.abs(r.y - Math.round(pp.y));
-      r.alert = dx + dy <= 2 ? 1 : 0;
-      if (dx === 0 && dy === 0 && fieldActive()) {
+      /* 이동 — 목표 방향으로 80px/s, 벽에 막히면 축별로 미끄러진다 */
+      const tdx = r.tx - r.x, tdy = r.ty - r.y;
+      const td = Math.hypot(tdx, tdy);
+      if (td > 1) {
+        const step = Math.min(td, SPD * dt / 1000);
+        let nx = r.x + (tdx / td) * step, ny = r.y + (tdy / td) * step;
+        if (this.blocked(Math.floor(nx / 16), Math.floor(ny / 16))) {
+          const ax = r.x + (tdx / td) * step, ay = r.y;
+          const bx2 = r.x, by2 = r.y + (tdy / td) * step;
+          if (!this.blocked(Math.floor(ax / 16), Math.floor(ay / 16))) { nx = ax; ny = ay; }
+          else if (!this.blocked(Math.floor(bx2 / 16), Math.floor(by2 / 16))) { nx = bx2; ny = by2; }
+          else { nx = r.x; ny = r.y; if (r.state === 0) this.pickWander(r); }
+        }
+        if (nx !== r.x || ny !== r.y) {
+          if (Math.abs(nx - r.x) > Math.abs(ny - r.y)) r.dir = nx > r.x ? 'right' : 'left';
+          else r.dir = ny > r.y ? 'down' : 'up';
+          r.moveT += dt;
+        } else r.moveT = 0;
+        r.x = nx; r.y = ny;
+      } else r.moveT = 0;
+
+      /* 접촉 → 전투 */
+      if (dist < TOUCH && fieldActive() && !this._encBusy) {
+        this._encBusy = true;
         const no = r.no;
         this.roam = this.roam.filter((o) => o !== r);
         startWild(no);
+        setTimeout(() => { this._encBusy = false; }, 1400);
         return;
       }
     }
@@ -1230,11 +1446,26 @@ const Field = {
     return { f: sl.f[fi % sl.f.length], flip: false };
   },
 
-  /* 방향별 스프라이트: 0=아래(앞), 1=위(뒤), 2=왼쪽(오른쪽은 좌우반전) */
+  /* 방향별 스프라이트: 0=아래(앞), 1=위(뒤), 2=왼쪽(오른쪽은 좌우반전) — 정지
+     V1.4.0 — 이동 중에는 원작 걷기 슬롯 3(아래)·4(위)·5(옆)을 쓴다. 슬롯 6·7·8 은 대시 전용. */
   heroSlot() {
-    if (S.dir === 'up') return AT.hero['1'] || AT.hero['0'];
-    if (S.dir === 'left' || S.dir === 'right') return AT.hero['2'] || AT.hero['0'];
-    return AT.hero['0'];
+    const mv = !!this.moving;
+    if (S.dir === 'up') return AT.hero[mv ? '4' : '1'] || AT.hero['1'] || AT.hero['0'];
+    if (S.dir === 'left' || S.dir === 'right') return AT.hero[mv ? '5' : '2'] || AT.hero['2'] || AT.hero['0'];
+    return AT.hero[mv ? '3' : '0'] || AT.hero['0'];
+  },
+
+  /* 원작 .mif 포털 — 밟은 타일이 포털이면 도착 지역/좌표로 이동 */
+  stepPortal() {
+    const fd = this.fieldData(S.area);
+    if (!fd || !fd.portals.length) return false;
+    if ((S.area + ':' + S.x + ',' + S.y) === this._arrive) return false;
+    const p = fd.portals.find((q) => q.x === S.x && q.y === S.y);
+    if (!p) return false;
+    const dest = p.dest;
+    if (dest == null || String(dest) === String(S.area) || !MK.maps[dest]) return false;
+    this.travel(dest, p.dx, p.dy);
+    return true;
   },
 
   travel(area, x, y) {
@@ -1249,7 +1480,12 @@ const Field = {
 
   stepCheck() {
     const m = this.area();
-    if (!m || m.type > 3) return;
+    if (!m) return;
+    /* V1.4.0 — .mif 스폰이 있는 화면은 원작처럼 '필드 접촉'으로만 전투한다(랜덤 인카운터 없음).
+       스폰 데이터가 아예 없는 야외 화면만 엊쟎전 방식(걸음 수 판정)을 남겨 둔다. */
+    const fd = this.fieldData(S.area);
+    if (fd && fd.spawns.length) return;
+    if (!(m.t <= 3)) return;
     /* 안전 걸음 쿨다운 — 전투·지역이동 직후에는 이만큼은 절대 조우하지 않는다 */
     if (this.encSafe > 0) { this.encSafe -= 1; return; }
     this.nextEnc -= 1;
@@ -1286,10 +1522,48 @@ const Field = {
     c.scale(S2, S2);
     const bk = this.baked(S.area);
     if (bk && bk.cv) c.drawImage(bk.cv, ox, oy);
+    /* V1.4.0 — 원작 Map_Draw() 는 plane2(수관·지붕 타일)까지 지형으로 먼저 그리고 그 위에
+       캐릭터를 그린다(Field_Basic_mPaint). 예전에는 plane2 를 액터 뒤에 얹어 캐릭터가 수관에 가렸다. */
+    if (bk && bk.ov) c.drawImage(bk.ov, ox, oy);
+
+    const heroPX = pp.x * 16 + 8, heroPY = pp.y * 16 + 16;
+    const heroBox = { x: heroPX + ox - 11, y: heroPY + oy - 36, w: 22, h: 36 };
+    /* V1.4.0 — 나무가 반투명해졌을 때도 잎이 캐릭터를 덮어 위치가 흐려지므로,
+       가린 오브젝트를 다 그린 뒤 주인공을 한 번 더 얹어(85%) 실루엣이 비치게 한다. */
+    let fadeOverHero = false;
+    const hfNow = this.heroSlot();
+    const heroDraw = (alphaV) => {
+      if (!hfNow) return;
+      /* 이동 중 = 걷기 8프레임(50ms) / 정지 = 원작처럼 정지 12프레임을 천천히 순환 */
+      const fi = this.moving ? Math.floor(this.walkT / WALK_FRAME_MS) % hfNow.f.length
+        : Math.floor(this.t / 90) % hfNow.f.length;
+      const r = hfNow.f[fi];
+      const h = Math.round(r[3] * HERO_K), w = Math.round(r[2] * HERO_K);
+      const px = pp.x * 16 + 8 + ox, py = pp.y * 16 + oy;
+      c.save();
+      if (alphaV < 1) c.globalAlpha = alphaV;
+      c.fillStyle = 'rgba(0,0,0,.38)';
+      c.beginPath(); c.ellipse(px, py + 4, 8, 4, 0, 0, 6.3); c.fill();
+      if (S.dir === 'right') { c.translate(px, 0); c.scale(-1, 1); c.translate(-px, 0); }
+      const src = (hfNow.sheet === 'obj' && IMG.obj) ? IMG.obj : IMG.art;
+      c.drawImage(src, r[0], r[1], r[2], r[3], px - w / 2, py - h + 3, w, h);
+      c.restore();
+    };
+    const inView = (x, y, w, h2) => !(x > this.camX + vw + 200 || x + w < this.camX - 200 ||
+      y > this.camY + vh + 60 || y + h2 < this.camY - 60);
+
     // depth-sorted actors
     const actors = [];
     for (const n of this.npcs) actors.push({ y: n.y * 16 + 16, npc: n });
-    for (const r of (this.roam || [])) actors.push({ y: r.py * 16 + 16, roam: r });
+    for (const r of (this.roam || [])) actors.push({ y: r.y + 8, roam: r });
+    /* .mif 오브젝트(나무·바위·결정·상자) — 바닥 y 로 액터와 함께 정렬한다 */
+    if (IMG.obj) {
+      for (const o of this.areaObjs(S.area)) {
+        const r = o.r, ax = o.x * 16 + 8, ay = o.y * 16 + 16;
+        if (!inView(ax - r[2] / 2, ay - r[3], r[2], r[3])) continue;
+        actors.push({ y: ay, obj: o, ax, ay });
+      }
+    }
     // 파티원이 뒤따라온다 (원작처럼 줄지어 걷는다)
     const trail = this.trail || [];
     const follow = S.party.slice(1, 3);
@@ -1300,7 +1574,6 @@ const Field = {
     });
     actors.push({ y: pp.y * 16 + 16, player: true });
     actors.sort((a, b) => a.y - b.y);
-    const hf = this.heroSlot();
     for (const a of actors) {
       if (a.npc) {
         const n = a.npc;
@@ -1320,10 +1593,20 @@ const Field = {
           else drawNoArt(c, 20, px - 10, py - 26, 20, 26);
         }
         if (this.near === n) drawEmo(c, 'ex', px, py - h - 1, 1.05, 0.95 * (0.7 + 0.3 * Math.sin(this.t / 180)));
+      } else if (a.obj) {
+        /* V1.4.0 — 나무·오브젝트 뒤로 주인공이 지나가면 그 오브젝트를 반투명(40%)으로 낮춰
+           캐릭터 위치가 보이게 한다(원작 Object_procDRAW 의 알파 40~60% 단계, 사용자 요청 0.35~0.45). */
+        const r = a.obj.r;
+        const left = a.ax + ox - r[2] / 2, top = a.ay + oy - r[3];
+        const hit = a.y > heroPY - 3 &&
+          left < heroBox.x + heroBox.w && left + r[2] > heroBox.x &&
+          top < heroBox.y + heroBox.h && top + r[3] > heroBox.y;
+        if (hit) { c.globalAlpha = 0.4; fadeOverHero = true; }
+        c.drawImage(IMG.obj, r[0], r[1], r[2], r[3], left, top, r[2], r[3]);
+        if (hit) c.globalAlpha = 1;
       } else if (a.roam) {
         const r = a.roam;
-        const rec = sprFront(r.no);
-        const px = r.px * 16 + 8 + ox, py = r.py * 16 + oy;
+        const px = r.x + ox, py = (r.y - 8) + oy;
         c.fillStyle = 'rgba(0,0,0,.32)';
         c.beginPath(); c.ellipse(px, py + 3, 8, 4, 0, 0, 6.3); c.fill();
         {
@@ -1337,7 +1620,9 @@ const Field = {
             c.restore();
           }
         }
-        if (r.alert) drawEmo(c, 'exS', px, py - 24, 1, 1);
+        if (r.emo === 1 || (r.emo === 2 && this.t - (r.emoT0 || 0) < 1200)) {
+          drawEmo(c, r.emo === 1 ? 'exS' : 'q', px, py - 26, 1, r.emo === 1 ? 1 : 0.9);
+        }
       } else if (a.follower) {
         const f = a.follower, rec = sprFront(f.mon.no);
         const px = f.x * 16 + 8 + ox, py = f.y * 16 + oy;
@@ -1354,21 +1639,12 @@ const Field = {
             c.restore();
           }
         }
-      } else if (hf) {
-        const fi = this.moving ? Math.floor(this.walkT / WALK_FRAME_MS) % hf.f.length : 0;
-        const r = hf.f[fi];
-        const h = 42, w = Math.round(r[2] * h / r[3]);
-        const px = pp.x * 16 + 8 + ox, py = pp.y * 16 + oy;
-        c.fillStyle = 'rgba(0,0,0,.38)';
-        c.beginPath(); c.ellipse(px, py + 4, 8, 4, 0, 0, 6.3); c.fill();
-        c.save();
-        // 슬롯 2는 왼쪽을 보고 있으므로 오른쪽 이동 때만 좌우반전
-        if (S.dir === 'right') { c.translate(px, 0); c.scale(-1, 1); c.translate(-px, 0); }
-        c.drawImage(IMG.art, r[0], r[1], r[2], r[3], px - w / 2, py - h + 3, w, h);
-        c.restore();
+      } else if (hfNow) {
+        /* V1.4.0 — 슬롯마다 셀 높이가 달라도 캐릭터 크기가 튀지 않게 픽셀 고정 배율로 그린다 */
+        heroDraw(1);
       }
     }
-    if (bk && bk.ov) c.drawImage(bk.ov, ox, oy);
+    if (fadeOverHero) heroDraw(0.85);
     } finally { c.restore(); }
     Mini.refresh();
   },
@@ -3299,7 +3575,7 @@ function levelUpParty() {
   if (lead) lead.hp = Math.min(maxHp(lead), lead.hp + 6);
 }
 function markDex(no, caught) {
-  const d = S.dex[no] || {};
+  const d = (S.dex[no] && typeof S.dex[no] === 'object') ? S.dex[no] : {};
   d.seen = 1;
   if (caught) d.caught = 1;
   S.dex[no] = d;
@@ -3624,6 +3900,9 @@ function act() {
     return;
   }
   if (Battle.on) return;
+  /* V1.4.0 — 히든 상자: 가까이서 OK 를 누르면 열린다(원작 Field_Box_mRun) */
+  const bx = Field.boxNear();
+  if (bx) { Field.openBox(bx); return; }
   const n = Field.near;
   if (!n) {
     // check guardian area trigger
