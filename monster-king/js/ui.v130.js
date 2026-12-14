@@ -667,7 +667,7 @@
       const chapters = (window.MK && window.MK.chapters) || (A.MKD && A.MKD.chapters) || [];
       const cur = chapters.find((c) => c.id === s.ch) || { id: s.ch, name: '진행 중', goal: '모험을 계속하자' };
       const box = el('<div style="flex:1;overflow:auto;display:flex;flex-direction:column;gap:3px"></div>');
-      box.appendChild(el('<div class="it-desc" style="min-height:auto"><div class="t1">[ <b>CH.' + cur.id + ' ' + (cur.name || '') + '</b> ]</div><div class="t2">' + (cur.goal || '') + '</div></div>'));
+      box.appendChild(el('<div class="it-desc" style="min-height:auto;flex:0 0 auto;height:auto;overflow:visible"><div class="t1">[ <b>CH.' + cur.id + ' ' + (cur.name || '') + '</b> ]</div><div class="t2">' + (cur.goal || '') + '</div></div>'));
       /* V1.4.2 — '지금 할 일': 어느 쪽으로 걸어 어디로 가고, 목표 지역에서 무엇을 하는지 */
       try {
         const gd = (A.QS && A.QS.goal) ? A.QS.goal() : null;
@@ -682,7 +682,7 @@
             line += '<br>필드 가장자리 노란 화살표와 지도의 노란 테두리를 따라가세요.';
           }
           if (line) {
-            const gb = el('<div class="it-desc" style="min-height:auto;background:rgba(20,44,68,.9);box-shadow:inset 0 0 0 1px #3f6b96">' +
+            const gb = el('<div class="it-desc" style="min-height:auto;flex:0 0 auto;height:auto;overflow:visible;background:rgba(20,44,68,.9);box-shadow:inset 0 0 0 1px #3f6b96">' +
               '<div class="t1" style="color:#ffd75e">[ <b>지금 할 일</b> ]</div><div class="t2">' + line + '</div></div>');
             box.appendChild(gb);
           }
@@ -698,7 +698,7 @@
         }
       } catch (e) { }
       const q = (A.QS && A.QS.get) ? A.QS.get(s.track) : null;
-      if (q) box.appendChild(el('<div class="it-desc" style="min-height:auto"><div class="t1">[ <b>추적 중</b> ]</div><div class="t2">' + (q.title || q.text || '') + '</div></div>'));
+      if (q) box.appendChild(el('<div class="it-desc" style="min-height:auto;flex:0 0 auto;height:auto;overflow:visible"><div class="t1">[ <b>추적 중</b> ]</div><div class="t2">' + (q.title || q.text || '') + '</div></div>'));
       chapters.slice(0, 6).forEach((c) => {
         const done = s.cleared && s.cleared[c.id];
         box.appendChild(el('<div style="display:flex;gap:5px;align-items:center;padding:2px 4px;background:rgba(10,24,38,.8);box-shadow:inset 0 0 0 1px #2b4767">' +
