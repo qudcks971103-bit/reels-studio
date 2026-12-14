@@ -247,7 +247,7 @@ const Stage = {
 const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null, obj: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.4.1';
+const ASSET_V = '1.4.2';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -904,8 +904,18 @@ const Field = {
     const VW = vwOf(a);
     const NX = VW;                       // 그리는 가로 칸 수(오른쪽 잔여 5칸은 버린다)
     const W = NX * 16, H = a.h * 16;
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const ov = document.createElement('canvas'); ov.width = W; ov.height = H;
+    /* V1.4.2 — 맵 가장자리 바깥 여백(EX/EY 칸)을 가장자리 타일로 이어 그린다.
+       필드 화면(가로 854/1.2 ≈ 711px)보다 좁은 맵(고헨숲1 = 640px)은 카메라를 끝까지 밀어도
+       맵 밖이 검게 남아, 그 경계에 걸친 나무가 검은 띠에 맞닿아 반쯤 잘린 것처럼 보였다.
+       바닥을 가장자리 타일로 확장하면 화면이 언제나 지형으로 채워지고, 카메라도 그만큼 더 움직여
+       가장자리 나무를 온전히 보여 줄 수 있다. */
+    const viewW = Math.round((Stage.W || 854) / (this.scale || 1.2));
+    const viewH = Math.round((Stage.H || 414) / (this.scale || 1.2));
+    const EX = Math.min(14, Math.max(0, Math.ceil((viewW - W) / 32)));
+    const EY = Math.min(14, Math.max(0, Math.ceil((viewH - H) / 32)));
+    const CW = (NX + EX * 2) * 16, CH = (a.h + EY * 2) * 16;
+    const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+    const ov = document.createElement('canvas'); ov.width = CW; ov.height = CH;
     const c = cv.getContext('2d'), oc = ov.getContext('2d');
     c.imageSmoothingEnabled = false; oc.imageSmoothingEnabled = false;
     const cols = set.cols;
@@ -927,18 +937,19 @@ const Field = {
     let base = 0, best = -1;
     Object.keys(cnt).forEach((k) => { const v = +k; if (!isHole(v) && cnt[k] > best) { best = cnt[k]; base = v; } });
     if (base >= nLoc) base = 0;
+    /* 타일 (x,y) 는 맵 좌표. 캔버스에는 EX/EY 만큼 밀려서 그려진다 */
     const blit = (g, v, x, y) => {
       if (v == null || v === 255 || v >= nLoc) return;
       const t = at(v);
-      g.drawImage(img, (t % cols) * 16, ((t / cols) | 0) * 16, 16, 16, x * 16, y * 16, 16, 16);
+      g.drawImage(img, (t % cols) * 16, ((t / cols) | 0) * 16, 16, 16, (x + EX) * 16, (y + EY) * 16, 16, 16);
     };
     /* 1) 바탕(plane3 은 데이터에 없으므로 대표 바닥 타일로 깐다) */
     if (skyMode) {
-      const sk = c.createLinearGradient(0, 0, 0, H);
+      const sk = c.createLinearGradient(0, 0, 0, CH);
       sk.addColorStop(0, '#8ecbee'); sk.addColorStop(.55, '#5aa3d6'); sk.addColorStop(1, '#2f6f9e');
-      c.fillStyle = sk; c.fillRect(0, 0, W, H);
+      c.fillStyle = sk; c.fillRect(0, 0, CW, CH);
     } else {
-      for (let y = 0; y < a.h; y++) for (let x = 0; x < NX; x++) blit(c, base, x, y);
+      for (let y = -EY; y < a.h + EY; y++) for (let x = -EX; x < NX + EX; x++) blit(c, base, x, y);
     }
     /* 2) 오브젝트(plane1) — 야외는 지형 디테일 아래, 실내·마을은 위 */
     const ob = atob(a.o || '');
@@ -962,19 +973,48 @@ const Field = {
       }
     };
     if (outdoor) drawObjs(c, null);
-    /* 3) 지형 디테일(plane0) */
-    for (let y = 0; y < a.h; y++) {
-      for (let x = 0; x < NX; x++) {
-        const v = floor.charCodeAt(y * a.w + x);
+    /* 3) 지형 디테일(plane0)
+       V1.4.2 — 여백은 가장자리에서 2칸까지만 그대로 이어 붙이고, 그 바깥은 바탕 타일(풀)로 둔다.
+       멀리까지 같은 가장자리 타일을 복사하면 물가·꽃 같은 눈에 띄는 타일이 줄줄이 반복돼
+       오히려 어색해 보였다. */
+    const DX = EX > 0 ? Math.min(EX, 2) : 0;
+    const DY = EY > 0 ? Math.min(EY, 2) : 0;
+    for (let y = -DY; y < a.h + DY; y++) {
+      for (let x = -DX; x < NX + DX; x++) {
+        const sx = x < 0 ? 0 : (x >= NX ? NX - 1 : x);
+        const sy = y < 0 ? 0 : (y >= a.h ? a.h - 1 : y);
+        const v = floor.charCodeAt(sy * a.w + sx);
         if (isHole(v)) continue;
         blit(c, v, x, y);
       }
     }
     if (!outdoor) drawObjs(c, null);
+    /* 3-2) V1.4.2 — 바깥으로 갈수록 살짝 어두워지는 그라데이션.
+       맵 가장자리 타일 복사와 바탕 타일 사이 색 차이·반복 무늬를 "깊은 숲"처럼 보이게 감춘다. */
+    if (EX > 0 || EY > 0) {
+      c.save();
+      const DARK = 'rgba(3,9,7,.52)', CLEAR = 'rgba(3,9,7,0)';
+      /* 왼쪽·오른쪽 */
+      if (EX > 0) {
+        const w = EX * 16;
+        const gl = c.createLinearGradient(0, 0, w, 0); gl.addColorStop(0, DARK); gl.addColorStop(1, CLEAR);
+        c.fillStyle = gl; c.fillRect(0, 0, w, CH);
+        const gr2 = c.createLinearGradient(CW, 0, CW - w, 0); gr2.addColorStop(0, DARK); gr2.addColorStop(1, CLEAR);
+        c.fillStyle = gr2; c.fillRect(CW - w, 0, w, CH);
+      }
+      /* 위·아래 */
+      if (EY > 0) {
+        const h = EY * 16;
+        const gt = c.createLinearGradient(0, 0, 0, h); gt.addColorStop(0, DARK); gt.addColorStop(1, CLEAR);
+        c.fillStyle = gt; c.fillRect(0, 0, CW, h);
+        const gb = c.createLinearGradient(0, CH, 0, CH - h); gb.addColorStop(0, DARK); gb.addColorStop(1, CLEAR);
+        c.fillStyle = gb; c.fillRect(0, CH - h, CW, h);
+      }
+      c.restore();
+    }
     /* 4) 플레이어 위로 그리는 오브젝트(plane2 == 1) */
     drawObjs(oc, 1);
-    /* 5) 통행 판정 — 바닥·오브젝트 타일 그림으로 물/절벽/암벽을 막는다 */
-    const walk = new Uint8Array(NX * a.h);
+    /* 5) 통행 판정 — 바닥·오브젝트 타일 그림으로 물/절벽/암벽을 막는다 */    const walk = new Uint8Array(NX * a.h);
     const colBit = this.colBits(a);
     /* 야외 타일셋(0·1·3·6)은 타일 그림으로 통행을 판정하고,
        신전·던전·실내 타일셋(2·4·5)은 바닥이 어두워 색 판정이 안 되므로 기존 .mdt 충돌 비트를 쓴다 */
@@ -1007,7 +1047,40 @@ const Field = {
         walk[y * NX + x] = b;
       }
     }
-    return { cv, ov, walk, vw: NX };
+    const out = { cv, ov, walk, vw: NX, ex: EX * 16, ey: EY * 16, bg: this.tileAvg(a.g, at(base)) };
+    return out;
+  },
+  /* 대표 바닥 타일의 평균색 — 캔버스 바탕색(검은 여백 대신) */
+  tileAvg(g, t) {
+    this._avg = this._avg || {};
+    const k = g + ':' + t;
+    if (this._avg[k]) return this._avg[k];
+    const img = IMG.tiles[g];
+    let col = '#0b1a10';
+    if (img && img.width) {
+      try {
+        const set = (MKD.tiles || {})[g], cols = (set && set.cols) || 32;
+        const c1 = document.createElement('canvas'); c1.width = 1; c1.height = 1;
+        const g1 = c1.getContext('2d');
+        g1.imageSmoothingEnabled = true;
+        g1.drawImage(img, (t % cols) * 16, ((t / cols) | 0) * 16, 16, 16, 0, 0, 1, 1);
+        const d = g1.getImageData(0, 0, 1, 1).data;
+        if (d[3] > 0) col = 'rgb(' + d[0] + ',' + d[1] + ',' + d[2] + ')';
+      } catch (e) { }
+    }
+    this._avg[k] = col;
+    return col;
+  },
+  /* 카메라가 움직일 수 있는 범위 — 맵 + 가장자리 여백까지 (여백까지 쓰면 검은 띠가 화면에 들어오지 않는다) */
+  camLimits(area) {
+    const m = MK.maps[area];
+    if (!m) return { x0: 0, x1: 0, y0: 0, y1: 0 };
+    const bk = this.baked(area);
+    const ex = bk ? bk.ex : 0, ey = bk ? bk.ey : 0;
+    const mw = vwOf(m) * 16, mh = m.h * 16;
+    const vw = this.W / this.scale, vh = this.H / this.scale;
+    const x0 = -ex, y0 = -ey;
+    return { x0, y0, x1: Math.max(x0, mw + ex - vw), y1: Math.max(y0, mh + ey - vh) };
   },
   colBits(a) {
     if (this._cbFor !== a) { this._cb = atob(a.col || ''); this._cbFor = a; }
@@ -1142,17 +1215,32 @@ const Field = {
     this.placeNpcs();
     this.placeRoamers();
     this.resetEnc(true);
-    this.camX = clamp(S.x * 16 - this.W / 2 / this.scale, 0, Math.max(0, VW * 16 - this.W / this.scale));
-    this.camY = clamp(S.y * 16 - this.H / 2 / this.scale, 0, Math.max(0, m.h * 16 - this.H / this.scale));
+    /* V1.4.2 — 카메라 한계는 맵 + 가장자리 여백(camLimits) */
+    const L = this.camLimits(area);
+    this.camX = clamp(S.x * 16 - this.W / 2 / this.scale, L.x0, L.x1);
+    this.camY = clamp(S.y * 16 - this.H / 2 / this.scale, L.y0, L.y1);
     UI.hud();
     Mini.refresh(true);
     // 원작처럼 화면에 들어오면 지역 이름이 상단 중앙에 떴다가 사라진다
     const plate = $('#areaPlate');
     if (plate) {
-      plate.textContent = m ? m.name : '';
+      /* V1.4.2 — 지역 이름 아래에 '지금 어느 쪽으로 가야 하는지' 한 줄을 같이 띄운다 */
+      let hint = '';
+      try {
+        const gd = QS.goal();
+        if (gd && !gd.cleared) {
+          if (gd.here) {
+            hint = (gd.spot ? gd.spot.side : '북쪽') + '에서 ' + (gd.g ? gd.g.name : '수호자') +
+              (gd.g ? ' Lv.' + gd.g.level : '') + '와 대화';
+          } else if (gd.next != null && gd.dir) {
+            hint = QS.arrowGlyph(gd.dir) + ' ' + QS.dirWord(gd.dir) + '으로 → ' + gd.nextName;
+          }
+        }
+      } catch (e) { }
+      plate.innerHTML = (m ? m.name : '') + (hint ? '<small>' + hint + '</small>' : '');
       plate.classList.add('on');
       clearTimeout(this._plateT);
-      this._plateT = setTimeout(() => plate.classList.remove('on'), 2200);
+      this._plateT = setTimeout(() => plate.classList.remove('on'), hint ? 3200 : 2200);
     }
     const ch = MK.chapters.find((c) => c.id === S.ch);
     const at = (MK.maps[area] || {}).t;
@@ -1160,6 +1248,25 @@ const Field = {
     Audio2.play(area >= 97 ? 'island' : at === 2 ? 'temple' : at === 4 ? 'cave' : at === 5 ? 'town'
       : at === 3 ? 'beach' : at === 6 ? 'air1' : 'field');
     save();
+    /* V1.4.2 — 첫 필드 진입 때 한 번, 어디로 가고 무엇을 하는지 대사로 안내 */
+    if (!S.guideSeen) {
+      S.guideSeen = 1; save();
+      setTimeout(() => { try { this.firstGuide(); } catch (e) { } }, 1100);
+    }
+  },
+
+  /* 처음 숲에 들어왔을 때의 안내 — 지금은 어느 방향으로 걸어야 하는지 */
+  firstGuide() {
+    if (!fieldActive() || !$('#dialog').classList.contains('hide')) return;
+    let gd = null;
+    try { gd = QS.goal(); } catch (e) { }
+    const L = [{ who: '루엔', portrait: 0, text: '레아의 흔적은 고헨숲 북쪽에 있다고 했어. 먼저 숲을 지나야 해.' }];
+    if (gd && gd.steps > 0 && gd.dir) {
+      L.push({ who: '루엔', portrait: 0, text: QS.dirWord(gd.dir) + '으로 걸어 ' + gd.nextName + '로 가자. ' + gd.targetName + '까지 ' + gd.steps + '지역 남았어.' });
+      L.push({ who: '', text: '화면 가장자리의 노란 화살표와 오른쪽 아래 지도의 노란 테두리가 가는 쪽을 가리킵니다. 왼쪽 위 퀘스트 창에도 다음 행동이 적혀 있어요.' });
+    }
+    L.push({ who: '', text: '사람이나 몬스터 바로 앞에서 OK(또는 화면을 톡)를 누르면 말을 걸 수 있습니다.' });
+    Dlg.open(L);
   },
 
   /* V1.4.0 — 원작 .mif 지역 데이터(오브젝트·상자·포털·스폰·출현종)를 한 번만 풀어 캐시한다 */
@@ -1296,17 +1403,29 @@ const Field = {
   },
 
   makeRoamer(no, wx, wy) {
+    /* V1.4.2 — 그림이 없는 번호(0 등)가 들어오면 그림자만 그려졌다. 반드시 그림이 있는 번호로 만든다. */
+    if (!sprFront(no)) no = pick(poolFor(S.ch));
     return {
       no, hx: wx, hy: wy, x: wx, y: wy, tx: wx, ty: wy, dir: 'down',
       state: 0, wait: 300 + rnd(1200), emo: 0, emoT0: 0, hop: rnd(10), moveT: 0,
     };
   },
+  /* V1.4.2 — mini.mmi 의 '종' 은 APK 몬스터 인덱스(0부터 시작: m_f_00·front[0])다.
+     게임의 몬스터 번호는 1부터(1=터틀)라 그대로 쓰면 no=0 이 되어 그림이 없고,
+     배회 몬스터가 그림자(타원)만 남았다 — 사용자가 본 '그림자만 보임'의 원인. */
+  spawnMonNo(v) {
+    const n = (v | 0) + 1;
+    if (n < 1 || n > ((MK.monsters || []).length || 132)) return 0;
+    return sprFront(n) ? n : 0;
+  },
   pickSpawnNo(mons) {
     if (!mons || !mons.length) return pick(poolFor(S.ch));
-    const tot = mons.reduce((a, b) => a + (b.w || 0), 0) || 1;
+    const ok = mons.filter((m) => this.spawnMonNo(m.no));
+    const list = ok.length ? ok : mons;
+    const tot = list.reduce((a, b) => a + (b.w || 0), 0) || 1;
     let r = Math.random() * tot;
-    for (const m of mons) { r -= (m.w || 0); if (r <= 0) return m.no; }
-    return mons[0].no;
+    for (const m of list) { r -= (m.w || 0); if (r <= 0) return this.spawnMonNo(m.no) || pick(poolFor(S.ch)); }
+    return this.spawnMonNo(list[0].no) || pick(poolFor(S.ch));
   },
   /* 스폰 지점 ±40px(±2.5타일) 안의 막히지 않은 점을 새 배회 목표로 */
   pickWander(r) {
@@ -1352,6 +1471,31 @@ const Field = {
     this.update(dt);
     this.draw(dt);
     requestAnimationFrame((t) => this.loop(t));
+  },
+
+  /* V1.4.2 — 목표 지역으로 가는 방향 표시: 화면 가장자리에서 깜박이는 화살표.
+     퀘스트 글자를 읽지 않아도 어느 쪽으로 걷지 알 수 있게 한다(가로·세로 모두 월드 방향 그대로). */
+  guideArrow(c, vw, vh) {
+    if (typeof QS === 'undefined' || !QS.goal) return;
+    let gd = null;
+    try { gd = QS.goal(); } catch (e) { return; }
+    if (!gd || gd.cleared || gd.here || !gd.dir) return;
+    const v = { n: [0, -1], e: [1, 0], s: [0, 1], ww: [-1, 0], w: [-1, 0] }[gd.dir];
+    if (!v) return;
+    /* 캔버스 변환은 scale 만 적용돼 있으므로 화면 기준 좌표(뷰 중심)로 그린다 */
+    const bx = vw / 2 + v[0] * (vw / 2 - 30);
+    const by = vh / 2 + v[1] * (vh / 2 - 26);
+    const k = 0.55 + 0.45 * Math.sin(this.t / 210);
+    c.save();
+    c.globalAlpha = 0.30 + 0.60 * k;
+    c.translate(bx, by);
+    c.rotate(Math.atan2(v[1], v[0]) + Math.PI / 2);
+    c.beginPath();
+    c.moveTo(0, -14); c.lineTo(12, 4); c.lineTo(0, -2); c.lineTo(-12, 4);
+    c.closePath();
+    c.fillStyle = '#ffe27a'; c.strokeStyle = 'rgba(56,28,0,.9)'; c.lineWidth = 2.5;
+    c.fill(); c.stroke();
+    c.restore();
   },
 
   /* 현재 그려야 할 픽셀 좌표(타일 단위 실수) — 타일 사이를 부드럽게 보간 */
@@ -1610,19 +1754,20 @@ const Field = {
     // camera — 보간 좌표를 부드럽게 따라간다 (프레임률과 무관하게)
     const camK = 1 - Math.pow(0.78, dt / 16.67);
     let tx = pp.x * 16 + 8 - vw / 2, ty = pp.y * 16 + 12 - vh / 2;
-    const VWc = vwOf(m);
-    this.camX += (clamp(tx, 0, Math.max(0, VWc * 16 - vw)) - this.camX) * camK;
-    this.camY += (clamp(ty, 0, Math.max(0, m.h * 16 - vh)) - this.camY) * camK;
+    const CL = this.camLimits(S.area);
+    this.camX += (clamp(tx, CL.x0, CL.x1) - this.camX) * camK;
+    this.camY += (clamp(ty, CL.y0, CL.y1) - this.camY) * camK;
     const ox = Math.round(-this.camX), oy = Math.round(-this.camY);
-    c.fillStyle = '#050a12'; c.fillRect(0, 0, this.W, this.H);
+    const bk0 = this.baked(S.area);
+    c.fillStyle = (bk0 && bk0.bg) || '#050a12'; c.fillRect(0, 0, this.W, this.H);
     c.save();
     try {
     c.scale(S2, S2);
     const bk = this.baked(S.area);
-    if (bk && bk.cv) c.drawImage(bk.cv, ox, oy);
+    if (bk && bk.cv) c.drawImage(bk.cv, ox - (bk.ex || 0), oy - (bk.ey || 0));
     /* V1.4.0 — 원작 Map_Draw() 는 plane2(수관·지붕 타일)까지 지형으로 먼저 그리고 그 위에
        캐릭터를 그린다(Field_Basic_mPaint). 예전에는 plane2 를 액터 뒤에 얹어 캐릭터가 수관에 가렸다. */
-    if (bk && bk.ov) c.drawImage(bk.ov, ox, oy);
+    if (bk && bk.ov) c.drawImage(bk.ov, ox - (bk.ex || 0), oy - (bk.ey || 0));
 
     const heroPX = pp.x * 16 + 8, heroPY = pp.y * 16 + 16;
     const heroBox = { x: heroPX + ox - 11, y: heroPY + oy - 36, w: 22, h: 36 };
@@ -1691,6 +1836,13 @@ const Field = {
           else drawNoArt(c, 20, px - 10, py - 26, 20, 26);
         }
         if (this.near === n) drawEmo(c, 'ex', px, py - h - 1, 1.05, 0.95 * (0.7 + 0.3 * Math.sin(this.t / 180)));
+        /* V1.4.2 — 이번 챕터의 수호자는 멀리서도 보이게 '!' 를 띄운다(어디로 가야 하는지 바로 보이도록) */
+        else if (n.role === 'guardian') {
+          let gd = null; try { gd = QS.goal(); } catch (e) { }
+          if (gd && gd.here && !gd.cleared) {
+            drawEmo(c, 'ex', px, py - h - 3 - Math.abs(Math.sin(this.t / 320)) * 4, 1.15, 0.95);
+          }
+        }
       } else if (a.obj) {
         /* V1.4.0 — 나무·오브젝트 뒤로 주인공이 지나가면 그 오브젝트를 반투명(40%)으로 낮춰
            캐릭터 위치가 보이게 한다(원작 Object_procDRAW 의 알파 40~60% 단계, 사용자 요청 0.35~0.45). */
@@ -1704,22 +1856,25 @@ const Field = {
         if (hit) c.globalAlpha = 1;
       } else if (a.roam) {
         const r = a.roam;
-        const px = r.x + ox, py = (r.y - 8) + oy;
+        const px = r.x + ox, py = (r.y + 8) + oy;   /* V1.4.2 — 발밑 기준(주인공·NPC 와 같은 높이) */
         c.fillStyle = 'rgba(0,0,0,.32)';
-        c.beginPath(); c.ellipse(px, py + 3, 8, 4, 0, 0, 6.3); c.fill();
+        c.beginPath(); c.ellipse(px, py + 2, 8, 4, 0, 0, 6.3); c.fill();
         {
           const ff = this.monFieldFrame(r.no, r.dir, Math.floor(this.t / 190 + r.hop));
           if (ff) {
             const fr = ff.f;
-            const h = 30, w = Math.round(fr[2] * h / fr[3]);
+            const h = 30, w = Math.max(8, Math.round(fr[2] * h / Math.max(1, fr[3])));
             c.save();
             if (ff.flip) { c.translate(px, 0); c.scale(-1, 1); c.translate(-px, 0); }
             c.drawImage(IMG.mon, fr[0], fr[1], fr[2], fr[3], px - w / 2, py - h + 2, w, h);
             c.restore();
+          } else if (IMG.mon) {
+            /* 그림을 찾지 못해도 그림자만 남기지 않는다 — 자리표시자를 그린다 */
+            drawNoArt(c, 20, px - 10, py - 22, 20, 22);
           }
         }
         if (r.emo === 1 || (r.emo === 2 && this.t - (r.emoT0 || 0) < 1200)) {
-          drawEmo(c, r.emo === 1 ? 'exS' : 'q', px, py - 26, 1, r.emo === 1 ? 1 : 0.9);
+          drawEmo(c, r.emo === 1 ? 'exS' : 'q', px, py - 32, 1, r.emo === 1 ? 1 : 0.9);
         }
       } else if (a.follower) {
         const f = a.follower, rec = sprFront(f.mon.no);
@@ -1743,6 +1898,8 @@ const Field = {
       }
     }
     if (fadeOverHero) heroDraw(0.85);
+    /* V1.4.2 — 목표 지역으로 가는 방향을 필드 가장자리에 화살표로 표시 */
+    this.guideArrow(c, vw, vh);
     } finally { c.restore(); }
     Mini.refresh();
   },
@@ -1985,7 +2142,7 @@ const Mini = {
     const sc = Math.min((W - 4) / mw, (H - 4) / mh);
     const dw = Math.max(1, Math.round(mw * sc)), dh = Math.max(1, Math.round(mh * sc));
     const ox = Math.round((W - dw) / 2), oy = Math.round((H - dh) / 2);
-    if (im) c.drawImage(im, 0, 0, mw, mh, ox, oy, dw, dh);
+    if (im) c.drawImage(im, bk.ex || 0, bk.ey || 0, mw, mh, ox, oy, dw, dh);
     c.fillStyle = 'rgba(4,8,16,.22)'; c.fillRect(ox, oy, dw, dh);
     c.strokeStyle = 'rgba(143,182,230,.55)'; c.lineWidth = 1;
     c.strokeRect(ox + 0.5, oy + 0.5, dw - 1, dh - 1);
@@ -2005,6 +2162,18 @@ const Mini = {
       else if (k === 'e') { c.moveTo(cx + 4, cy); c.lineTo(cx - 3, cy - 4); c.lineTo(cx - 3, cy + 4); }
       else { c.moveTo(cx - 4, cy); c.lineTo(cx + 3, cy - 4); c.lineTo(cx + 3, cy + 4); }
       c.closePath(); c.fill();
+    }
+    /* V1.4.2 — 지금 가야 할 출구를 깜박이는 고리로 표시(글자를 읽지 않아도 방향이 보이게) */
+    let gd = null; try { gd = QS.goal(); } catch (e) { }
+    if (gd && !gd.cleared && !gd.here && gd.dir && m[gd.dir] != null) {
+      const dd = MINI_DIRS.find(([k]) => k === gd.dir);
+      if (dd) {
+        const gx = ox + dw / 2 + dd[1] * (dw / 2 - 3), gy = oy + dh / 2 + dd[2] * (dh / 2 - 3);
+        const bl = 0.45 + 0.55 * Math.sin(now / 260);
+        c.strokeStyle = 'rgba(255,226,122,' + (0.45 + 0.55 * bl).toFixed(2) + ')';
+        c.lineWidth = 1.6;
+        c.beginPath(); c.arc(gx, gy, 6 + bl * 1.6, 0, 6.3); c.stroke();
+      }
     }
     // 플레이어
     const pp = Field.pos();
@@ -4165,6 +4334,125 @@ const QS = {
     return [];
   },
   dirWord(d) { return ({ n: '북쪽', e: '동쪽', s: '남쪽', ww: '서쪽', w: '서쪽' }[d] || ''); },
+  arrowGlyph(d) { return ({ n: '↑', e: '→', s: '↓', ww: '←', w: '←' }[d] || '·'); },
+  /* ── V1.4.2 스토리 안내 ────────────────────────────────────────────────
+     예전에는 상단 퀘스트 창이 챕터 문구 한 줄("고헨숲3 북쪽, 숲의 수호자를 넘어라")만 보여
+     어느 방향으로 걷고 누구에게 말을 걸어야 하는지 알 수 없었다.
+     이제 챕터 목표(수호자)의 지역까지 지도 그래프로 길을 찾아
+       · 지금 걸어야 할 방향·다음 지역·남은 지역 수
+       · 목표 지역에서 할 일(수호자 위치·대화)
+     를 함께 보여 주고, 미니맵·필드에 방향 표시를 그린다. */
+  goalArea(chIn) {
+    const ch = chIn || MK.chapters.find((c) => c.id === S.ch) || MK.chapters[0];
+    if (!ch) return null;
+    if (ch.guardian && MK.maps[ch.guardian.area]) return ch.guardian.area;
+    const a = (ch.areas || []).filter((v) => MK.maps[v]);
+    return a.length ? a[a.length - 1] : null;
+  },
+  /* 수호자가 서 있는 자리(지역별 NPC 배치의 fy) — '북쪽/남쪽' 안내에 쓴다 */
+  guardianSpot(chIn) {
+    const ch = chIn || MK.chapters.find((c) => c.id === S.ch) || MK.chapters[0];
+    const g = ch && ch.guardian;
+    if (!g) return null;
+    const list = NPCS[g.area] || [];
+    const d = list.find((n) => n.role === 'guardian');
+    const fy = d ? (d.fy == null ? 0.3 : d.fy) : 0.3;
+    return { fy, side: fy < 0.45 ? '북쪽' : fy > 0.55 ? '남쪽' : '가운데' };
+  },
+  goal(chIn) {
+    const ch = chIn || MK.chapters.find((c) => c.id === S.ch) || MK.chapters[0];
+    if (!ch) return null;
+    /* 매 프레임 호출되므로 지역·챕터·클리어 상태 기준으로 캐시한다 */
+    const key = S.area + '|' + ch.id + '|' + (S.cleared && S.cleared[ch.id] ? 1 : 0);
+    if (this._gk === key && this._gv) return this._gv;
+    const target = this.goalArea(ch);
+    const path = target != null ? this.route(target) : [];
+    const next = path.length > 1 ? path[1] : null;
+    const m = MK.maps[S.area] || {};
+    const dirs = [['n', m.n], ['e', m.e], ['s', m.s], ['ww', m.ww]];
+    const dir = next != null ? ((dirs.find(([, v]) => v === next) || [])[0] || null) : null;
+    this._gk = key;
+    this._gv = {
+      ch, target, path, steps: Math.max(0, path.length - 1), next, dir,
+      g: ch.guardian || null, spot: this.guardianSpot(ch),
+      nextName: next != null && MK.maps[next] ? MK.maps[next].name : '',
+      targetName: target != null && MK.maps[target] ? MK.maps[target].name : '',
+      here: target != null && S.area === target,
+      cleared: !!(S.cleared && S.cleared[ch.id]),
+    };
+    return this._gv;
+  },
+  chip(ch) {
+    const box = $('#questChip'), txt = $('#questText'), bar = $('#questBar');
+    if (!box || !txt) return;
+    const todo = $('#questTodo');
+    const gd = this.goal(ch);
+    const setTodo = (html) => { if (todo) { todo.innerHTML = html || ''; todo.style.display = html ? 'block' : 'none'; } };
+    const q = S.track != null ? this.get(S.track) : null;
+    if (!q) {
+      /* 수주한 퀘스트가 없을 때 — 챕터 목표를 '지금 할 일'까지 붙여 보여 준다 */
+      if (!gd) { txt.textContent = ch ? ch.goal : '자유롭게 모험하세요'; setTodo(''); if (bar) bar.classList.add('hide'); return; }
+      $('#questCh').textContent = 'CH.' + gd.ch.id + ' · ' + gd.ch.name;
+      txt.textContent = gd.ch.goal;
+      if (bar) bar.classList.add('hide');
+      if (gd.cleared) setTodo('');
+      else if (gd.here) {
+        const side = gd.spot ? gd.spot.side : '북쪽';
+        const lv = gd.g ? ' (Lv.' + gd.g.level + ')' : '';
+        setTodo('<b>' + side + '</b>의 ' + (gd.g ? gd.g.name : '수호자') + lv + '에게 말 걸기');
+      } else if (gd.next != null) {
+        setTodo('<b>' + this.arrowGlyph(gd.dir) + ' ' + this.dirWord(gd.dir) + '</b>으로 · ' + gd.nextName +
+          (gd.steps > 1 ? ' → ' + gd.targetName + ' (' + gd.steps + '지역)' : ''));
+      } else setTodo('');
+      /* 챕터 목표는 '지금 할 일' 한 줄로 이미 방향을 보여 주므로 화살표 줄은 감춘다 */
+      const ar0 = $('#questArrow'); if (ar0) ar0.classList.add('hide');
+      return;
+    }
+    const p = this.prog(q.id), done = this.st(q.id) >= 2;
+    let line = q.objective.replace(/ 0\/\d+/, '').replace(/ (포획|퇴치)$/, '') + ' ' + p + '/' + q.count;
+    if (done) line = q.title + ' · 완료! 퀘스트창에서 보상';
+    $('#questCh').textContent = (q.type === 'main' ? 'MAIN' : q.type === 'guild' ? 'GUILD' : 'SUB') + ' · CH.' + q.chapter;
+    txt.textContent = line;
+    /* 퀘스트 목적지가 다른 지역이면 가는 방향도 함께 */
+    let extra = '';
+    if (!done) {
+      const path = this.route(q.restored);
+      if (path.length > 1) {
+        const m = MK.maps[S.area] || {};
+        const d = [['n', m.n], ['e', m.e], ['s', m.s], ['ww', m.ww]].find(([, v]) => v === path[1]);
+        const nn = MK.maps[path[1]] ? MK.maps[path[1]].name : '';
+        if (d) extra = '<b>' + this.arrowGlyph(d[0]) + ' ' + this.dirWord(d[0]) + '</b> · ' + nn + ' 방면';
+      } else if (q.restored === S.area) extra = '이 지역에서 목표를 찾으세요';
+    }
+    setTodo(extra);
+    const stp = done ? null : this.nextStep(q);
+    const ar = $('#questArrow'), ai = ar ? ar.querySelector('i') : null;
+    if (ar && ai) {
+      if (stp) {
+        const rot = { n: 0, e: 90, s: 180, ww: 270, w: 270 }[stp.dir] || 0;
+        const rr = UAR.dpad_u || [0, 0, 21, 14];
+        ai.style.backgroundPosition = (-rr[0]) + 'px ' + (-rr[1]) + 'px';
+        ai.style.width = rr[2] + 'px'; ai.style.height = rr[3] + 'px';
+        ai.style.transform = 'rotate(' + rot + 'deg)';
+        $('#questArrowTxt').textContent = this.dirWord(stp.dir) + ' ' + stp.name;
+        ar.classList.remove('hide');
+      } else ar.classList.add('hide');
+    }
+    if (bar) { bar.classList.remove('hide'); bar.querySelector('i').style.width = Math.min(100, Math.round(p / q.count * 100)) + '%'; }
+  },
+  /* 챕터 목표 방향 화살표(퀘스트 창 아래) */
+  arrowUI(gd) {
+    const ar = $('#questArrow'), ai = ar ? ar.querySelector('i') : null;
+    if (!ar || !ai) return;
+    if (!gd || gd.cleared || gd.here || !gd.dir) { ar.classList.add('hide'); return; }
+    const rot = { n: 0, e: 90, s: 180, ww: 270, w: 270 }[gd.dir] || 0;
+    const rr = UAR.dpad_u || [0, 0, 21, 14];
+    ai.style.backgroundPosition = (-rr[0]) + 'px ' + (-rr[1]) + 'px';
+    ai.style.width = rr[2] + 'px'; ai.style.height = rr[3] + 'px';
+    ai.style.transform = 'rotate(' + rot + 'deg)';
+    $('#questArrowTxt').textContent = this.dirWord(gd.dir) + ' · ' + gd.nextName + (gd.steps > 1 ? ' (' + gd.steps + '지역)' : '');
+    ar.classList.remove('hide');
+  },
   nextStep(q) {
     const path = this.route(q.restored);
     if (!path.length) return null;
@@ -4172,40 +4460,6 @@ const QS = {
     const m = MK.maps[S.area];
     const d = [['n', m && m.n], ['e', m && m.e], ['s', m && m.s], ['ww', m && m.ww]].find(([, v]) => v === path[1]);
     return d ? { dir: d[0], to: path[1], name: MK.maps[path[1]] ? MK.maps[path[1]].name : '' } : null;
-  },
-  chip(ch) {
-    const box = $('#questChip'), txt = $('#questText'), bar = $('#questBar');
-    if (!box || !txt) return;
-    const q = S.track != null ? this.get(S.track) : null;
-    if (!q) { txt.textContent = ch ? ch.goal : '자유롭게 모험하세요'; if (bar) bar.classList.add('hide'); return; }
-    const p = this.prog(q.id), done = this.st(q.id) >= 2;
-    let line = q.objective.replace(/ 0\/\d+/, '').replace(/ (포획|퇴치)$/, '') + ' ' + p + '/' + q.count;
-    if (done) line = q.title + ' · 완료! 퀘스트창에서 보상';
-    else {
-      const st = this.nextStep(q);
-      if (st) line += ' · ' + QS.dirWord(st.dir) + ' ' + st.name + ' 방면';
-      else if (q.restored === S.area) line += ' · 이 지역에서 목표를 찾으세요';
-    }
-    $('#questCh').textContent = (q.type === 'main' ? 'MAIN' : q.type === 'guild' ? 'GUILD' : 'SUB') + ' · CH.' + q.chapter;
-    txt.textContent = line;
-    const ar = $('#questArrow'), ai = ar ? ar.querySelector('i') : null;
-    const stp = done ? null : this.nextStep(q);
-    if (ar && ai) {
-      if (stp) {
-        const rot = { n: 0, e: 90, s: 180, w: 270 }[stp.dir] || 0;
-        const rr = UAR.dpad_u || [0, 0, 21, 14];
-        ai.style.backgroundPosition = (-rr[0]) + 'px ' + (-rr[1]) + 'px';
-        ai.style.width = rr[2] + 'px'; ai.style.height = rr[3] + 'px';
-        ai.style.transform = 'rotate(' + rot + 'deg)';
-        $('#questArrowTxt').textContent = QS.dirWord(stp.dir) + ' ' + stp.name;
-        ar.classList.remove('hide');
-      } else if (q.restored === S.area) {
-        $('#questArrowTxt').textContent = '목표 지역';
-        ai.style.transform = 'rotate(0deg)';
-        ar.classList.remove('hide');
-      } else ar.classList.add('hide');
-    }
-    if (bar) { bar.classList.remove('hide'); bar.querySelector('i').style.width = Math.min(100, Math.round(p / q.count * 100)) + '%'; }
   },
 };
 
@@ -4701,6 +4955,34 @@ const Panels = {
     $('#pSub').textContent = '진행 ' + active + ' · 완료 ' + all.filter((q) => QS.st(q.id) >= 2).length + ' / 전체 ' + all.length;
     const body = $('#pBody');
     body.innerHTML = '';
+    /* V1.4.2 — 창 맨 위에 '지금 할 일' 카드: 이번 챕터에서 어디로 가서 무엇을 하는지 */
+    try {
+      const gd = QS.goal();
+      if (gd && !gd.cleared) {
+        const card = el('<div class="q-guide"></div>');
+        card.appendChild(el('<div class="qg-h">지금 할 일 · CH.' + gd.ch.id + ' ' + gd.ch.name + '</div>'));
+        card.appendChild(el('<div class="qg-b">' + gd.ch.goal + '</div>'));
+        let line = '';
+        if (gd.here) {
+          line = (gd.spot ? gd.spot.side : '북쪽') + '에서 ' + (gd.g ? gd.g.name : '수호자') +
+            (gd.g ? ' Lv.' + gd.g.level : '') + '에게 말을 걸면 결투가 시작됩니다.';
+        } else if (gd.path.length > 1) {
+          line = QS.arrowGlyph(gd.dir) + ' ' + QS.dirWord(gd.dir) + '으로 → ' + gd.nextName +
+            (gd.steps > 1 ? ' · ' + gd.targetName + '까지 ' + gd.steps + '지역' : '');
+          line += '<br>필드 가장자리 노란 화살표와 지도의 노란 테두리를 따라가면 됩니다.';
+        }
+        if (line) card.appendChild(el('<div class="qg-s">' + line + '</div>'));
+        if (gd.path.length > 1) {
+          const rt = el('<div class="route"></div>');
+          gd.path.forEach((a, i) => {
+            if (i) rt.appendChild(el('<em>▶</em>'));
+            rt.appendChild(el('<span class="' + (i === gd.path.length - 1 ? 'go' : '') + '">' + (MK.maps[a] ? MK.maps[a].name : ('#' + a)) + '</span>'));
+          });
+          card.appendChild(rt);
+        }
+        body.appendChild(card);
+      }
+    } catch (e) { }
     if (!this._qt) this._qt = (QS.activeId() != null ? QS.get(QS.activeId()).type : 'main');
     const tabs = el('<div class="q-tabs"></div>');
     [['main', 'MAIN', '메인 퀘스트'], ['guild', 'GUILD', '길드 퀘스트'], ['sub', 'SUB', '서브 퀘스트'], ['story', 'STORY', '스토리 여정']].forEach(([k, lb, kr]) => {

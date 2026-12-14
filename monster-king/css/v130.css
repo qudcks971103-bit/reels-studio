@@ -402,3 +402,18 @@
 @media (max-height:400px){
   .mk-win{top:12px;height:366px}
 }
+
+/* ── V1.4.2 — 퀘스트 트래커 '지금 할 일' 줄 + 지역 이름표 목표 줄 ──────────── */
+.f-quest .qtodo{display:block;font-size:12px;color:#9fe0ff;line-height:1.35;margin-top:2px;
+  word-break:keep-all;text-shadow:1px 1px 0 #000}
+.f-quest .qtodo b{display:inline;font-size:12px;color:#ffe98a;letter-spacing:0}
+.f-area small{display:block;font-size:13px;color:#b9e6ff;letter-spacing:0;margin-top:2px;
+  text-shadow:2px 2px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+
+/* V1.4.2 — 퀘스트 창 맨 위 '지금 할 일' 카드 */
+.q-guide{margin:0 0 6px;padding:6px 8px;background:linear-gradient(#182b40,#101c2c);
+  border:1px solid #3f6b96;border-radius:5px}
+.q-guide .qg-h{font-size:12px;color:#ffd23e;font-weight:700;letter-spacing:0}
+.q-guide .qg-b{font-size:13px;color:#eaf3ff;margin-top:2px;line-height:1.4}
+.q-guide .qg-s{font-size:12px;color:#9fe0ff;margin-top:3px;line-height:1.5}
+.q-guide .route{margin-top:4px}
