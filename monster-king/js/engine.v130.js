@@ -1231,7 +1231,7 @@ const Field = {
         if (gd && !gd.cleared) {
           if (gd.here) {
             hint = (gd.spot ? gd.spot.side : '북쪽') + '에서 ' + (gd.g ? gd.g.name : '수호자') +
-              (gd.g ? ' Lv.' + gd.g.level : '') + '와 대화';
+              (gd.g ? ' (Lv.' + gd.g.level + ')' : '') + '와 대화';
           } else if (gd.next != null && gd.dir) {
             hint = QS.arrowGlyph(gd.dir) + ' ' + QS.dirWord(gd.dir) + '으로 → ' + gd.nextName;
           }
@@ -1248,16 +1248,20 @@ const Field = {
     Audio2.play(area >= 97 ? 'island' : at === 2 ? 'temple' : at === 4 ? 'cave' : at === 5 ? 'town'
       : at === 3 ? 'beach' : at === 6 ? 'air1' : 'field');
     save();
-    /* V1.4.2 — 첫 필드 진입 때 한 번, 어디로 가고 무엇을 하는지 대사로 안내 */
+    /* V1.4.2 — 첫 필드 진입 때 한 번, 어디로 가고 무엇을 하는지 대사로 안내
+       (프롤로그·이벤트 대사가 떠 있으면 건너뛰고 다음 진입에서 다시 시도한다) */
     if (!S.guideSeen) {
-      S.guideSeen = 1; save();
       setTimeout(() => { try { this.firstGuide(); } catch (e) { } }, 1100);
+      setTimeout(() => { try { this.firstGuide(); } catch (e) { } }, 4200);
     }
   },
 
   /* 처음 숲에 들어왔을 때의 안내 — 지금은 어느 방향으로 걸어야 하는지 */
   firstGuide() {
+    if (S.guideSeen) return;
     if (!fieldActive() || !$('#dialog').classList.contains('hide')) return;
+    if (Battle && Battle.on) return;
+    S.guideSeen = 1; save();
     let gd = null;
     try { gd = QS.goal(); } catch (e) { }
     const L = [{ who: '루엔', portrait: 0, text: '레아의 흔적은 고헨숲 북쪽에 있다고 했어. 먼저 숲을 지나야 해.' }];
