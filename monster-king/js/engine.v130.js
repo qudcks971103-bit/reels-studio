@@ -693,9 +693,15 @@ const ENC_SAFE_STEPS = 16;  // 전투·지역이동 직후 안전 걸음(이 동
    나타나고, 그 5칸을 그리면 지형이 세로로 어긋나 보인다(원작 지도 데이터 자체의 흠).
    아래 목록은 149개 화면을 실제로 렌더해 접합선 점수가 중앙값의 2.2배를 넘은 화면들이다. */
 const MAP_MARGIN = new Set([2,5,6,7,8,9,10,11,12,13,15,16,17,18,19,20,21,27,28,30,31,32,33,34,35,36,43,44,45,46,47,52,53,54,55,56,57,59,62,63,64,65,66,67,68,70,71,72,73,76,77,81,97,98,99,103,107,110,114,121]);
+/* V1.4.3 — 모든 .mdt 평면의 오른쪽 끝 MAP_XCROP(5)칸은 지도 편집기 버퍼 잔여 데이터다.
+   V1.1.2 에서는 접합선이 보이는 58개 화면만 잘랐는데, .mif 의 포털·스폰·상자·오브젝트 좌표를
+   평면과 대조해 보니 **모든 화면이 5칸 어긋나** 있었다(포털 착지 249건이 벽, 스폰 106건이 벽).
+   즉 평면의 마지막 5칸은 화면 밖이고, .mif 좌표는 평면 열보다 5가 크다. 두 가지를 함께 맞춘다. */
+const MAP_XCROP = 5;
+function isRoomMap(w, h) { return w <= 12 && h <= 12; }
 function vwOf(m) {
   if (!m) return 0;
-  return m.w - (MAP_MARGIN.has(m._id != null ? m._id : +S.area) ? 5 : 0);
+  return Math.max(1, m.w - (isRoomMap(m.w, m.h) ? 0 : MAP_XCROP));
 }
 /* 지형 레이어 순서 — .mdt plane3(바탕) → plane1(지형/오브젝트) → plane0(지형 디테일) → plane2(상층).
    야외 화면은 plane1 이 절벽·물가 조각이라 디테일 아래에 깔아야 하고,
@@ -911,8 +917,13 @@ const Field = {
        가장자리 나무를 온전히 보여 줄 수 있다. */
     const viewW = Math.round((Stage.W || 854) / (this.scale || 1.2));
     const viewH = Math.round((Stage.H || 414) / (this.scale || 1.2));
-    const EX = Math.min(14, Math.max(0, Math.ceil((viewW - W) / 32)));
-    const EY = Math.min(14, Math.max(0, Math.ceil((viewH - H) / 32)));
+    /* V1.4.3 — 여백을 최소 3칸(48px) 항상 확보한다.
+       예전에는 맵이 화면보다 크면 여백이 0이 되어, 맵 위쪽 칸의 나무(80×75)·던전 입구(116×76)처럼
+       타일 위로 솟는 오브젝트가 캔버스 위끝에서 잘렸다(전 맵 517건). 오브젝트가 솟는 높이까지
+       계산해 여백을 잡으므로 어느 맵에서도 나무·입구가 잘리지 않는다. */
+    const pad = this.objPad(area, NX, a.h);
+    const EX = Math.min(14, Math.max(3, Math.ceil((viewW - W) / 32), Math.ceil(Math.max(pad.l, pad.r) / 16)));
+    const EY = Math.min(14, Math.max(3, Math.ceil((viewH - H) / 32), Math.ceil(Math.max(pad.t, pad.b) / 16)));
     const CW = (NX + EX * 2) * 16, CH = (a.h + EY * 2) * 16;
     const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
     const ov = document.createElement('canvas'); ov.width = CW; ov.height = CH;
@@ -949,7 +960,33 @@ const Field = {
       sk.addColorStop(0, '#8ecbee'); sk.addColorStop(.55, '#5aa3d6'); sk.addColorStop(1, '#2f6f9e');
       c.fillStyle = sk; c.fillRect(0, 0, CW, CH);
     } else {
-      for (let y = -EY; y < a.h + EY; y++) for (let x = -EX; x < NX + EX; x++) blit(c, base, x, y);
+      /* V1.4.3 — 여백은 바탕 타일 한 가지로 칠하지 않고 가장자리 타일을 그대로 이어 그린다.
+         (예전: 고헨숲3 여백이 모래색 띠, 라덴던전 여백이 청록 띠로 보였다) */
+      for (let y = 0; y < a.h; y++) for (let x = 0; x < NX; x++) blit(c, base, x, y);
+      /* 좁은 실내(집·상점 안 11×10)는 방 밖이 어두운 것이 원작 화면과 같다.
+         바깥 지형을 이어 그리면 마루 널판이 계단처럼 반복돼 어색하다. */
+      const enclosed = NX <= 16 && a.h <= 16;
+      /* V1.4.3 — 여백은 ①바탕색을 어둡게 깐 바닥 위에 ②맵 가장자리 2칸만 지형을 이어 그리고
+         ③그라데이션으로 어둠에 잠기게 한다. 예전처럼 여백 전체를 같은 타일로 복사하면
+         모래길·널판이 계단처럼 줄줄이 반복돼 '늘어난 패턴'으로 보였다. */
+      c.save();
+      c.fillStyle = this.darkOf(this.tileAvg(a.g, at(base)), 0.38);
+      c.fillRect(0, 0, CW, CH);
+      c.restore();
+      const mir = (v, n) => (v < 0 ? 0 : v >= n ? n - 1 : v);
+      if (!enclosed) {
+        for (let y = -EY; y < a.h + EY; y++) {
+          for (let x = -EX; x < NX + EX; x++) {
+            if (x >= 0 && y >= 0 && x < NX && y < a.h) continue;
+            const ddx = x < 0 ? -x - 1 : x >= NX ? x - (NX - 1) : 0;
+            const ddy = y < 0 ? -y - 1 : y >= a.h ? y - (a.h - 1) : 0;
+            if (Math.max(ddx, ddy) > 2) continue;
+            const sx = mir(x, NX), sy = mir(y, a.h);
+            const v = floor.charCodeAt(sy * a.w + sx);
+            blit(c, isHole(v) ? base : v, x, y);
+          }
+        }
+      }
     }
     /* 2) 오브젝트(plane1) — 야외는 지형 디테일 아래, 실내·마을은 위 */
     const ob = atob(a.o || '');
@@ -973,17 +1010,10 @@ const Field = {
       }
     };
     if (outdoor) drawObjs(c, null);
-    /* 3) 지형 디테일(plane0)
-       V1.4.2 — 여백은 가장자리에서 2칸까지만 그대로 이어 붙이고, 그 바깥은 바탕 타일(풀)로 둔다.
-       멀리까지 같은 가장자리 타일을 복사하면 물가·꽃 같은 눈에 띄는 타일이 줄줄이 반복돼
-       오히려 어색해 보였다. */
-    const DX = EX > 0 ? Math.min(EX, 2) : 0;
-    const DY = EY > 0 ? Math.min(EY, 2) : 0;
-    for (let y = -DY; y < a.h + DY; y++) {
-      for (let x = -DX; x < NX + DX; x++) {
-        const sx = x < 0 ? 0 : (x >= NX ? NX - 1 : x);
-        const sy = y < 0 ? 0 : (y >= a.h ? a.h - 1 : y);
-        const v = floor.charCodeAt(sy * a.w + sx);
+    /* 3) 지형 디테일(plane0) — V1.4.3 부터는 맵 안쪽만. 여백은 위에서 가장자리 타일로 이어 그렸다. */
+    for (let y = 0; y < a.h; y++) {
+      for (let x = 0; x < NX; x++) {
+        const v = floor.charCodeAt(y * a.w + x);
         if (isHole(v)) continue;
         blit(c, v, x, y);
       }
@@ -993,22 +1023,26 @@ const Field = {
        맵 가장자리 타일 복사와 바탕 타일 사이 색 차이·반복 무늬를 "깊은 숲"처럼 보이게 감춘다. */
     if (EX > 0 || EY > 0) {
       c.save();
-      const DARK = 'rgba(3,9,7,.52)', CLEAR = 'rgba(3,9,7,0)';
+      /* V1.4.3 — 여백은 맵 가장자리 타일을 이어 그리되, 2칸만 지나면 빠르게 어두워져
+         '깊은 어둠'이 되게 한다(같은 무늬가 줄줄이 반복돼 보이던 문제). */
+      const DARK = 'rgba(3,9,7,.90)', MID = 'rgba(3,9,7,.34)', CLEAR = 'rgba(3,9,7,0)';
+      const grad = (x0, y0, x1, y1, span) => {
+        const g2 = c.createLinearGradient(x0, y0, x1, y1);
+        const k = Math.min(0.42, 32 / Math.max(1, span));      // 2칸(32px) 지점에서 이미 절반쯤 어둡다
+        g2.addColorStop(0, CLEAR); g2.addColorStop(k, MID); g2.addColorStop(1, DARK);
+        return g2;
+      };
       /* 왼쪽·오른쪽 */
       if (EX > 0) {
         const w = EX * 16;
-        const gl = c.createLinearGradient(0, 0, w, 0); gl.addColorStop(0, DARK); gl.addColorStop(1, CLEAR);
-        c.fillStyle = gl; c.fillRect(0, 0, w, CH);
-        const gr2 = c.createLinearGradient(CW, 0, CW - w, 0); gr2.addColorStop(0, DARK); gr2.addColorStop(1, CLEAR);
-        c.fillStyle = gr2; c.fillRect(CW - w, 0, w, CH);
+        c.fillStyle = grad(w, 0, 0, 0, w); c.fillRect(0, 0, w, CH);
+        c.fillStyle = grad(CW - w, 0, CW, 0, w); c.fillRect(CW - w, 0, w, CH);
       }
       /* 위·아래 */
       if (EY > 0) {
         const h = EY * 16;
-        const gt = c.createLinearGradient(0, 0, 0, h); gt.addColorStop(0, DARK); gt.addColorStop(1, CLEAR);
-        c.fillStyle = gt; c.fillRect(0, 0, CW, h);
-        const gb = c.createLinearGradient(0, CH, 0, CH - h); gb.addColorStop(0, DARK); gb.addColorStop(1, CLEAR);
-        c.fillStyle = gb; c.fillRect(0, CH - h, CW, h);
+        c.fillStyle = grad(0, h, 0, 0, h); c.fillRect(0, 0, CW, h);
+        c.fillStyle = grad(0, CH - h, 0, CH, h); c.fillRect(0, CH - h, CW, h);
       }
       c.restore();
     }
@@ -1047,8 +1081,51 @@ const Field = {
         walk[y * NX + x] = b;
       }
     }
+    /* V1.4.3 — 포털(계단·던전 입구·마을 문) 타일은 어떤 판정에서도 밟을 수 있어야 한다.
+       783개 포털 중 464개가 타일 그림/충돌 비트 때문에 '벽'으로 판정돼, 계단 앞에서 멈추고
+       던전 입구로 들어가지 못하던 원인. */
+    const fdP = this.fieldData(area);
+    if (fdP && fdP.portals) {
+      for (const q of fdP.portals) {
+        if (q.x >= 0 && q.y >= 0 && q.x < NX && q.y < a.h) walk[q.y * NX + q.x] = 0;
+      }
+    }
+    /* V1.4.3 — 집·상점 안(11×10 한 화면 실내)은 방 안이 모두 걸을 수 있어야 한다.
+       실내 .mdt 는 방 그림을 조각으로 나눠 저장한 것이라 충돌 비트가 의미를 갖지 않고,
+       그대로 쓰면 방 안이 거의 전부 '벽'으로 판정돼 문 앞에서 몸이 서지 못했다(내부10·18 등). */
+    if (NX <= 16 && a.h <= 16) walk.fill(0);
     const out = { cv, ov, walk, vw: NX, ex: EX * 16, ey: EY * 16, bg: this.tileAvg(a.g, at(base)) };
     return out;
+  },
+  /* V1.4.3 — 맵 밖으로 삐져나오는 오브젝트(나무·던전 입구·바위)의 여백 필요량(px). */
+  objPad(area, NX, h) {
+    this._pad = this._pad || {};
+    const k = String(area);
+    if (this._pad[k]) return this._pad[k];
+    const fd = this.fieldData(area);
+    const out = { l: 0, r: 0, t: 0, b: 0 };
+    if (fd) {
+      const list = (fd.objs || []).slice();
+      for (const b of (fd.boxes || [])) list.push({ x: b.x, y: b.y, fr: 176 });
+      for (const o of list) {
+        const r = this.objRect(o.fr, fd.t);
+        if (!r) continue;
+        const left = o.x * 16 + 8 - r[2] / 2, top = o.y * 16 + 16 - r[3];
+        if (left < 0 && -left > out.l) out.l = -left;
+        if (left + r[2] > NX * 16 && left + r[2] - NX * 16 > out.r) out.r = left + r[2] - NX * 16;
+        if (top < 0 && -top > out.t) out.t = -top;
+        if (o.y * 16 + 16 > h * 16 && o.y * 16 + 16 - h * 16 > out.b) out.b = o.y * 16 + 16 - h * 16;
+      }
+    }
+    this._pad[k] = out;
+    return out;
+  },
+  /* 색을 k배로 어둡게 — 가장자리 여백 바탕 */
+  darkOf(rgb, k) {
+    const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(rgb || '');
+    if (!m) return 'rgba(4,10,8,1)';
+    const f = (v) => Math.round(v * k);
+    return 'rgb(' + f(+m[1]) + ',' + f(+m[2]) + ',' + f(+m[3]) + ')';
   },
   /* 대표 바닥 타일의 평균색 — 캔버스 바탕색(검은 여백 대신) */
   tileAvg(g, t) {
@@ -1163,14 +1240,19 @@ const Field = {
   },
 
   blocked(tx, ty) {
-    const m = this.area();
+    return this.blockedIn(S.area, tx, ty);
+  },
+  /* V1.4.3 — 지역을 지정하는 통행 판정(착지 보정 등 다른 지역을 볼 때) */
+  blockedIn(area, tx, ty) {
+    const m = MK.maps[area];
+    if (!m) return true;
     const VW = vwOf(m);
     if (tx < 0 || ty < 0 || tx >= VW || ty >= m.h) return true;
     if (tx === 0 || ty === 0 || tx === VW - 1 || ty === m.h - 1) return false;
-    const bk = this.baked(S.area);
+    const bk = this.baked(area);
     if (bk && bk.walk) return bk.walk[ty * VW + tx] === 1;
     const i = ty * m.w + tx;
-    const b = this._col || (this._col = atob(m.col));
+    const b = atob(m.col || '');
     return (b.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1;
   },
 
@@ -1196,17 +1278,10 @@ const Field = {
     S.x = x != null ? Math.min(x, VW - 2) : Math.floor(VW / 2);
     S.y = y != null ? Math.min(y, m.h - 2) : Math.floor(m.h / 2);
     S.x = Math.max(0, S.x); S.y = Math.max(0, S.y);
-    /* 통행 판정이 바뀌었으므로(V1.1.2) 예전 저장 좌표가 막힌 칸이면 가까운 빈 칸으로 옮긴다 */
-    if (this.blocked(S.x, S.y)) {
-      const bx = S.x, by = S.y;
-      outer: for (let r = 1; r <= 8; r++) {
-        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-          const nx = bx + dx, ny = by + dy;
-          if (nx > 0 && ny > 0 && nx < VW - 1 && ny < m.h - 1 && !this.blocked(nx, ny)) {
-            S.x = nx; S.y = ny; break outer;
-          }
-        }
-      }
+    /* V1.4.3 — 착지 좌표가 막힌 칸이거나 잘려난 5칸 바깥이면 안전 착지로 바로잡는다 */
+    {
+      const L = this.landing(area, S.x, S.y);
+      S.x = L.x; S.y = L.y;
     }
     this.px = S.x; this.py = S.y;
     this._arrive = area + ':' + S.x + ',' + S.y;   /* V1.4.0 — 포털 도착 지점에서 즉시 재워프 금지 */
@@ -1282,12 +1357,14 @@ const Field = {
     let out = null;
     if (src) {
       const nums = (s) => (s ? String(s).split(';').filter(Boolean).map((v) => v.split(',').map(Number)) : []);
+      /* V1.4.3 — .mif 좌표는 .mdt 평면보다 열이 5 크다(위 MAP_XCROP 설명). x 좌표만 5를 뺐다 */
+      const SX = isRoomMap(src.w, src.h) ? 0 : MAP_XCROP;
       out = {
         name: src.name, t: src.t, w: src.w, h: src.h,
-        objs: nums(src.o).map((p) => ({ x: p[0], y: p[1], fr: p[2] })),
-        boxes: nums(src.b).map((p) => ({ x: p[0], y: p[1] })),
-        portals: nums(src.p).map((p) => ({ x: p[0], y: p[1], dest: p[2], flag: p[3], dx: p[4], dy: p[5] })),
-        spawns: nums(src.s).map((p) => ({ x: p[0], y: p[1] })),
+        objs: nums(src.o).map((p) => ({ x: p[0] - SX, y: p[1], fr: p[2] })),
+        boxes: nums(src.b).map((p) => ({ x: p[0] - SX, y: p[1] })),
+        portals: nums(src.p).map((p) => ({ x: p[0] - SX, y: p[1], dest: p[2], flag: p[3], dx: Math.max(0, p[4] - SX), dy: p[5] })),
+        spawns: nums(src.s).map((p) => ({ x: p[0] - SX, y: p[1] })),
         mons: nums(src.m).map((p) => ({ no: p[0], w: p[1] })),
       };
     }
@@ -1561,7 +1638,12 @@ const Field = {
           }
           break;
         }
-        if (this.blocked(nx, ny)) break;
+        if (this.blocked(nx, ny)) {
+          /* V1.4.3 — 계단/문 타일이 벽으로 판정된 맵에서도 '밑어서' 들어가진다 */
+          const bp = this.portalAt(nx, ny);
+          if (bp && this.usePortal(bp)) { this.moving = false; return; }
+          break;
+        }
         this.step = { fx: S.x, fy: S.y, tx: nx, ty: ny, t: 0 };
       }
     }
@@ -1703,15 +1785,73 @@ const Field = {
 
   /* 원작 .mif 포털 — 밟은 타일이 포털이면 도착 지역/좌표로 이동 */
   stepPortal() {
-    const fd = this.fieldData(S.area);
-    if (!fd || !fd.portals.length) return false;
-    if ((S.area + ':' + S.x + ',' + S.y) === this._arrive) return false;
-    const p = fd.portals.find((q) => q.x === S.x && q.y === S.y);
+    const p = this.portalAt(S.x, S.y);
     if (!p) return false;
+    return this.usePortal(p);
+  },
+  /* 어떤 타일의 포털 */
+  portalAt(x, y) {
+    const fd = this.fieldData(S.area);
+    if (!fd || !fd.portals || !fd.portals.length) return null;
+    for (const q of fd.portals) if (q.x === x && q.y === y) return q;
+    return null;
+  },
+  /* V1.4.3 — 포털 실행. 방금 도착한 타일은 다시 통과하지 않는다(무한 왕복 방지).
+     같은 지역으로 이어지는 계단(엠페론신전1 등 3개)도 이동한다(예전에는 무시됐다). */
+  usePortal(p) {
+    if (!p) return false;
+    const key = S.area + ':' + S.x + ',' + S.y;
+    if (key === this._arrive) return false;
     const dest = p.dest;
-    if (dest == null || String(dest) === String(S.area) || !MK.maps[dest]) return false;
+    if (dest == null || !MK.maps[dest]) return false;
+    if (String(dest) === String(S.area)) {
+      const L = this.landing(dest, p.dx, p.dy);
+      this._arrive = dest + ':' + L.x + ',' + L.y;
+      S.x = L.x; S.y = L.y; this.px = L.x; this.py = L.y;
+      this.step = null; this.trail = []; this.moving = false;
+      Audio2.sfx('flee'); UI.hud(); Mini.refresh(true);
+      const L2 = this.camLimits(dest);
+      this.camX = clamp(S.x * 16 - this.W / 2 / this.scale, L2.x0, L2.x1);
+      this.camY = clamp(S.y * 16 - this.H / 2 / this.scale, L2.y0, L2.y1);
+      save();
+      return true;
+    }
     this.travel(dest, p.dx, p.dy);
     return true;
+  },
+  /* V1.4.3 — 안전 착지: 막힌 칸이면 4방향 BFS로 '가장 가까운 설 수 있는 칸'을 찾아 옮긴다.
+     사방이 트인 칸(이웃 3개 이상)을 우선해 막다른 곰목·벽 속에 서지 않게 한다. */
+  landing(area, x, y) {
+    const m = MK.maps[area];
+    if (!m) return { x: 0, y: 0 };
+    const VW = vwOf(m);
+    const cx = Math.max(0, Math.min(VW - 1, Math.round(x || 0)));
+    const cy = Math.max(0, Math.min(m.h - 1, Math.round(y || 0)));
+    const free = (X, Y) => !this.blockedIn(area, X, Y);
+    if (free(cx, cy)) return { x: cx, y: cy };
+    const seen = new Set([cy * 4096 + cx]);
+    let q = [[cx, cy]];
+    let best = null, bestScore = -1, bestD = 99;
+    for (let d = 1; d <= 10 && q.length; d++) {
+      const nq = [];
+      for (const [ox, oy] of q) {
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = ox + dx, ny = oy + dy, k = ny * 4096 + nx;
+          if (nx < 0 || ny < 0 || nx >= VW || ny >= m.h || seen.has(k)) continue;
+          seen.add(k); nq.push([nx, ny]);
+          if (!free(nx, ny)) continue;
+          let open = 0;
+          for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (free(nx + ax, ny + ay)) open++;
+          if (open === 0) continue;                     // 고립된 한 칸 — 갇히는 자리
+          if (open > bestScore || (open === bestScore && d < bestD)) {
+            best = [nx, ny]; bestScore = open; bestD = d;
+          }
+        }
+      }
+      if (best) break;
+      q = nq;
+    }
+    return best ? { x: best[0], y: best[1] } : { x: cx, y: cy };
   },
 
   travel(area, x, y) {
