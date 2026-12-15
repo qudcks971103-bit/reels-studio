@@ -667,6 +667,40 @@ function monCanvas(no, back, size, slot, fi) {
   return cv;
 }
 
+/* ---------------------------------------------------------- 도감 상세용 또렷한 스프라이트 (V1.4.4)
+   monCanvas 는 주어진 칸(size)에 맞추느라 소수 배율로 늘리고, 1.8배를 넘으면 부드럽게(blur)
+   그려서 상세 창의 썸네일·애니메이션이 뭉개져 보였다(사용자 신고 "그림 깨져있고").
+   여기서는 원본 픽셀을 정수 배율(k)로만 키워 비트맵을 만들고, 그 비트맵을 1:1 로 보여 준다. */
+function monSlotFrames(no) {
+  const rec = sprFront(no);
+  if (!rec || !rec.slots) return null;
+  /* 반쪽 몸통 13종은 pose=3(옆모습)이라 monCanvas 와 같은 자세를 쓴다 */
+  const si = (rec.pose || 1) - 1;
+  const sl = rec.slots[si] || rec.slots[0] || rec.slots.find(Boolean);
+  return (sl && sl.f && sl.f.length) ? sl.f : null;
+}
+function monCrispScale(no, maxW, maxH) {
+  const fl = monSlotFrames(no);
+  if (!fl) return { k: 1, w: 40, h: 40 };
+  const w = fl[0][2] || 40, h = fl[0][3] || 40;
+  let k = Math.floor(Math.min(maxW / w, maxH / h));
+  if (!(k >= 1)) k = 1;
+  if (k > 6) k = 6;
+  return { k, w, h };
+}
+function monCrisp(no, maxW, maxH) {
+  const sc = monCrispScale(no, maxW, maxH);
+  const fl = monSlotFrames(no);
+  const cv = document.createElement('canvas');
+  if (!fl) { cv.width = 40; cv.height = 40; drawNoArt(cv.getContext('2d'), 40, 0, 0, 40, 40); return cv; }
+  cv.width = sc.w * sc.k; cv.height = sc.h * sc.k;
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  const r = fl[0];
+  c.drawImage(IMG.mon, r[0], r[1], r[2], r[3], 0, 0, cv.width, cv.height);
+  return cv;
+}
+
 /* ---------------------------------------------------------- field */
 const TILE = 16;          // 한 타일 = 16px
 /* V1.4.0 — 원작 이동 속도로 맞춤
@@ -707,6 +741,41 @@ function vwOf(m) {
    야외 화면은 plane1 이 절벽·물가 조각이라 디테일 아래에 깔아야 하고,
    신전·던전·마을은 plane1 이 건물·울타리라 위에 올려야 한다. */
 function isOutdoorMap(m) { return !!m && (m.t === 0 || m.t === 1 || m.t === 3 || m.t === 6); }
+
+/* ---------------------------------------------------------- V1.4.4 '걸어서 닿는 길' 네트워크
+   사용자가 라덴던전 우측 위 바위 틈에서 나오지 못했다(IMG_9985). 원인은 두 가지다.
+     ① 세이브에 저장된 좌표가 (V1.4.3 좌표 5칸 보정 전의) 벽 속/고립 칸 → 그 자리에서 사방이 막힘
+     ② 바깥 테두리에서 한 칸 들어간 '주머니'(사방이 바위, 포털과 이어지지 않는 통행 칸)
+   그래서 맵마다 [포털 타일 + 맵 가장자리] 에서 4방향 BFS 를 돌린 '닿는 칸' 집합을 만든다.
+   · bake 단계: 여기에 없는 통행 칸은 벽으로 메운다(주머니에 아예 들어갈 수 없게)
+   · 세이브 로드: 그 집합 밖 좌표면 가장 가까운 '닿는 칸'으로 구출한다 */
+function reachNet(VW, H, walk, portals) {
+  const seen = new Uint8Array(VW * H);
+  const free = (x, y) => {
+    if (x < 0 || y < 0 || x >= VW || y >= H) return false;
+    /* blockedIn 과 같은 규칙 — 맵 가장자리 한 줄은 언제나 걸을 수 있다 */
+    if (walk && x !== 0 && y !== 0 && x !== VW - 1 && y !== H - 1 && walk[y * VW + x] === 1) return false;
+    return true;
+  };
+  const q = [];
+  const seed = (x, y) => {
+    if (x < 0 || y < 0 || x >= VW || y >= H) return;
+    const i = y * VW + x;
+    if (seen[i] || !free(x, y)) return;
+    seen[i] = 1; q.push(i);
+  };
+  for (const p of (portals || [])) seed(p.x, p.y);
+  for (let x = 0; x < VW; x++) { seed(x, 0); seed(x, H - 1); }
+  for (let y = 0; y < H; y++) { seed(0, y); seed(VW - 1, y); }
+  while (q.length) {
+    const i = q.pop(), x = i % VW, y = (i / VW) | 0;
+    if (x > 0 && !seen[i - 1] && free(x - 1, y)) { seen[i - 1] = 1; q.push(i - 1); }
+    if (x < VW - 1 && !seen[i + 1] && free(x + 1, y)) { seen[i + 1] = 1; q.push(i + 1); }
+    if (y > 0 && !seen[i - VW] && free(x, y - 1)) { seen[i - VW] = 1; q.push(i - VW); }
+    if (y < H - 1 && !seen[i + VW] && free(x, y + 1)) { seen[i + VW] = 1; q.push(i + VW); }
+  }
+  return seen;
+}
 
 const Field = {
   cv: null, ctx: null, scale: 2, camX: 0, camY: 0,
@@ -1094,6 +1163,18 @@ const Field = {
        실내 .mdt 는 방 그림을 조각으로 나눠 저장한 것이라 충돌 비트가 의미를 갖지 않고,
        그대로 쓰면 방 안이 거의 전부 '벽'으로 판정돼 문 앞에서 몸이 서지 못했다(내부10·18 등). */
     if (NX <= 16 && a.h <= 16) walk.fill(0);
+    /* V1.4.4 — 포털·가장자리에서 걸어서 닿지 않는 통행 칸(고립 주머니)은 벽으로 메운다.
+       149개 화면 중 60개에 그런 칸이 있었고(라덴던전 (30,2)·(19,32)·(20,32) 등 6칸),
+       포털 착지나 옛 세이브 좌표가 그 안으로 들어가면 나올 수 없었다. */
+    if (!(NX <= 16 && a.h <= 16)) {
+      const netR = reachNet(NX, a.h, walk, (fdP && fdP.portals) || []);
+      for (let i2 = 0; i2 < walk.length; i2++) {
+        if (walk[i2] === 1 || netR[i2]) continue;
+        const x2 = i2 % NX, y2 = (i2 / NX) | 0;
+        if (x2 === 0 || y2 === 0 || x2 === NX - 1 || y2 === a.h - 1) continue;  // 가장자리는 그대로
+        walk[i2] = 1;
+      }
+    }
     const out = { cv, ov, walk, vw: NX, ex: EX * 16, ey: EY * 16, bg: this.tileAvg(a.g, at(base)) };
     return out;
   },
@@ -1278,10 +1359,14 @@ const Field = {
     S.x = x != null ? Math.min(x, VW - 2) : Math.floor(VW / 2);
     S.y = y != null ? Math.min(y, m.h - 2) : Math.floor(m.h / 2);
     S.x = Math.max(0, S.x); S.y = Math.max(0, S.y);
-    /* V1.4.3 — 착지 좌표가 막힌 칸이거나 잘려난 5칸 바깥이면 안전 착지로 바로잡는다 */
+    /* V1.4.3 — 착지 좌표가 막힌 칸이거나 잘려난 5칸 바깥이면 안전 착지로 바로잡는다
+       V1.4.4 — 걸을 수 있어도 포털과 이어지지 않은 고립 주머니면 가장 가까운 안전 통로로 구출하고,
+       옮겨진 사실을 rescueInfo 에 남겨 화면에 알린다. */
     {
+      const reqX = S.x, reqY = S.y;
       const L = this.landing(area, S.x, S.y);
       S.x = L.x; S.y = L.y;
+      this.rescueInfo = (L.x !== reqX || L.y !== reqY) ? { area, from: [reqX, reqY], to: [L.x, L.y] } : null;
     }
     this.px = S.x; this.py = S.y;
     this._arrive = area + ':' + S.x + ',' + S.y;   /* V1.4.0 — 포털 도착 지점에서 즉시 재워프 금지 */
@@ -1819,20 +1904,55 @@ const Field = {
     this.travel(dest, p.dx, p.dy);
     return true;
   },
+  /* V1.4.4 — 그 지역에서 '포털·가장자리와 이어진' 통행 칸 집합(세이브 구출·착지 판정용) */
+  net(area) {
+    this._net = this._net || {};
+    const k = String(area);
+    if (this._net[k]) return this._net[k];
+    const m = MK.maps[area];
+    if (!m) return null;
+    const VW = vwOf(m);
+    const bk = this.baked(area);
+    if (!bk || !bk.walk) return null;
+    const fd = this.fieldData(area);
+    const seen = reachNet(VW, m.h, bk.walk, (fd && fd.portals) || []);
+    this._net[k] = seen;
+    return seen;
+  },
+  /* 이 좌표에 '서 있을 수 있고, 포털·맵 밖으로 나갈 길과 이어져 있는가' */
+  inNet(area, x, y) {
+    const m = MK.maps[area];
+    if (!m) return false;
+    const VW = vwOf(m);
+    if (x < 0 || y < 0 || x >= VW || y >= m.h) return false;
+    if (this.blockedIn(area, x, y)) return false;
+    const net = this.net(area);
+    return net ? net[y * VW + x] === 1 : true;
+  },
+  /* V1.4.4 — 세이브에 갇힌 좌표로 저장된 플레이어를 가장 가까운 안전 통로로 구출.
+     세이브의 다른 값(몬스터·아이템·스토리·골드)은 그대로 둔다. */
+  rescue(area, x, y) {
+    const L = this.landing(area, x, y);
+    return (L.x !== x || L.y !== y) ? L : null;
+  },
   /* V1.4.3 — 안전 착지: 막힌 칸이면 4방향 BFS로 '가장 가까운 설 수 있는 칸'을 찾아 옮긴다.
-     사방이 트인 칸(이웃 3개 이상)을 우선해 막다른 곰목·벽 속에 서지 않게 한다. */
+     사방이 트인 칸(이웃 3개 이상)을 우선해 막다른 골목·벽 속에 서지 않게 한다.
+     V1.4.4 — 걸을 수 있어도 포털과 이어지지 않은 고립 주머니는 고르지 않는다. */
   landing(area, x, y) {
     const m = MK.maps[area];
     if (!m) return { x: 0, y: 0 };
     const VW = vwOf(m);
     const cx = Math.max(0, Math.min(VW - 1, Math.round(x || 0)));
     const cy = Math.max(0, Math.min(m.h - 1, Math.round(y || 0)));
-    const free = (X, Y) => !this.blockedIn(area, X, Y);
+    const net = this.net(area);
+    const free = (X, Y) => !this.blockedIn(area, X, Y)
+      && (!net || net[Y * VW + X] === 1);
     if (free(cx, cy)) return { x: cx, y: cy };
     const seen = new Set([cy * 4096 + cx]);
     let q = [[cx, cy]];
-    let best = null, bestScore = -1, bestD = 99;
-    for (let d = 1; d <= 10 && q.length; d++) {
+    let best = null, bestScore = -1e9, bestD = 999;
+    const isEdge = (X, Y) => (X === 0 || Y === 0 || X === VW - 1 || Y === m.h - 1);
+    for (let d = 1; d <= 8 && q.length; d++) {
       const nq = [];
       for (const [ox, oy] of q) {
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -1843,12 +1963,15 @@ const Field = {
           let open = 0;
           for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (free(nx + ax, ny + ay)) open++;
           if (open === 0) continue;                     // 고립된 한 칸 — 갇히는 자리
-          if (open > bestScore || (open === bestScore && d < bestD)) {
-            best = [nx, ny]; bestScore = open; bestD = d;
-          }
+          /* V1.4.4 — 맵 가장자리 한 줄은 늘 걸을 수 있지만 바다 건너기·지역 넘김 판정이 붙는 자리라
+             가능하면 안쪽 통로를 고른다 */
+          const score = open * 10 - (isEdge(nx, ny) ? 45 : 0) - d * 2;
+          if (score > bestScore) { best = [nx, ny]; bestScore = score; bestD = d; }
         }
       }
-      if (best) break;
+      /* 안쪽에 열린 칸을 찾았으면 거기서 멈춘다(가장자리 칸만 있으면 한 층 더 찾아본다) */
+      if (best && !isEdge(best[0], best[1]) && bestScore >= 10) break;
+      if (best && d >= 4) break;
       q = nq;
     }
     return best ? { x: best[0], y: best[1] } : { x: cx, y: cy };
@@ -4883,7 +5006,7 @@ const Panels = {
     $('#detail').classList.remove('hide');
     const box = $('#detailBody');
     box.innerHTML = '';
-    const cv = monCanvas(no, false, 104, 0, 0);
+    const cv = monCrisp(no, 92, 96);   /* V1.4.4 — 정수 배율, 흐림 없음 */
     const head = el('<div class="d-hero"></div>');
     head.appendChild(cv);
     head.appendChild(el('<div><h3>' + mon.name + ' <span class="tag el-' + mon.element + '">' + EL_KR[mon.element] + '</span></h3>' +
@@ -4896,21 +5019,42 @@ const Panels = {
       '<dt>방어</dt><dd>' + mon.defense + '</dd><dt>스피드</dt><dd>' + mon.spd + '</dd></dl>');
     box.appendChild(dl);
     // animation preview
+    /* V1.4.4 — 160×120 고정 캔버스에 소수 배율 + 고품질 보간으로 그리던 것을 바꿨다.
+       (21×31 스프라이트를 3.6배로 늘려 blur → 사용자가 본 "깨진 그림")
+       이제 스프라이트 원본 크기의 정수 배율 비트맵을 만들어 1:1 로 보여 준다. */
     const sec = el('<div class="d-sec"><h4>원작 애니메이션</h4></div>');
+    const animBox = el('<div class="d-anim"></div>');
     const ac = document.createElement('canvas');
-    ac.width = 160; ac.height = 120; ac.style.width = '100%'; ac.style.maxWidth = '220px';
-    sec.appendChild(ac);
+    const acs = monCrispScale(no, 196, 132);
+    ac.width = acs.w * acs.k; ac.height = acs.h * acs.k;
+    animBox.appendChild(ac);
+    sec.appendChild(animBox);
     box.appendChild(sec);
-    let fi = 0;
-    const g = ac.getContext('2d');
-    const timer = setInterval(() => {
-      if ($('#detail').classList.contains('hide')) return clearInterval(timer);
-      g.clearRect(0, 0, ac.width, ac.height);
-      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';   /* V1.3.4 원작처럼 부드럽게 */
-      Battle.drawIn(g, no, false, 2, fi++, ac.width);
-    }, 140);
+    if (this._detailTimer) { clearInterval(this._detailTimer); this._detailTimer = 0; }
+    {
+      const fl = monSlotFrames(no);
+      const g = ac.getContext('2d');
+      let fi = 0;
+      const draw = () => {
+        g.imageSmoothingEnabled = false;
+        g.clearRect(0, 0, ac.width, ac.height);
+        if (!fl) { drawNoArt(g, ac.width, 0, 0, ac.width, ac.height); return; }
+        const f = fl[fi % fl.length];
+        g.drawImage(IMG.mon, f[0], f[1], f[2], f[3], 0, 0, ac.width, ac.height);
+      };
+      draw();
+      this._detailTimer = setInterval(() => {
+        if ($('#detail').classList.contains('hide')) {
+          clearInterval(this._detailTimer); this._detailTimer = 0; return;
+        }
+        fi++; draw();
+      }, 140);
+    }
     const close = el('<button class="d-close">닫기</button>');
-    close.onclick = () => { $('#detail').classList.add('hide'); clearInterval(timer); };
+    close.onclick = () => {
+      $('#detail').classList.add('hide');
+      if (this._detailTimer) { clearInterval(this._detailTimer); this._detailTimer = 0; }
+    };
     box.appendChild(close);
   },
 
@@ -6055,6 +6199,11 @@ function boot() {
       Audio2.play('field');
       UI.hud();
       UI.toast('이어서 모험을 시작한다');
+      /* V1.4.4 — 세이브가 벽 속/고립 주머니에 저장돼 있었으면 바로 알린다 */
+      if (Field.rescueInfo) {
+        setTimeout(() => UI.topToast('갇혔던 자리에서 안전한 길로 옮겼습니다'), 700);
+        Field.rescueInfo = null;
+      }
       const gift = grantLightGodGift();            /* V1.2.4 선물 — 계정(기기)당 1회 */
       grantJewelGift();                            /* V1.3.3 선물 — 조합석 체험분 */
       if (gift) setTimeout(() => UI.topToast('신급 「' + gift.name + '」를 보관함에 받았습니다'), 900);

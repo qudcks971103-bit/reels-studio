@@ -215,7 +215,7 @@ html.portrait #rotHint{display:flex}
 .p-body{padding:7px 9px}
 .p-foot{padding:3px 8px}
 .dex-grid{grid-template-columns:repeat(9,1fr)}
-.dex-cell canvas{max-height:42px}
+.dex-cell canvas{height:44px}
 .it-grid{grid-template-columns:repeat(8,minmax(0,1fr))}
 .it-slot .sp{transform:scale(1.3)}
 .pt-slots{gap:5px}
@@ -232,7 +232,7 @@ html.portrait #rotHint{display:flex}
 
 #detail{padding:0}
 .d-sheet{width:430px;max-height:390px;overflow:auto}
-.d-sheet .d-hero canvas{width:88px;height:88px}
+.d-sheet .d-hero canvas{max-width:88px;max-height:96px}
 
 /* ======================================================= 팝업 (가로) */
 .pop-win{width:320px}
