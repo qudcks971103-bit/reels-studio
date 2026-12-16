@@ -2859,6 +2859,8 @@ const Battle = {
     this.island = opts.island || null;
     switchScreen('battle');
     document.body.classList.add('battling');
+    /* V1.4.7 — 이전 전투가 카메라 팬 도중 끝났어도 화면이 밀린 채로 시작하지 않게 초기화 */
+    { const s0 = $('#battleScreen'); if (s0) { clearTimeout(this._panT); s0.style.transition = ''; s0.style.transform = ''; } }
     { const al = $('#acqLog'); if (al) al.innerHTML = ''; }   /* 필드에서 남은 획득 알림 정리 */
     Audio2.play('battle');
     this.drawBg();
@@ -4049,6 +4051,7 @@ const Battle = {
     this.on = false;
     document.body.classList.remove('battling');
     if (this._raf) cancelAnimationFrame(this._raf);
+    { const s0 = $('#battleScreen'); if (s0) { clearTimeout(this._panT); s0.style.transition = ''; s0.style.transform = ''; } }
     this.closeCmd();
     this.auto = false;
     const btnAuto = $('#btnAuto'); if (btnAuto) btnAuto.classList.remove('on');
