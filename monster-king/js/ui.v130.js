@@ -665,7 +665,9 @@
       const curM = all()[this.sel];
       if (curM) {
         const eqt = A.equipOf(curM);
-        wrap.appendChild(el('<div class="pt-eqname">' + (eqt ? '장비 ' + eqt.n + ' (' + A.equipEffectText(curM.eq - 1) + ')' : '[ 장비없음 ]') + '</div>'));
+        const lb = el('<div>' + (eqt ? '장비 ' + eqt.n + ' (' + A.equipEffectText(curM.eq - 1) + ')' : '[ 장비없음 ]') + '</div>');
+        lb.style.cssText = 'position:absolute;left:8px;bottom:4px;max-width:214px;font-size:10px;color:#dff2ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none';
+        wrap.appendChild(lb);
       }
       eq.onclick = () => { if (curM) { A.Audio2.sfx('select'); this.equipWin(curM); } else this.partyOk(); };
       wrap.appendChild(eq);
