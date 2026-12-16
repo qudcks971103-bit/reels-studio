@@ -208,6 +208,8 @@
   background:linear-gradient(#eef2f7,#b6bfca 46%,#8d96a2 54%,#d6dde6);color:#1a2430;font-size:11px;
   box-shadow:0 0 0 1px #05080c,inset 0 0 0 1px #fff;letter-spacing:1px}
 .pt-equip:active{filter:brightness(.92);transform:translateX(-50%) translateY(1px)}
+.pt-eqname{position:absolute;left:6px;bottom:3px;max-width:210px;font-size:10px;color:#dff2ff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 
 /* ============================================================ 몬스터 관리소 */
 #mkMng{position:absolute;left:192px;top:12px;width:470px;height:372px;display:none;color:#eaf3ff;z-index:130}

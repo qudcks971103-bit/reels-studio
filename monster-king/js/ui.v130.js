@@ -659,9 +659,14 @@
       }
       wrap.appendChild(det);
 
-      /* ⑬ EQUIP — 원작 PARTY 창 아래 버튼(`msg.fxt` 173 장비장착). 누르면 장비 창이 열린다. */
+      /* ⑬ EQUIP — 원작 PARTY 창 아래 버튼(`msg.fxt` 173 장비장착). 누르면 장비 창이 열린다.
+         착용 중인 장비 이름은 버튼 옆 빈 띠에 작게 적는다(원작 msg.fxt 149 `[ 장비없음 ]`). */
       const eq = el('<button class="pt-equip">EQUIP</button>');
       const curM = all()[this.sel];
+      if (curM) {
+        const eqt = A.equipOf(curM);
+        wrap.appendChild(el('<div class="pt-eqname">' + (eqt ? '장비 ' + eqt.n + ' (' + A.equipEffectText(curM.eq - 1) + ')' : '[ 장비없음 ]') + '</div>'));
+      }
       eq.onclick = () => { if (curM) { A.Audio2.sfx('select'); this.equipWin(curM); } else this.partyOk(); };
       wrap.appendChild(eq);
       body.appendChild(wrap);
