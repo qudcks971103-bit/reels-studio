@@ -363,7 +363,23 @@ const EL_ICON = {
 const ELCYCLE = ['water', 'fire', 'wood', 'wind', 'light', 'dark'];
 const STRONG = ELCYCLE.reduce((o, el, i) => { o[el] = ELCYCLE[(i + 1) % ELCYCLE.length]; return o; }, {});
 const GRADE_ORDER = ['common', 'uncommon', 'rare', 'special', 'legend', 'god'];
-const GRADE_COLOR = { common: '#9fb3d8', uncommon: '#7fe0a8', rare: '#5ab6ff', special: '#c58bff', legend: '#ffb43a', god: '#ff5f6d' };
+/* V1.4.9 — 원작 등급색 1:1. libjccvt.so Ball_stdGradeRGB(0x27d75) → CSWTCH.135(0x7c2d4) 6색.
+   ui_window.fbm 타일4 등급 라벨 스트립에 실제로 박혀 있는 색과 같은 값이다(픽셀 실측 일치).
+   순서 = common(수) uncommon rare special legend god */
+const GRADE_COLOR = { common: '#20c0b2', uncommon: '#226bff', rare: '#fd7139', special: '#b85ef3', legend: '#60a22a', god: '#fccf45' };
+const GRADE_WORD = { common: 'COMMON', uncommon: 'UNCOMMON', rare: 'RARE', special: 'SPECIAL', legend: 'LEGEND', god: 'GOD' };
+/* V1.4.9 — 원작 별명능력(지능, 몬스터 레코드 +0x2e, 0~6). msg.fxt 472~477 그대로.
+   libjccvt.so Ball_stdNickText(0x28551) 가 JC_fxt2Return(472..477) 을 돌려준다.
+   원작 표시 규칙: 이름 앞에 "<지능> <종족명>" (Ball_stdNickText + 종족명 순서 — Game_Monster_DrawInfo1·
+   Menu_Monster_Draw1/2/3·Battle_Target_mPaint). Battle_stdAddEx 는 "<등급><지능> <종족명> 획득". */
+const ABIL_TXT = ['', '힘좋은', '듬직한', '화려한', '똑똑한', '날렵한', '끈질긴'];
+function abilOf(m) {
+  if (!m) return '';
+  if (m.ab == null) m.ab = 1 + rnd(6);   /* 옛 세이브 개체 — 처음 한 번만 정해 저장된다 */
+  return ABIL_TXT[m.ab] || '';
+}
+/* 원작 이름줄 = "<지능> <종족명>" */
+function monFullName(m) { const a = abilOf(m); return a ? a + ' ' + monName(m) : monName(m); }
 /* 원작 item_basic.dat / item_food.dat 의 실제 아이템 이름 — 카탈로그에서 그대로 가져온다 */
 const ITEM_NM = {}; Object.keys(ITEM).forEach((k) => { ITEM_NM[k] = ITEM[k].name; });
 const ITEM_TX = {}; Object.keys(ITEM).forEach((k) => { ITEM_TX[k] = ITEM[k].desc; });
@@ -474,6 +490,9 @@ function migrateSave(d) {
     if (m.plus == null) m.plus = 0;
     if (m.exp == null) m.exp = 0;
     if (m.lv == null) m.lv = 1;
+    /* V1.4.9 — 별명능력(지능) +0x2e. 옛 세이브 개체에는 1~6 중 하나를 처음 한 번만 정해 둔다
+       (원작에 지능 0 인 개체는 표시상 나오지 않는다 — 영상 속 모든 개체가 능력 단어를 달고 있다). */
+    if (m.ab == null) m.ab = 1 + Math.floor(Math.random() * 6);
   });
   out.v = 3;
   return out;
@@ -584,7 +603,8 @@ function expNeed(lv) { return Math.round(24 * Math.pow(lv, 1.42)); }
 function expToNext(m) { return expNeed(m.lv) - (m.exp || 0); }
 function mkWild(no, lv) {
   const mon = monOf(no);
-  const m = { no, lv, hp: 0, exp: 0, wild: true };
+  /* V1.4.9 — 야생 개체도 별명능력(지능)을 달고 나온다. 포획하면 이 값이 그대로 보관함으로 간다 */
+  const m = { no, lv, hp: 0, exp: 0, wild: true, ab: 1 + rnd(6) };
   m.hp = maxHp(m);
   return m;
 }
@@ -3192,7 +3212,7 @@ const Battle = {
       const r2 = UAR['el_b_' + tm2.element];
       if (r2) eb.style.cssText = spCss('el_b_' + tm2.element);
       tn.appendChild(eb);
-      tn.appendChild(document.createTextNode('Lv.' + tgt.lv + ' ' + tm2.name));
+      tn.appendChild(document.createTextNode('Lv.' + tgt.lv + ' ' + monFullName(tgt)));
       tn.classList.remove('hide');
     }
     else tn.classList.add('hide');
@@ -3966,7 +3986,7 @@ const Battle = {
       FX.playAt(fxX, fxY, 'capok', fsz);          // b_effect 슬롯37 (31프레임)
       await wait(21 * 50);                        // 프레임21(1.05s) = 큰 섬광
       Audio2.sfx('catch');                        // 117 = 17_effe3.ogg (새 catch.mp3)
-      const caught = { no: tgt.no, lv: tgt.lv, hp: Math.max(1, tgt.hp), exp: 0, plus: 0, nick: nickname(tgt.no), sp: SP_MAX, st: {} };
+      const caught = { no: tgt.no, lv: tgt.lv, hp: Math.max(1, tgt.hp), exp: 0, plus: 0, nick: nickname(tgt.no), sp: SP_MAX, st: {}, ab: tgt.ab != null ? tgt.ab : 1 + rnd(6) };
       caught.hp = Math.min(maxHp(caught), caught.hp);
       tgt.hp = 0; tgt.caught = 1;
       if (node) { node.style.visibility = 'hidden'; node.classList.remove('sel'); }
@@ -5114,7 +5134,7 @@ const Panels = {
     const head = el('<div class="d-hero"></div>');
     head.appendChild(cv);
     head.appendChild(el('<div><h3>' + mon.name + ' <span class="tag el-' + mon.element + '">' + EL_KR[mon.element] + '</span></h3>' +
-      '<p>No.' + String(no).padStart(3, '0') + ' · <b style="color:' + GRADE_COLOR[mon.grade] + '">' + mon.gradeKr + '</b>' +
+      '<p>No.' + String(no).padStart(3, '0') + ' · <b style="color:' + GRADE_COLOR[mon.grade] + '">' + (GRADE_WORD[mon.grade] || mon.gradeKr) + '</b>' +
       (d.caught ? ' · 포획 완료' : d.seen ? ' · 목격' : ' · 미발견') + '</p>' +
       '<p>전용 기술 · ' + (mon.skill || '없음') + '</p></div>'));
     box.appendChild(head);
@@ -5822,7 +5842,7 @@ const Panels = {
     const resNo = mixResultNo(A1.no, B1.no, ok);
     const resMon = monOf(resNo || A1.no);
     const lv = Math.max(1, Math.floor((A1.lv + B1.lv) / 2));
-    const nm = { no: resMon.no, lv, hp: 0, exp: 0, plus: Math.max(A1.plus || 0, B1.plus || 0), nick: nickname(resMon.no) };
+    const nm = { no: resMon.no, lv, hp: 0, exp: 0, plus: Math.max(A1.plus || 0, B1.plus || 0), nick: nickname(resMon.no), ab: 1 + rnd(6) };
     nm.hp = maxHp(nm);
     addToBox(nm);
     markDex(resMon.no, true);
@@ -5946,8 +5966,8 @@ Panels.monDetail = function (i) {
   eb.className = 'elbig';
   const ebRec = UAR['el_b_' + mon.element];
   if (ebRec) eb.style.cssText = spCss('el_b_' + mon.element);
-  head.appendChild(el('<div><h3>' + (m.nick || mon.name) + '</h3>' +
-    '<p>No.' + String(m.no).padStart(3, '0') + ' · <b style="color:' + GRADE_COLOR[mon.grade] + '">' + mon.gradeKr + '</b> · ' + EL_KR[mon.element] + '</p>' +
+  head.appendChild(el('<div><h3>' + monFullName(m) + '</h3>' +
+    '<p>No.' + String(m.no).padStart(3, '0') + ' · <b style="color:' + GRADE_COLOR[mon.grade] + '">' + (GRADE_WORD[mon.grade] || mon.gradeKr) + '</b> · ' + EL_KR[mon.element] + '</p>' +
     '<p>LEVEL <b>' + m.lv + '</b>' + (m.plus ? ' · 강화 +' + m.plus : '') + '</p>' +
     '<p>EXP ' + (m.exp || 0) + ' / ' + expNeed(m.lv) + '</p>' +
     '<p>HP ' + m.hp + ' / ' + maxHp(m) + '</p></div>'));
@@ -6348,7 +6368,7 @@ window.MK130API = {
   MON, ITEM, MKD, MKI, AT, UAR, SPR, IMG, Stage, Audio2, UI, Field, Battle, Panels, Dlg, FX, Pop, Acq, QS,
   $, el, spCss, spDiv, itmDiv, itemOf, monCanvas, drawMonFrame, drawArt, sprFront, sprBat, monOf,
   statOf, maxHp, expNeed, expToNext, statPlus, passivesOf, psum, nickname, addToBox, save, markDex, cureSt, stText,
-  EL_KR, EL_ICON, GRADE_ORDER, GRADE_COLOR, EMO, drawEmo, clamp, rnd, pick, josa, SP_MAX, SAVE_KEY,
+  EL_KR, EL_ICON, GRADE_ORDER, GRADE_COLOR, GRADE_WORD, ABIL_TXT, abilOf, monFullName, EMO, drawEmo, clamp, rnd, pick, josa, SP_MAX, SAVE_KEY,
   newState, load, switchScreen, levelUpParty, fieldActive, assetUrl, ASSET_V,
   mixResultNo, mixChancePct, mixGradeOf, MIX_JEWEL, MIX_COST, MIX_BASE_PCT,
   applyItemToMon, itemEffectText, monName, ownedItems, itmCss, MKI, PTL: (typeof PTITLE !== 'undefined' ? PTITLE : null),

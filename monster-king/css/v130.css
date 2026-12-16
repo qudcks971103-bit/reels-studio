@@ -574,3 +574,43 @@
 #popup .pop-win.capmsg .pop-btn{min-width:0;width:72px;height:22px;padding:0 10px;font-size:12px;line-height:20px;
   border-radius:4px;background:linear-gradient(#ffb42a,#ff9000 65%,#dd6e00);border:1px solid #ffe6b0}
 #popup .pop-win.capmsg .cap-res-txt{text-align:center;color:#fff;font-size:13px;line-height:1.45}
+
+/* ========================================================================
+   V1.4.9 — ⑤ 희귀 특성·등급 표시 (원작 대조 5회차)
+   근거
+     · 등급색 6색 = libjccvt.so Ball_stdGradeRGB(0x27d75) → CSWTCH.135(0x7c2d4)
+       #20c0b2 / #226bff / #fd7139 / #b85ef3 / #60a22a / #fccf45
+     · 등급 라벨 = ui_window.fbm 타일4(297×10) 스트립을 6단어로 잘라 ui.webp 에 gr_<등급> 으로 이식
+       (COMMON x1 w51 · UNCOMMON x54 w67 · RARE x123 w35 · SPECIAL x160 w54 · LEGEND x216 w51 · GOD x269 w27)
+       원작 화면 720 → 854 이므로 1.19배(데미지 글리프와 같은 기준)
+     · 별명능력(지능) = 몬스터 레코드 +0x2e 0~6, msg.fxt 472~477 (힘좋은·듬직한·화려한·똑똑한·날렵한·끈질긴)
+       표시 순서 "<지능> <종족명>" — Game_Monster_DrawInfo1 0x5d3dd · Menu_Monster_Draw1/2/3 · Battle_Target_mPaint 0x6b941
+     · 칸 테두리 = Menu_Party_DrawBall 0x74195 가 Ball_stdGradeRGB 색으로 30×30 둥근 사각 테두리
+   ======================================================================== */
+.pt-grade{flex:none;transform-origin:left top;image-rendering:pixelated;margin-top:1px}
+#mngInfo .pt-grade{transform-origin:right top}
+.pt-grade.g-common,.pt-grade.g-uncommon,.pt-grade.g-rare,
+.pt-grade.g-special,.pt-grade.g-legend,.pt-grade.g-god{color:inherit;text-shadow:none}
+/* 정보판 이름줄 — "<지능>" 위, "<종족명>" 아래, 오른쪽 정렬 (R3·EP2 5:44) */
+.pt-top{height:28px}
+.pt-name{margin-left:auto;text-align:right;color:#fff;font-size:12px;line-height:1.15;max-width:200px;
+  display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.pt-name i{font-style:normal;color:#fff;font-size:12px;letter-spacing:0}
+.pt-name b{font-weight:400;color:#fff;font-size:12px;letter-spacing:0}
+/* 칸 테두리 = 등급색 30×30 링(볼에 바짝 붙는다). RARE 는 주황(#fd7139) 링이 번져 '주황 불'처럼 보인다.
+   원작은 30×30 볼에 30×30 둥근 사각 테두리(2px 간격)라 링이 볼을 감싼다 — Menu_Party_DrawBall 0x74195 */
+.pt-ball{border-radius:5px;box-shadow:inset 0 0 0 1px #22384f,0 0 0 1px #05080c}
+.pt-ball::before{content:"",position:absolute;inset:7px;border-radius:4px;pointer-events:none;z-index:2;
+  border:1px solid var(--fc,#3c5166);box-shadow:0 0 6px -1px var(--fc,#3c5166)}
+.pt-ball.on{box-shadow:inset 0 0 0 1px #22384f,0 0 0 2px #ffe6a8,0 0 10px rgba(255,210,110,.9)}
+.pt-ball.empty::before{display:none}
+/* 강화 배지(원작 Menu_winDrawIcon19 두 번째 아이콘) — 오른쪽 위 주황 테두리 + 빨간 + */
+.pt-ball .plus{position:absolute;right:1px;top:1px;z-index:3;width:13px;height:13px;border-radius:3px;
+  background:linear-gradient(#3a2508,#1a1004);border:1px solid #ffb43a;color:#ff5a2a;font-size:11px;
+  line-height:11px;text-align:center;font-weight:700;box-shadow:0 0 4px rgba(255,150,40,.5)}
+/* 전투 대상 이름 띠 — 원작 Battle_Target_mPaint(0x6b941): "Lv.N <지능> <종족명>" (v126 의 display:none 해제) */
+#battleScreen .b-target:not(.hide){display:flex!important;align-items:center;justify-content:center;
+  gap:4px;height:20px;padding:0 22px;margin:0 auto;width:auto;max-width:70%;
+  background:linear-gradient(90deg,rgba(6,12,20,0) 0,rgba(6,12,20,.72) 12%,rgba(6,12,20,.72) 88%,rgba(6,12,20,0) 100%);
+  font-size:13px;color:#fff;text-shadow:1px 1px 0 #000;white-space:nowrap;z-index:7}
+#battleScreen .b-target .elbig{transform:scale(.55);transform-origin:center;margin:0 -8px}

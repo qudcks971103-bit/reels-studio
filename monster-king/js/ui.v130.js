@@ -36,14 +36,23 @@
   function fmt(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function lead() { return S().party[0] || all()[0] || { no: 1, lv: 1, exp: 0, hp: 1, sp: 5 }; }
   const GRADE_KR = { common: 'COMMON', uncommon: 'UNCOMMON', rare: 'RARE', special: 'SPECIAL', legend: 'LEGEND', god: 'GOD' };
+  /* V1.4.9 — 등급 라벨은 글자가 아니라 원작 비트맵이다.
+     ui_window.fbm 타일4(297×10)의 6단어를 잘라 ui.webp 에 gr_<등급> 으로 넣었다(등급색이 그림에 박혀 있음).
+     원작 화면은 720 폭 게임을 854 로 보여 주므로 854/720 = 1.19배로 그린다(데미지 글리프와 같은 기준). */
   function gradeDiv(g, scale) {
+    const key = 'gr_' + (g || 'common');
+    const r = UAR(key);
     const d = document.createElement('div');
-    d.className = 'pt-grade g-' + g;
-    d.style.color = GC[g] || '#fff';
-    d.style.fontSize = Math.round(12 * (scale || 1)) + 'px';
-    d.style.letterSpacing = '1px';
-    d.style.textShadow = '1px 1px 0 #000,0 0 6px ' + (GC[g] || '#fff');
-    d.textContent = GRADE_KR[g] || String(g).toUpperCase();
+    d.className = 'pt-grade g-' + g + ' sp';
+    d.setAttribute('data-grade', g || 'common');
+    if (r) {
+      d.style.backgroundPosition = (-r[0]) + 'px ' + (-r[1]) + 'px';
+      d.style.width = r[2] + 'px';
+      d.style.height = r[3] + 'px';
+      d.style.transform = 'scale(' + (scale || 1.19) + ')';
+    } else {
+      d.textContent = GRADE_KR[g] || String(g).toUpperCase();
+    }
     return d;
   }
   /* 원작 몬스터볼 — 속성색 광택 볼 (ui.uiart it_ball_normal 을 바탕으로 색만 입힌다) */
@@ -560,7 +569,11 @@
         if (!m) { balls.appendChild(el('<div class="pt-ball empty"></div>')); continue; }
         const mon = A.monOf(m.no);
         const b = el('<div class="pt-ball' + (idx === this.sel ? ' on' : '') + (i < s.party.length ? ' used' : '') + '"></div>');
-        b.style.setProperty('--fc', ELTINT[mon.element] || '#3c5166');
+        /* V1.4.9 — 칸 테두리는 속성색이 아니라 **등급색**이다.
+           원작 Menu_Party_DrawBall(0x74195) 이 Ball_stdGradeRGB(0x27d75) 색으로 30×30 둥근 사각 테두리를 그린다.
+           → RARE 개체 칸은 주황(#fd7139) 링이 둘러 "주황 불"처럼 번진다(R3 캡처·EP2 5:44 대조). */
+        b.style.setProperty('--fc', GC[mon.grade] || '#3c5166');
+        if (m.plus) b.appendChild(el('<span class="plus">+</span>'));   /* 원작 Menu_winDrawIcon19(강화 +) */
         b.appendChild(monsterBall(mon.element, 30));
         b.onclick = () => {
           A.Audio2.sfx('select');
@@ -600,9 +613,10 @@
 
         const right = el('<div class="pt-right"></div>');
         const top = el('<div class="pt-top"></div>');
-        top.appendChild(gradeDiv(mon.grade, 1.3));
-        const nm = A.monName(m);
-        top.appendChild(el('<div class="pt-name">' + (m.nick && m.nick !== mon.name ? m.nick : mon.name) + '</div>'));
+        top.appendChild(gradeDiv(mon.grade));
+        /* 원작 정보판 첫 줄: 왼쪽 = 등급 비트맵, 오른쪽 = "<지능> / <종족명>" 두 줄 오른쪽 정렬(R3·EP2 5:44) */
+        const ab = A.abilOf(m);
+        top.appendChild(el('<div class="pt-name">' + (ab ? '<i>' + ab + '</i>' : '') + '<b>' + A.monName(m) + '</b></div>'));
         right.appendChild(top);
 
         const stt = el('<div class="pt-stats">');
@@ -1008,7 +1022,7 @@
         const mon = A.monOf(target.no);
         const plus = target.plus || 0;
         info.appendChild(el('<div class="mng-name">' + (target.nick && target.nick !== mon.name ? target.nick : mon.name) + '</div>'));
-        const g = gradeDiv(mon.grade, 1.2);
+        const g = gradeDiv(mon.grade);
         g.style.marginLeft = 'auto';
         info.appendChild(g);
         info.appendChild(el('<div class="mng-stat"><b>LEVEL</b><span>' + target.lv + '</span></div>'));
@@ -1033,7 +1047,7 @@
             rr.appendChild(A.monCanvas(r.no, false, 34, 0, 0));
             rr.appendChild(el('<div><div style="font-size:10px;color:#9fc4e8">' + tag + ' 시</div>' +
               '<div style="font-size:11px;color:#ffe6a8">' + r.name + '</div>' +
-              '<div style="font-size:10px;color:' + GC[r.grade] + '">' + r.gradeKr + ' · ' + K[r.element] + '</div></div>'));
+              '<div style="font-size:10px;color:' + GC[r.grade] + '">' + (A.GRADE_WORD[r.grade] || r.gradeKr) + ' · ' + K[r.element] + '</div></div>'));
             info.appendChild(rr);
           });
         }
@@ -1244,7 +1258,7 @@
         this.banner = { mode: 'combine', txt: txt, cls: ok ? 'ok' : 'fail' };
         if (banner) { banner.className = 'mng-banner ' + (ok ? 'ok' : 'fail'); banner.textContent = txt; }
         if (ok) A.Audio2.sfx('levelup'); else A.Audio2.sfx('flee');
-        narr(txt + ' · ' + res.name + ' Lv.' + lv + ' · ' + res.gradeKr + ' · ' + K[res.element]);
+        narr(txt + ' · ' + res.name + ' Lv.' + lv + ' · ' + (A.GRADE_WORD[res.grade] || res.gradeKr) + ' · ' + K[res.element]);
         this.busy = false;
         this.a = null; this.b = null; this.sel = 0;
         A.save(); A.UI.hud();
