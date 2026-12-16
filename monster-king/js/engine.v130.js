@@ -318,7 +318,7 @@ function itemEffectText(it) {
   if (it.cat === 'sp') return e >= 10 ? 'SP 가득 회복' : 'SP ' + e + ' 회복';
   if (it.cat === 'full') return 'HP·SP 가득 회복';
   if (it.cat === 'fullcure') return 'HP 가득 · 상태이상 치료';
-  if (it.cat === 'cure') return e === 'all' ? '모든 상태이상 치료' : ({ poison: '독', sleep: '잠', curse: '저주', confuse: '혼란', freeze: '동결', silence: '침묵' }[e] || e) + ' 치료';
+  if (it.cat === 'cure') return e === 'all' ? '모든 상태이상 치료' : ({ poison: '독', stone: '석화', charm: '유혹', confuse: '혼란', sleep: '수면', stun: '스턴', silence: '침묵' }[e] || e) + ' 치료';
   if (it.cat === 'revive') return e >= 100 ? '기절 → HP 가득 부활' : '기절 → HP ' + e + '% 부활';
   if (it.cat === 'boost') return (EL_KR[e] || e) + ' 속성 스킬 피해 +5% (영구)';
   if (it.cat === 'plus') return '강화 단계 +1';
@@ -540,6 +540,9 @@ function migrateSave(d) {
   out.party.concat(out.box).forEach((m) => {
     if (m.sp == null) m.sp = maxSp(m);
     if (!m.st || typeof m.st !== 'object') m.st = {};
+    /* V1.5.9 (⑭) — 옛 저장값의 상태 키 'freeze'(빙) → 'stun'(스턴) 이름 변경. 독은 pz 가 없으면 옛 8% 규칙으로 돈다. */
+    if (m.st.freeze > 0) { m.st.stun = Math.max(m.st.stun || 0, m.st.freeze); delete m.st.freeze; }
+    if (m.pz === undefined) m.pz = null;
     if (m.plus == null) m.plus = 0;
     if (m.exp == null) m.exp = 0;
     if (m.lv == null) m.lv = 1;
@@ -998,28 +1001,104 @@ function calcDamage(att, def, magic, atkPct, defPct, lowHp) {
   return { dmg, em, crit: critRate(att, def, lowHp) };
 }
 
-/* ---------------------------------------------------------- 상태이상 (원작 스킬 설명 기반) */
+/* ---------------------------------------------------------- 상태이상 (⑭ V1.5.9 — 원작 APK 대조)
+   원작 상태 이름은 msg.fxt 417~425 그대로 **7종** — 독·석화·유혹·혼란·수면·스턴·침묵 (+변신 상태).
+   이전(≤V1.5.8)은 독·잠·빙·혼·침 5종의 임의 이름이었고, 스킬 이름 문자열(SKST)을 훑어 상태를 골랐다.
+   원작은 **종족마다 `Battle_Monster_XXXX_procSkill` 이 스킬 종류(kind)를 돌려주고**,
+   `Param_dmg2SKILL` 0x38700 의 switch 가 kind 별로 active 슬롯(rec+0x3c+12×kind)에
+   `Param_activeSet(slot, id, a2, power)` 로 상태를 넣는다 — 지속 턴 = a2+1.
+     kind 1        카오스   → 슬롯 1,   a2 12 → 13턴, 혼란
+     kind 2~5      프리즈   → 슬롯 2~5, a2 3  → 4턴,  스턴
+     kind 6        체인지락 → 슬롯 6,   a2 7  → 8턴,  석화
+     kind 7        사일런트 → 슬롯 7,   a2 32 → 33턴, 침묵
+     kind 8        템테이션 → 슬롯 8,   a2 19 → 20턴, 유혹
+     kind 9~11     딥슬립   → 슬롯 9~11,a2 14 → 15턴, 수면
+     kind 27~29    포이즌   → 슬롯 27~29,a2 10 → 11턴, 독 (power = 그 타격의 피해)
+   id = 상성 유리(Param_attrStrength>0)면 +3 · 아니면 −3 — 독 틱 수가 이 부호로 갈린다(+3: 3틱, −3: 2틱).
+   반사: kind 마다 `rand()%100 < defRec[0x202 등]`(passive out[] t = 46·48·50·52·53·54) 이면
+   방어자 대신 **공격자 자신**에게 붙는다(혼란반사·중독반사·슬립반사·석화반사·침묵반사·유혹반사·변신반사).
+   독 피해: `Param_dmgPOISON` 0x4384c4 — 슬롯 27/28/29 표(0x7d43a) × power × 중첩 /100. */
 const STATUS = {
-  poison: { kr: '독', color: '#b06cff', fx: 'poison' },
-  sleep: { kr: '잠', color: '#8fb6e8', fx: 'sleep' },
-  freeze: { kr: '빙', color: '#6fd6ff', fx: 'ice' },
-  confuse: { kr: '혼', color: '#ffb43a', fx: 'curse' },
-  silence: { kr: '침', color: '#c9c9c9', fx: 'mute' },
+  poison:  { kr: '독',   color: '#b06cff', fx: 'poison' },
+  stone:   { kr: '석화', color: '#b9a98a', fx: 'rock' },
+  charm:   { kr: '유혹', color: '#ff7cc0', fx: 'curse' },
+  confuse: { kr: '혼란', color: '#ffb43a', fx: 'curse' },
+  sleep:   { kr: '수면', color: '#8fb6e8', fx: 'sleep' },
+  stun:    { kr: '스턴', color: '#6fd6ff', fx: 'ice' },
+  silence: { kr: '침묵', color: '#c9c9c9', fx: 'mute' },
 };
-const SKST = [['포이즌', 'poison', 4], ['딥슬립', 'sleep', 2], ['카오스', 'confuse', 2], ['프리즈', 'freeze', 2],
-  ['사일런트', 'silence', 2], ['템테이션', 'confuse', 2], ['체인지락', 'freeze', 2]];
+/* 종족 번호 → 스킬 종류(a2). APK `Battle_Monster_XXXX_procSkill` (0x445ec 디스패치 테이블) 실측.
+   0/없음 = 특수 효과 없는 일반 스킬(75종). */
+const SKILL_KIND = {3:1,4:2,5:35,8:3,11:35,13:1,16:4,17:1,20:5,25:21,29:22,31:45,33:12,34:46,36:23,38:47,41:13,44:48,46:36,47:18,51:27,53:36,54:19,57:28,60:36,61:20,62:29,66:37,69:38,73:39,74:30,75:9,78:31,79:10,82:40,83:11,85:32,90:14,91:6,93:7,95:6,98:15,99:7,102:16,104:6,108:7,109:17,111:8,112:24,116:8,118:41,120:42,123:25,124:43,127:8,130:26,131:44};
+/* 스킬 종류 → [상태 키, 지속 턴(a2+1)]. `Param_dmg2SKILL` 0x38700 switch 그대로. */
+const KIND_ST = {
+  1: ['confuse', 13],
+  2: ['stun', 4], 3: ['stun', 4], 4: ['stun', 4], 5: ['stun', 4],
+  6: ['stone', 8], 7: ['silence', 33], 8: ['charm', 20],
+  9: ['sleep', 15], 10: ['sleep', 15], 11: ['sleep', 15],
+  27: ['poison', 11], 28: ['poison', 11], 29: ['poison', 11],
+};
+/* 반사 패시브 (out[] t) — `Param_dmg2SKILL` 의 `rand()%100 < defRec[0x202·0x206·0x208·0x209·0x20a·0x204·0x207·0x205]` */
+const KIND_REFLECT = { 1: 46, 6: 52, 7: 53, 8: 54, 9: 50, 10: 50, 11: 50, 24: 51, 25: 51, 26: 51, 27: 48, 28: 48, 29: 48, 38: 49, 39: 49, 40: 49 };
+/* 독 틱 % — `Param_dmgPOISON` 0x4384c4 가 읽는 표 0x7d43a. [|v|=3, |v|=2, |v|=1] */
+const POISON_TBL = { 27: [6, 50, 30], 28: [10, 60, 40], 29: [20, 70, 40] };
+function skillKindOf(no) { const k = SKILL_KIND[no | 0]; return k == null ? 0 : (k | 0); }
 function skillStatus(mon) {
-  const nm = (mon && mon.skill || '').split('/')[0];
-  const hit = SKST.find((r) => nm.indexOf(r[0]) >= 0);
-  return hit ? { k: hit[1], n: hit[2] } : null;
+  const kind = skillKindOf(mon && mon.no);
+  const t = KIND_ST[kind];
+  return t ? { k: t[0], n: t[1], kind } : null;
+}
+function attrAdvantageOf(att, tgt) {
+  try { return attrStrength(monOf(att.no).element, monOf(tgt.no).element) > 0; } catch (e) { return false; }
 }
 function stOf(m) { if (!m.st) m.st = {}; return m.st; }
 function hasSt(m, k) { return !!(m.st && m.st[k] > 0); }
 function addSt(m, k, n) { const s = stOf(m); s[k] = Math.max(s[k] || 0, n); }
-function cureSt(m, k) { if (!m.st) return; if (k === 'all') m.st = {}; else delete m.st[k]; }
+function cureSt(m, k) {
+  if (!m.st) return;
+  if (k === 'all') { m.st = {}; m.pz = null; } else { delete m.st[k]; if (k === 'poison') m.pz = null; }
+}
 function stText(m) {
   if (!m || !m.st) return '';
   return Object.keys(STATUS).filter((k) => m.st[k] > 0).map((k) => STATUS[k].kr).join(' ');
+}
+/* 스킬 종류가 건 상태이상을 실제로 넣는다 — 반사 패시브·상성 부호·독 중첩까지. */
+function applySkillStatus(src, tgt, kind, power) {
+  const t = KIND_ST[kind | 0];
+  if (!t) return null;
+  const k = t[0];
+  let real = tgt, reflected = false;
+  const rt = KIND_REFLECT[kind | 0];
+  if (rt != null) {
+    const ch = pVal(tgt, rt);
+    if (ch > 0 && rnd(100) < ch) { real = src; reflected = true; }
+  }
+  if (!real || real.hp <= 0) return null;
+  if (k === 'poison') {
+    /* activeSet(slot, id, a2, power): 같은 슬롯에 다시 걸면 중첩[+2]++ · power[+8] = max(기존, 이번 피해) */
+    const v = attrAdvantageOf(src, tgt) ? 3 : -3;
+    const cur = real.pz;
+    real.pz = cur ? { kind: kind | 0, v: cur.v, cnt: (cur.cnt | 0) + 1, pw: Math.max(cur.pw | 0, power | 0) }
+      : { kind: kind | 0, v, cnt: 1, pw: power | 0 };
+    if (!cur) real.pz.v = v;
+    real.st.poison = Math.abs(real.pz.v);
+  } else addSt(real, k, t[1]);
+  return { k, n: t[1], reflected, real };
+}
+/* 독 한 틱 — `Param_dmgPOISON`: 표% × power × 중첩 /100, 처리 뒤 값 3→2→1(사라짐) · −3→−2(사라짐).
+   돌려주는 값 = 이번 틱 피해(0 이면 없음). */
+function poisonTick(m) {
+  const pz = m && m.pz;
+  if (!pz) return 0;
+  const tb = POISON_TBL[pz.kind];
+  if (!tb) return 0;
+  const a = Math.abs(pz.v | 0);
+  const pct = a === 3 ? tb[0] : a === 2 ? tb[1] : a === 1 ? tb[2] : 0;
+  const d = Math.max(0, Math.floor(pct * (pz.pw | 0) * (pz.cnt | 0) / 100));
+  if (pz.v === -3) pz.v = -2; else if (pz.v < 0) pz.v = 0; else pz.v = (pz.v | 0) - 1;
+  if (pz.v === 0) { m.pz = null; if (m.st) m.st.poison = 0; }
+  else if (m.st) m.st.poison = Math.abs(pz.v);
+  return d;
 }
 
 /* ---------------------------------------------------------- audio
@@ -3339,7 +3418,7 @@ const Battle = {
     this.ally = S.party.slice(0, 3).map((m) => Object.assign({}, m, { max: maxHp(m) }));
     this.lead = 0; this.sel = 0; this.anim = { enemy: {}, ally: {} };
     this.round = 0; this.order = []; this.ti = -1; this.guards = {};
-    this.ally.forEach((m) => { if (m.sp == null) m.sp = maxSp(m); m.st = {}; if (!m.max) m.max = maxHp(m); });
+    this.ally.forEach((m) => { if (m.sp == null) m.sp = maxSp(m); m.st = {}; m.pz = null; if (!m.max) m.max = maxHp(m); });
     this.boss = opts.boss || null;
     this.guardian = opts.guardian || null;
     this.island = opts.island || null;
@@ -3932,8 +4011,12 @@ const Battle = {
     const box = this.win('SKILL', nm);
     this.desc(box, '◆', desc);
     this.desc(box, '◇', 'SP ' + (a.sp === undefined ? maxSp(a) : a.sp) + ' / ' + maxSp(a) + ' · 상성 적용 · 1 소모', 'sp2');
+    /* ⑭ 침묵 — 『사일런트/적 스킬 사용 불가』(item_mon) · 원작 active 슬롯 7 */
+    const mute = hasSt(a, 'silence');
+    if (mute) this.desc(box, '!', '침묵 상태라 스킬을 쓸 수 없다', 'warn');
     const use = this.row(box, '사용하기', 'OK');
     use.onclick = () => {
+      if (mute) { UI.topToast('침묵 상태라 스킬을 쓸 수 없다'); return; }
       if ((a.sp === undefined ? maxSp(a) : a.sp) <= 0) { UI.topToast('SP가 부족합니다'); return; }
       box.classList.add('hide'); this.attack(1.55, true);
     };
@@ -4071,19 +4154,23 @@ const Battle = {
     if (!this.on) return;
     this.round += 1;
     this.guards = {};
-    /* 상태이상 — 턴 시작 시 독 피해, 지속 턴 감소 (원작 스킬 설명: 포이즌/딥슬립/프리즈/사일런트/카오스) */
+    /* 상태이상 — 턴 시작 시 독 피해, 지속 턴 감소 (⑭ V1.5.9: 원작 7종 — 독·석화·유혹·혼란·수면·스턴·침묵)
+       독은 `Param_dmgPOISON` 0x4384c4 그대로: 표% × power × 중첩 /100, 값 3→2→1 또는 −3→−2 로 줄다 사라진다. */
     [['enemy', this.enemy], ['ally', this.ally]].forEach(([side, arr]) => {
       arr.forEach((m, i) => {
         if (!m || !m.st || m.hp <= 0) return;
         if (m.st.poison > 0) {
-          const d = Math.max(1, Math.round(maxHp(m) * 0.08));
-          m.hp = Math.max(0, m.hp - d);
-          m.st.poison -= 1;
-          this.popText('.mon.' + side + '[data-i="' + i + '"]', '-' + d, 'poison');
-          FX.play('.mon.' + side + '[data-i="' + i + '"]', 'poison', { size: 100 });
-          this.log(monOf(m.no).name + '은(는) 독으로 ' + d + ' 피해를 입었다!');
+          let d = 0;
+          if (m.pz) d = poisonTick(m);
+          else { d = Math.max(1, Math.round(maxHp(m) * 0.08)); m.st.poison -= 1; }   /* 옛 세이브(pz 없음) 호환 */
+          if (d > 0) {
+            m.hp = Math.max(0, m.hp - d);
+            this.popText('.mon.' + side + '[data-i="' + i + '"]', '-' + d, 'poison');
+            FX.play('.mon.' + side + '[data-i="' + i + '"]', 'poison', { size: 100 });
+            this.log(monOf(m.no).name + '은(는) 독으로 ' + d + ' 피해를 입었다!');
+          }
         }
-        ['sleep', 'freeze', 'confuse', 'silence'].forEach((k) => { if (m.st[k] > 0) m.st[k] -= 1; });
+        ['sleep', 'stun', 'confuse', 'silence', 'charm', 'stone'].forEach((k) => { if (m.st[k] > 0) m.st[k] -= 1; });
       });
     });
     if (!this.enemy.some((m) => m.hp > 0)) return this.end(true);
@@ -4108,8 +4195,8 @@ const Battle = {
       const slot = this.order[this.ti];
       const m = (slot.side === 'ally' ? this.ally : this.enemy)[slot.i];
       if (!m || m.hp <= 0) continue;
-      if (hasSt(m, 'sleep') || hasSt(m, 'freeze')) {
-        const why = hasSt(m, 'sleep') ? '잠들어 움직이지 못한다!' : '얼어붙어 움직이지 못한다!';
+      if (hasSt(m, 'sleep') || hasSt(m, 'stun')) {
+        const why = hasSt(m, 'sleep') ? '잠들어 움직이지 못한다!' : '스턴 상태로 움직이지 못한다!';
         this.log(monOf(m.no).name + '은(는) ' + why);
         if (slot.side === 'enemy') { this.render(false); continue; }
         this.busy = true; this.closeCmd();
@@ -4146,62 +4233,76 @@ const Battle = {
       const a = this.ally[this.lead];
       if (!a || a.hp <= 0) return;
       if (S.items.potion && a.hp < a.max * 0.32 && Math.random() < 0.5) return this.usePotion();
-      if ((a.sp || 0) > 0 && Math.random() < 0.4) return this.attack(1.55, true);
+      if (!hasSt(a, 'silence') && (a.sp || 0) > 0 && Math.random() < 0.4) return this.attack(1.55, true);
       this.attack(1, false);
     }, 700);
   },
 
-  /* 적 1마리의 공격 (라운드 안에서 한 번) */
+  /* 적 1마리의 공격 (라운드 안에서 한 번)
+     ⑭ 상태이상 — 유혹(템테이션: 적이 자기편 공격)·혼란(카오스)이면 공격 대상이 바뀐다. */
   enemyAct(ei) {
     const src = this.enemy[ei];
     if (!src || src.hp <= 0) return this.finish(0);
     const pool = [];
-    this.ally.forEach((m, i) => { if (m.hp > 0) pool.push(i); });
+    if (hasSt(src, 'charm')) {
+      this.enemy.forEach((m, i) => { if (i !== ei && m.hp > 0) pool.push(['enemy', i]); });
+    } else if (hasSt(src, 'confuse')) {
+      this.ally.forEach((m, i) => { if (m.hp > 0) pool.push(['ally', i]); });
+      this.enemy.forEach((m, i) => { if (i !== ei && m.hp > 0) pool.push(['enemy', i]); });
+    }
+    if (!pool.length) this.ally.forEach((m, i) => { if (m.hp > 0) pool.push(['ally', i]); });
     if (!pool.length) return this.end(false);
-    const ai = pick(pool);
-    const a = this.ally[ai];
+    const pk = pick(pool);
+    const tside = pk[0], ai = pk[1];
+    const a = (tside === 'ally' ? this.ally : this.enemy)[ai];
+    const tsel = '.mon.' + tside + '[data-i="' + ai + '"]';
     const tgtMon = monOf(src.no), tmon = monOf(a.no);
     const srcNode = document.querySelector('.mon.enemy[data-i="' + ei + '"]');
-    const node = document.querySelector('.mon.ally[data-i="' + ai + '"]');
+    const node = document.querySelector(tsel);
+    const odd = tside === 'enemy';
     this.setAct('enemy', ei, 'atk', 560);
     /* V1.4.7 — 원작은 제자리 공격 모션(몬스터 자기 ani 3번 6프레임=300ms / 4번 16프레임=800ms)이고
        화면은 공격자·대상 중간으로 카메라가 이동한다. 38px 전진 러시(lungeB)는 제거. */
     if (srcNode) { srcNode.classList.add('atkIn'); setTimeout(() => srcNode.classList.remove('atkIn'), 400); }
-    this.camPan('.mon.enemy[data-i="' + ei + '"]', '.mon.ally[data-i="' + ai + '"]', 560);
+    this.camPan('.mon.enemy[data-i="' + ei + '"]', tsel, 560);
     setTimeout(() => {
       if (!this.on) return;
       Audio2.sfx('hit');
       /* V1.5.1 — 명중은 레벨차만(원작 `Param_dmgIsRATE` 0x36e90). SPD 차이 보정은 원작에 없다 */
       if (Math.random() > hitRate(src.lv, a.lv)) {
-        this.showMiss('.mon.ally[data-i="' + ai + '"]');
+        this.showMiss(tsel);
         this.log(tgtMon.name + '의 공격! 하지만 ' + tmon.name + '은(는) 피했다!');
         Audio2.sfx('flee');
         return this.finish(460);
       }
-      this.setAct('ally', ai, 'hit', 320);
+      this.setAct(tside, ai, 'hit', 320);
       /* V1.4.7 — 피격 리액션 = 원작 `Battle_Monster_procCurr` 상태 12: 공격자 반대쪽으로 8→6→4→2→0px
          (5프레임×50ms=250ms) 밀렸다 돌아온다. 흰 플래시·좌우 지터는 원작에 없다. */
-      if (node) { node.classList.add('knockR'); setTimeout(() => node.classList.remove('knockR'), 260); }
-      FX.play('.mon.ally[data-i="' + ai + '"]', 'hit', { size: 130 });   /* V1.5.2 — 적 일반 공격도 아군과 같은 물리 기본 이펙트(슬롯 0) */
-      /* V1.5.1 — 적의 칼 공격은 원작 물리식(Param_dmg1BASIC). 속성 상성 배율은 물리에 없다 */
+      if (node) { node.classList.add(odd ? 'knockL' : 'knockR'); setTimeout(() => node.classList.remove(odd ? 'knockL' : 'knockR'), 260); }
+      FX.play(tsel, 'hit', { size: 130 });   /* V1.5.2 — 적 일반 공격도 아군과 같은 물리 기본 이펙트(슬롯 0) */
+      /* V1.5.1 — 적의 칼 공격은 원작 물리식(Param_dmg1BASIC). 속성 상성 배율은 물리에 없다.
+         ⑭ 석화: 상대가 돌이면 피해 1 (`Param_dmg1BASIC` — defRec+0x84 가 0이 아니면 v27=1). */
       const atkPct = 100 + psum(src.no, ['atkM', 'atkH']);
       const defPct = 100 + psum(a.no, ['defM', 'defH', 'defS', 'defLow']);
       const cd = calcDamage(src, a, false, atkPct, defPct, false);
-      let dmg = cd.dmg;
-      if (this.guards[ai]) dmg = Math.round(dmg * 0.45);
+      let dmg = hasSt(a, 'stone') ? 1 : cd.dmg;
+      if (!odd && this.guards[ai]) dmg = Math.round(dmg * 0.45);
       a.hp = Math.max(0, a.hp - dmg);
-      this.popText('.mon.ally[data-i="' + ai + '"]', '-' + dmg, '');
+      this.popText(tsel, '-' + dmg, '');
       let extra = '';
+      /* ⑭ 스킬 종류(kind) 기반 — `Param_dmg2SKILL` 0x38700. 반사 패시브·상성 부호는 applySkillStatus 안에서. */
       const st = skillStatus(tgtMon);
       if (st && a.hp > 0) {
-        addSt(a, st.k, st.n);
-        FX.play('.mon.ally[data-i="' + ai + '"]', STATUS[st.k].fx, { size: 110 });
-        extra = ' · ' + STATUS[st.k].kr + ' 상태!';
+        const ap = applySkillStatus(src, a, st.kind, dmg);
+        if (ap) {
+          FX.play((ap.real === src ? '.mon.enemy[data-i="' + ei + '"]' : tsel), STATUS[ap.k].fx, { size: 110 });
+          extra = ' · ' + STATUS[ap.k].kr + (ap.reflected ? ' 반사!' : ' 상태!');
+        }
       }
       if (/언더테이커/.test((tgtMon.skill || '')) && a.hp > 0 && Math.random() < 0.05) {
-        a.hp = 0; extra = ' · 즉사!'; FX.play('.mon.ally[data-i="' + ai + '"]', 'dark', { size: 150 });
+        a.hp = 0; extra = ' · 즉사!'; FX.play(tsel, 'dark', { size: 150 });
       }
-      this.log(tgtMon.name + '의 공격! ' + tmon.name + '에게 ' + dmg + ' 피해' + (this.guards[ai] ? ' (방어)' : '') + extra);
+      this.log(tgtMon.name + '의 공격! ' + tmon.name + '에게 ' + dmg + ' 피해' + (this.guards[ai] && !odd ? ' (방어)' : '') + extra);
       this.render(false);
       if (a.hp <= 0) this.log(josa(tmon.name, '이') + ' 쓰러졌다...');
       this.finish(460);
@@ -4252,6 +4353,8 @@ const Battle = {
       /* 크리 — 원작 Param_atk1/2CRITICAL 확률표 + 50% 증폭 */
       const crit = isSkill && Math.random() * 100 < cd.crit;
       if (crit) dmg += idiv(dmg * 50, 100);
+      /* ⑭ 석화 — `Param_dmg1BASIC`(칼) · `Param_dmg2BASIC` kind 0 은 수비자 rec+0x84(석화 슬롯)가 0이 아니면 피해 1 */
+      if (hasSt(tgt, 'stone') && (!isSkill || skillKindOf(mon.no) === 0)) dmg = 1;
       if (isSkill) { a.sp = Math.max(0, (a.sp === undefined ? maxSp(a) : a.sp) - 1); }
       const pNull = psum(tgt.no, ['nullM', 'nullH']);
       if (pNull && Math.random() < pNull / 300) {
@@ -4273,9 +4376,11 @@ const Battle = {
       if (isSkill && tgt.hp > 0) {
         const st = skillStatus(mon);
         if (st) {
-          addSt(tgt, st.k, st.n);
-          FX.play('.mon.enemy[data-i="' + ti + '"]', STATUS[st.k].fx, { size: 120 });
-          this.log(tm.name + '은(는) ' + STATUS[st.k].kr + ' 상태가 되었다!');
+          const ap = applySkillStatus(a, tgt, st.kind, dmg);
+          if (ap) {
+            FX.play(ap.real === a ? '.mon.ally[data-i="' + this.lead + '"]' : '.mon.enemy[data-i="' + ti + '"]', STATUS[ap.k].fx, { size: 120 });
+            this.log((ap.real === a ? mon.name : tm.name) + '은(는) ' + STATUS[ap.k].kr + (ap.reflected ? ' 상태가 반사되었다!' : ' 상태가 되었다!'));
+          }
         }
         if (/블러드/.test(skillName)) {
           const h = Math.max(1, Math.round(dmg / 2));
@@ -7111,6 +7216,7 @@ window.MK130API = {
   applyItemToMon, itemEffectText, monName, ownedItems, itmCss, MKI, PTL: (typeof PTITLE !== 'undefined' ? PTITLE : null),
   FEEL_MAX, heroAttr, applyFeel, battleFeelOf, EvoWin,
   EQUIPS, PSK, PSK0, psDefault, psOf, pAgg, pVal, equipOf, eqPct, equipOn, equipOff, equipEffectText, mixPassive, PS_SLOTS,
+  STATUS, SKILL_KIND, KIND_ST, KIND_REFLECT, POISON_TBL, skillKindOf, skillStatus, applySkillStatus, poisonTick, attrAdvantageOf, addSt, hasSt,
 };
 boot();
 })();
