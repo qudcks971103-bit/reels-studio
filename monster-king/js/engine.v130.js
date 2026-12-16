@@ -1342,7 +1342,7 @@ const Field = {
     return out;
   },
   /* V1.4.3 — 맵 밖으로 삐져나오는 오브젝트(나무·던전 입구·바위)의 여백 필요량(px).
-     V1.5.2 — 베이크 여백을 없앴으로 지금은 쓰지 않는다. 좌표만 피벗 기준(x*16+8)으로 맞춰 둔다. */
+     V1.5.2 — 베이크 여백(EX/EY)을 없앴으므로 지금은 쓰지 않는다. */
   objPad(area, NX, h) {
     this._pad = this._pad || {};
     const k = String(area);
@@ -1355,12 +1355,11 @@ const Field = {
       for (const o of list) {
         const r = this.objRect(o.fr, fd.t);
         if (!r) continue;
-        const pv = this.objPiv(o.fr, fd.t, r);
-        const left = o.x * 16 + 8 - pv[0], top = o.y * 16 + 8 - pv[1];
+        const left = o.x * 16 + 8 - r[2] / 2, top = o.y * 16 + 16 - r[3];
         if (left < 0 && -left > out.l) out.l = -left;
         if (left + r[2] > NX * 16 && left + r[2] - NX * 16 > out.r) out.r = left + r[2] - NX * 16;
         if (top < 0 && -top > out.t) out.t = -top;
-        if (top + r[3] > h * 16 && top + r[3] - h * 16 > out.b) out.b = top + r[3] - h * 16;
+        if (o.y * 16 + 16 > h * 16 && o.y * 16 + 16 - h * 16 > out.b) out.b = o.y * 16 + 16 - h * 16;
       }
     }
     this._pad[k] = out;
@@ -1636,16 +1635,6 @@ const Field = {
     const r = arr && arr[fr >= 100 ? fr - 100 : fr];
     return (r && r.length === 4) ? r : null;
   },
-  /* V1.5.2 — 프레임 피벗 [px,py]. 아틀라스를 타일 앵커(ax,ay) 기준으로 다시 합성하면서
-     프레임마다 '오브젝트 기준점'이 rect 안 다른 자리에 놓이게 됐다(예: 큰 나무 piv=[32,75]).
-     원작 `Object_objPOS(obj, x*16+8, y*16+8, -8)` 처럼 피벗을 타일 중심에 두고 그린다. */
-  objPiv(fr, t, r) {
-    const key = this.objSheetKey(fr, t);
-    const arr = key && MKF.piv && MKF.piv[key];
-    const p = arr && arr[String(fr >= 100 ? fr - 100 : fr)];
-    if (p && p.length === 2) return p;
-    return r ? [r[2] / 2, r[3]] : [0, 0];
-  },
 
   /* 이 지역에서 그려야 할 오브젝트(상자 176/177 은 상태를 따로 그리므로 뺀다) */
   areaObjs(area) {
@@ -1664,7 +1653,7 @@ const Field = {
         if (o.fr === 176 || o.fr === 177) continue;       /* 상자는 boxes/세이브 상태로 그린다 */
         const r = this.objRect(o.fr, fd.t);
         if (!r) continue;
-        list.push({ x: o.x, y: o.y, fr: o.fr, r, pv: this.objPiv(o.fr, fd.t, r) });
+        list.push({ x: o.x, y: o.y, fr: o.fr, r });
       }
       /* 상자 — 닫힘(176) / 열림(177) */
       for (const b of fd.boxes) {
@@ -1672,7 +1661,7 @@ const Field = {
         const fr = open ? 177 : 176;
         const r = this.objRect(fr, fd.t);
         if (!r) continue;
-        list.push({ x: b.x, y: b.y, fr, r, box: true, pv: this.objPiv(fr, fd.t, r) });
+        list.push({ x: b.x, y: b.y, fr, r, box: true });
       }
     }
     this._ao[k] = list;
@@ -2250,9 +2239,8 @@ const Field = {
     /* .mif 오브젝트(나무·바위·결정·상자) — 바닥 y 로 액터와 함께 정렬한다 */
     if (IMG.obj) {
       for (const o of this.areaObjs(S.area)) {
-        const r = o.r, pv = o.pv || [r[2] / 2, r[3]];
-        const ax = o.x * 16 + 8, ay = o.y * 16 + 8;   /* V1.5.2 — 원작 피벗 = 타일 중심(예전 y*16+16) */
-        if (!inView(ax - pv[0], ay - pv[1], r[2], r[3])) continue;
+        const r = o.r, ax = o.x * 16 + 8, ay = o.y * 16 + 16;
+        if (!inView(ax - r[2] / 2, ay - r[3], r[2], r[3])) continue;
         actors.push({ y: ay, obj: o, ax, ay });
       }
     }
@@ -2297,8 +2285,8 @@ const Field = {
       } else if (a.obj) {
         /* V1.4.0 — 나무·오브젝트 뒤로 주인공이 지나가면 그 오브젝트를 반투명(40%)으로 낮춰
            캐릭터 위치가 보이게 한다(원작 Object_procDRAW 의 알파 40~60% 단계, 사용자 요청 0.35~0.45). */
-        const r = a.obj.r, pv = a.obj.pv || [r[2] / 2, r[3]];
-        const left = a.ax + ox - pv[0], top = a.ay + oy - pv[1];
+        const r = a.obj.r;
+        const left = a.ax + ox - r[2] / 2, top = a.ay + oy - r[3];
         const hit = a.y > heroPY - 3 &&
           left < heroBox.x + heroBox.w && left + r[2] > heroBox.x &&
           top < heroBox.y + heroBox.h && top + r[3] > heroBox.y;
