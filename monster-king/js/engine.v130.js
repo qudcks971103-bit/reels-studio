@@ -1790,7 +1790,7 @@ const Field = {
         if (dist > REL) { r.state = 2; r.emo = 2; r.emoT0 = this.t; r.tx = r.hx; r.ty = r.hy; }
         else { r.tx = hx; r.ty = hy; }
       } else if (r.state === 0) {                            /* 배회 */
-        if (dist < DET) { r.state = 1; r.emo = 1; r.tx = hx; r.ty = hy; }
+        if (dist < DET) { r.state = 1; r.emo = 1; r.emoT0 = this.t; r.tx = hx; r.ty = hy; }
         else {
           r.wait -= dt;
           if (Math.hypot(r.tx - r.x, r.ty - r.y) < 2) {
@@ -1993,7 +1993,9 @@ const Field = {
     /* V1.4.0 — .mif 스폰이 있는 화면은 원작처럼 '필드 접촉'으로만 전투한다(랜덤 인카운터 없음).
        스폰 데이터가 아예 없는 야외 화면만 엊쟎전 방식(걸음 수 판정)을 남겨 둔다. */
     const fd = this.fieldData(S.area);
-    if (fd && fd.spawns.length) return;
+    /* V1.4.6 — 원작은 .mif 데이터가 있는 모든 맵에서 필드 접촉(Field_Basic_mRun: Object_objNEAR(2,…,600))으로만
+       전투한다. 스폰이 0인 맵(미지의신전5·미지의섬1·최후의신전1~3)에서도 걸음 수 랜덤 조우는 없다. */
+    if (fd) return;
     if (!(m.t <= 3)) return;
     /* 안전 걸음 쿨다운 — 전투·지역이동 직후에는 이만큼은 절대 조우하지 않는다 */
     if (this.encSafe > 0) { this.encSafe -= 1; return; }
@@ -2045,8 +2047,9 @@ const Field = {
     const heroDraw = (alphaV) => {
       if (!hfNow) return;
       /* 이동 중 = 걷기 8프레임(50ms) / 정지 = 원작처럼 정지 12프레임을 천천히 순환 */
+      /* V1.4.6 — 원작 Object_procCURR 는 게임틱(20fps=50ms)마다 1프레임 진행한다: 정지 12프레임=600ms, 걷기 8프레임=400ms */
       const fi = this.moving ? Math.floor(this.walkT / WALK_FRAME_MS) % hfNow.f.length
-        : Math.floor(this.t / 90) % hfNow.f.length;
+        : Math.floor(this.t / 50) % hfNow.f.length;
       const r = hfNow.f[fi];
       const h = Math.round(r[3] * HERO_K), w = Math.round(r[2] * HERO_K);
       const px = pp.x * 16 + 8 + ox, py = pp.y * 16 + oy;
@@ -2075,12 +2078,14 @@ const Field = {
       }
     }
     // 파티원이 뒤따라온다 (원작처럼 줄지어 걷는다)
+    /* V1.4.6 — 원작 영상(17.0s·82.0s·86.4s)은 주인공 뒤에 파티 몬스터 3마리가 1타일 간격으로 줄지어 따라온다.
+       이전에는 파티[1]·파티[2] 두 마리만 1타일·3타일 간격으로 그렸다. */
     const trail = this.trail || [];
-    const follow = S.party.slice(1, 3);
+    const follow = S.party.slice(0, 3);
     follow.forEach((m, i) => {
-      const tr = trail[i * 2 + 1];
+      const tr = trail[i + 1];
       if (!tr) return;
-      actors.push({ y: tr.y * 16 + 15, follower: { mon: m, x: tr.x, y: tr.y, dir: tr.dir } });
+      actors.push({ y: tr.y * 16 + 16, follower: { mon: m, x: tr.x, y: tr.y, dir: tr.dir, idx: i } });
     });
     actors.push({ y: pp.y * 16 + 16, player: true });
     actors.sort((a, b) => a.y - b.y);
@@ -2089,7 +2094,7 @@ const Field = {
         const n = a.npc;
         /* V1.2.4 — 수호자는 NPC 그림이 아니라 그 지역 수호자 '몬스터' 그림으로 세운다 */
         let rec = AT.npc[n.sprite] || null, ffMon = null;
-        if (n.mon) ffMon = this.monFieldFrame(n.mon, 'down', Math.floor(this.t / 220));
+        if (n.mon) ffMon = this.monFieldFrame(n.mon, 'down', Math.floor(this.t / 50));
         const h = n.mon ? 38 : 36, w = rec ? Math.round(rec.w * h / rec.h) : 26;
         const px = n.x * 16 + 8 + ox, py = n.y * 16 + oy;
         c.fillStyle = 'rgba(0,0,0,.35)';
@@ -2127,7 +2132,7 @@ const Field = {
         c.fillStyle = 'rgba(0,0,0,.32)';
         c.beginPath(); c.ellipse(px, py + 2, 8, 4, 0, 0, 6.3); c.fill();
         {
-          const ff = this.monFieldFrame(r.no, r.dir, Math.floor(this.t / 190 + r.hop));
+          const ff = this.monFieldFrame(r.no, r.dir, Math.floor(this.t / 50 + r.hop));
           if (ff) {
             const fr = ff.f;
             const h = 30, w = Math.max(8, Math.round(fr[2] * h / Math.max(1, fr[3])));
@@ -2140,19 +2145,22 @@ const Field = {
             drawNoArt(c, 20, px - 10, py - 22, 20, 22);
           }
         }
-        if (r.emo === 1 || (r.emo === 2 && this.t - (r.emoT0 || 0) < 1200)) {
-          drawEmo(c, r.emo === 1 ? 'exS' : 'q', px, py - 32, 1, r.emo === 1 ? 1 : 0.9);
+        /* V1.4.6 — 원작 Field_Emoticon_procSet(obj, 7/6, 1) 은 슬롯 7(!)·6(?) 애니메이션을 1회(11프레임×50ms=550ms)만 그리고 지운다 */
+        if (r.emo && this.t - (r.emoT0 || 0) < 550) {
+          const ea = 1 - Math.max(0, (this.t - (r.emoT0 || 0)) - 400) / 150;
+          drawEmo(c, r.emo === 1 ? 'exS' : 'q', px, py - 36, 1, Math.max(0, Math.min(1, ea)));
         }
       } else if (a.follower) {
-        const f = a.follower, rec = sprFront(f.mon.no);
-        const px = f.x * 16 + 8 + ox, py = f.y * 16 + oy;
-        c.fillStyle = 'rgba(0,0,0,.3)';
-        c.beginPath(); c.ellipse(px, py + 3, 7, 3, 0, 0, 6.3); c.fill();
+        /* V1.4.6 — 파티 몬스터도 야생 몬스터와 같은 m_f 스프라이트(높이 30)·같은 발밑 기준·같은 50ms 프레임으로 그린다 */
+        const f = a.follower;
+        const px = f.x * 16 + 8 + ox, py = f.y * 16 + 16 + oy;
+        c.fillStyle = 'rgba(0,0,0,.30)';
+        c.beginPath(); c.ellipse(px, py + 2, 8, 4, 0, 0, 6.3); c.fill();
         {
-          const ff = this.monFieldFrame(f.mon.no, f.dir, Math.floor(this.t / 180));
+          const ff = this.monFieldFrame(f.mon.no, f.dir, Math.floor(this.t / 50 + (f.idx || 0) * 2));
           if (ff) {
             const fr = ff.f;
-            const h = 20, w = Math.round(fr[2] * h / fr[3]);
+            const h = 30, w = Math.max(8, Math.round(fr[2] * h / Math.max(1, fr[3])));
             c.save();
             if (ff.flip) { c.translate(px, 0); c.scale(-1, 1); c.translate(-px, 0); }
             c.drawImage(IMG.mon, fr[0], fr[1], fr[2], fr[3], px - w / 2, py - h + 2, w, h);
@@ -2413,10 +2421,18 @@ const Mini = {
     c.fillStyle = 'rgba(4,8,16,.22)'; c.fillRect(ox, oy, dw, dh);
     c.strokeStyle = 'rgba(143,182,230,.55)'; c.lineWidth = 1;
     c.strokeRect(ox + 0.5, oy + 0.5, dw - 1, dh - 1);
-    // NPC
+    // NPC — 원작 Map_miniDRAW: NPC(type 3)는 상태에 따라 노란(0xffff00)/회색 점
     for (const n of Field.npcs) {
-      c.fillStyle = '#dfeaff';
+      c.fillStyle = '#ffff00';
       c.fillRect(Math.round(ox + n.x / vwOf(m) * dw) - 1, Math.round(oy + n.y / m.h * dh) - 1, 3, 3);
+    }
+    // 필드 몬스터 — 원작 Map_miniDRAW: type 2 는 빨간 사각 점(0xff0000) + 검은 테두리
+    for (const r of (Field.roam || [])) {
+      const rx = Math.round(ox + (r.x / 16) / vwOf(m) * dw), ry = Math.round(oy + (r.y / 16) / m.h * dh);
+      c.fillStyle = '#ff0000';
+      c.fillRect(rx - 3, ry - 3, 6, 6);
+      c.strokeStyle = '#000000'; c.lineWidth = 1;
+      c.strokeRect(rx - 3.5, ry - 3.5, 7, 7);
     }
     // 이웃 구역 방향 표시
     for (const [k, dx, dy] of MINI_DIRS) {
@@ -2442,16 +2458,13 @@ const Mini = {
         c.beginPath(); c.arc(gx, gy, 6 + bl * 1.6, 0, 6.3); c.stroke();
       }
     }
-    // 플레이어
+    // 플레이어 — 원작 Map_miniDRAW: 초록(0x00ff00) 채움 + 검은 테두리, 깜빡임 없음
     const pp = Field.pos();
     const px = ox + (pp.x + 0.5) / vwOf(m) * dw, py = oy + (pp.y + 0.5) / m.h * dh;
-    const blink = 0.55 + 0.45 * Math.sin(now / 220);
-    c.fillStyle = 'rgba(0,0,0,.7)';
-    c.beginPath(); c.arc(px, py, 5.2, 0, 6.3); c.fill();
-    c.fillStyle = '#ffd85e';
-    c.beginPath(); c.arc(px, py, 3.2, 0, 6.3); c.fill();
-    c.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.45 * blink).toFixed(2) + ')'; c.lineWidth = 1.4;
-    c.beginPath(); c.arc(px, py, 4.6, 0, 6.3); c.stroke();
+    c.fillStyle = '#000000';
+    c.beginPath(); c.arc(px, py, 8.2, 0, 6.3); c.fill();
+    c.fillStyle = '#00ff00';
+    c.beginPath(); c.arc(px, py, 6.0, 0, 6.3); c.fill();
     // 텍스트/이웃 칩은 구역이 바뀔 때만
     const tag = String(S.area);
     if (this.tag !== tag) {
