@@ -632,7 +632,7 @@
 
         const st2 = el('<div class="pt-stats" style="margin-top:2px;border-top:1px solid #2b4767;padding-top:2px">');
         const plus = m.plus || 0;
-        const S1 = (k) => A.statOf(mon, k, m.lv, plus, m.ab);
+        const S1 = (k) => A.statOf(mon, k, m.lv, plus, m.ab, m.sv);
         st2.innerHTML = prow('ATK', S1('atk'), 'DEF', S1('defense')) +
           prow('MATK', S1('matk'), 'MDEF', S1('mdef')) +
           prow('HP', mx, 'SPD', S1('spd'));
@@ -1052,7 +1052,7 @@
         info.appendChild(el('<div class="mng-stat"><b>LEVEL</b><span>' + target.lv + '</span></div>'));
         info.appendChild(el('<div class="mng-stat"><b>BRAIN</b><span>' + (target.brain == null ? Math.min(25, (target.lv || 1) * 5) : target.brain) + '/25</span></div>'));
         if (plus) info.appendChild(el('<div class="mng-stat"><b>강화</b><span>+' + plus + '</span></div>'));
-        info.appendChild(el('<div class="mng-stat"><b>ATK</b><span>' + A.statOf(mon, 'atk', target.lv, plus, target.ab) + '</span></div>'));
+        info.appendChild(el('<div class="mng-stat"><b>ATK</b><span>' + A.statOf(mon, 'atk', target.lv, plus, target.ab, target.sv) + '</span></div>'));
         info.appendChild(el('<div class="mng-stat"><b>HP</b><span>' + A.maxHp(target) + '</span></div>'));
       } else if (this.mode === 'combine') {
         const A1 = this.a != null ? list[this.a] : null, B1 = this.b != null ? list[this.b] : null;

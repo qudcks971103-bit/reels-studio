@@ -248,7 +248,7 @@ const Stage = {
 const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null, obj: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.5.2';
+const ASSET_V = '1.5.6';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -530,6 +530,9 @@ function migrateSave(d) {
     if (m.plus == null) m.plus = 0;
     if (m.exp == null) m.exp = 0;
     if (m.lv == null) m.lv = 1;
+    /* ⑪ 교감도(+0x28)·특수변형(+0x2a) — 옛 세이브에는 없다(0 으로 시작) */
+    if (typeof m.feel !== 'number' || m.feel < 0 || m.feel > 999) m.feel = 0;
+    if (m.sv == null) m.sv = 0;
     /* V1.4.9 — 별명능력(지능) +0x2e. 옛 세이브 개체에는 1~6 중 하나를 처음 한 번만 정해 둔다
        (원작에 지능 0 인 개체는 표시상 나오지 않는다 — 영상 속 모든 개체가 능력 단어를 달고 있다). */
     if (m.ab == null) m.ab = 1 + Math.floor(Math.random() * 6);
@@ -631,8 +634,8 @@ function grantJewelGift() {
 /* ---------------------------------------------------------- monster stats
    V1.5.4 (⑨ 스탯·성장) — 표시 스탯도 원작 `Ball_stdBasic`(0x2985c) 6스탯 산식 그대로.
    이전 `statOf()` 는 종족 공통치 × 10.5%/Lv 였고 MATK/MDEF 가 없었다. */
-function statOf(mon, key, lv, plus, ab) {
-  const o = oStat(mon, lv || 1, plus || 0, ab);
+function statOf(mon, key, lv, plus, ab, sv) {
+  const o = oStat(mon, lv || 1, plus || 0, ab, sv);
   if (key === 'hp') return o.hp;
   if (key === 'defense' || key === 'def') return o.def;
   const v = o[key];
@@ -662,7 +665,7 @@ const SP_MAX_SV = 10;                 /* 특수변형 +0x54(0) + 10 */
 function hpPctOf(m) { return (m && m.hpPct) | 0; }     /* +0x50 — 장비·패시브(⑬) */
 function spPctOf(m) { return (m && m.spPct) | 0; }     /* +0x54 */
 function maxHp(m) {
-  const B = oStat(monOf(m.no), m.lv || 1, m.plus || 0, m.ab).hp;
+  const B = oStat(monOf(m.no), m.lv || 1, m.plus || 0, m.ab, m.sv).hp;
   return Math.max(1, B + Math.trunc((hpPctOf(m) * B + 99) / 100));
 }
 function maxSp(m) {
@@ -723,6 +726,45 @@ function battleGoldOf(enemies) {
   (enemies || []).forEach((m) => { if (rnd(100) <= 29) g += 50 + (m.lv || 1); });
   return g;
 }
+/* ------------------------------------------------ ⑪ 원작 진화 — 교감도(FEEL +0x28)
+   · `Ball_stdFeel` 0x429cd4 asm 그대로:
+       feel += x ; feel < 0 → 0 ; 999 이상 → 999 로 두고 **각성** 판정
+       각성(특수변형 +0x2a 가 0 일 때만): +0x2a = 3, feel = 0, 종족번호(+0x06) = 종족%1000 + 1000,
+         패시브 슬롯 2~5 비움, `Game_Evolve_Set`(연출 큐 + 효과음 119), `Ball_stdBasic`, HP·SP 100%
+       이미 각성한 개체는 feel 만 999 로 두고 아무 것도 하지 않는다(진화는 한 번만).
+   · 진화표(종족→종족)는 원작에 없다 — `Game_Evolve_*` 는 연출(큐·창)뿐이다.
+   · 승리 시 증가식 `Battle_Win_SetResult` 0x4694dc asm(0x6954c~0x697ac):
+       d = 적 평균레벨(살아있는 적 lv 합 ÷ 마리수) − 파티 평균레벨(살아있는 슬롯 합 ÷ 수)
+       d > 4 → +1 · d == 4 → +2 · −3 ≤ d ≤ 3 → +2 · d < −3 → +3
+       여기에 **주인공 속성**(ParamData+0xac, 새 게임에서 rand()%6) 과 그 몬스터의 속성이 같으면 +1 더
+       (asm 0x69792: ldrb [ParamData+0xac] ↔ dat copy +0x86 이 같으면 feel = v6+1).
+       각성한 개체(+0x2a==3)는 이 호출 자체를 건너뛴다.
+   · 영상 대조(V6 59~63s): 드라이픽시 RARE Lv.5 — 진화 직전 FEEL 840/999, 진화 뒤 FEEL 0/999,
+     ATK 224→248 · DEF 86→98 · MDEF 80→92 가 P=3 의 +8P / +4P / +4P 와 정확히 맞는다. */
+const FEEL_MAX = 999;
+function heroAttr() { return (((S.luck | 0) % 6) + 6) % 6; }
+function battleFeelOf(enemies, party) {
+  const es = (enemies || []).filter((m) => m && (m.lv | 0) > 0);
+  const ps = (party || []).filter((m) => m && (m.hp | 0) > 0 && m.no);
+  if (!es.length || !ps.length) return 0;
+  const avg = (arr) => Math.trunc(arr.reduce((s, m) => s + (m.lv || 1), 0) / arr.length);
+  const d = avg(es) - avg(ps);
+  if (d > 4) return 1;
+  if (d === 4) return 2;
+  if (d >= -3) return 2;
+  return 3;
+}
+function applyFeel(m, gain) {            /* Ball_stdFeel 0x429cd4 */
+  if (!m || m.sv) return false;          /* 이미 각성(+0x2a==3) → 승리 시 호출 자체가 없다 */
+  let v = (m.feel || 0) + (gain | 0);
+  if (v < 0) v = 0;
+  if (v > FEEL_MAX) v = FEEL_MAX;
+  m.feel = v;
+  if (v !== FEEL_MAX) return false;
+  m.sv = 3; m.feel = 0;                  /* +0x2a=3 · 교감도 0 · 종족+1000(외형은 %1000 그대로) */
+  m.hp = maxHp(m); m.sp = maxSp(m);      /* Ball_stdHP(m,0,100) · Ball_stdSP(m,0,100) */
+  return true;
+}
 function mkWild(no, lv) {
   const mon = monOf(no);
   /* V1.4.9 — 야생 개체도 별명능력(지능)을 달고 나온다. 포획하면 이 값이 그대로 보관함으로 간다 */
@@ -760,11 +802,13 @@ const elIdx = (el) => { const i = ELCYCLE.indexOf(el); return i < 0 ? 0 : i; };
 const grIdx = (g) => { const i = GRADE_ORDER.indexOf(g); return i < 0 ? 0 : i; };
 function idiv(a, b) { return Math.trunc(a / b); }
 function naOf(ab, k) { const r = NICK_AB[clamp(ab | 0, 0, 6)] || NICK_AB[0]; return r[k] | 0; }
-function oStat(mon, lv, plus, ab) {
+function oStat(mon, lv, plus, ab, sv) {
   const S = (MK.spc && MK.spc[(mon.no || 1) - 1]) || [2, 6, 5, 4, 3, 3];
   const g = MK.aga && MK.aga[elIdx(mon.element)];
   const AT = (g && g[grIdx(mon.grade)]) || [0, 0, 0, 0, 0, 0];
-  const Q = plus | 0, P = 0, L = lv | 0;
+  /* ⑪ P = 특수변형(+0x2a). 원작 `Ball_stdBasic` 0x2985c asm 은 이 값을 ATK 쪽 항에 ×4,
+     DEF 쪽 항에 ×4, HP성장 항에 ×4×(3/2), SPD 항에 (na5+20) 만큼 더한다 — 각성 개체는 +3. */
+  const Q = plus | 0, P = sv ? 3 : 0, L = lv | 0;
   const n = [0, 1, 2, 3, 4, 5].map((k) => naOf(ab, k));
   const h = idiv(S[5] + AT[5], 2);
   const hpb = idiv(((n[4] + P + 5 * AT[4] + L + Q) * 4 + idiv(S[4], 2)) * 3, 2);
@@ -805,14 +849,14 @@ function critRate(att, def, lowHp) {
 }
 /* 미니앱 HP → 원작 HP 단위 환산 계수 */
 function hpUnitOf(m) {
-  const o = oStat(monOf(m.no), m.lv || 1, m.plus, m.ab);
+  const o = oStat(monOf(m.no), m.lv || 1, m.plus, m.ab, m.sv);
   return clamp((m.max || maxHp(m)) / Math.max(1, o.hp), 0.02, 1);
 }
 /* 원작 피해 계산 — magic=false 칼(물리·Param_dmg1BASIC) / true 결계(마법·Param_dmg2BASIC) */
 function calcDamage(att, def, magic, atkPct, defPct, lowHp) {
   const am = monOf(att.no), dm = monOf(def.no);
-  const A = oStat(am, att.lv, att.plus, att.ab);
-  const D = oStat(dm, def.lv, def.plus, def.ab);
+  const A = oStat(am, att.lv, att.plus, att.ab, att.sv);
+  const D = oStat(dm, def.lv, def.plus, def.ab, def.sv);
   const r = rnd(3);
   const aBase = magic ? A.matk : A.atk;
   const dBase = magic ? D.mdef : D.def;
@@ -3495,6 +3539,8 @@ const Battle = {
       if (r2) eb.style.cssText = spCss('el_b_' + tm2.element);
       tn.appendChild(eb);
       tn.appendChild(document.createTextNode('Lv.' + tgt.lv + ' ' + monFullName(tgt)));
+      /* ⑤·⑪ 원작 `Battle_Target_mPaint` 0x6b941 — 특수변형(+0x2a==3, 각성) 이면 이름이 노랑 */
+      tn.style.color = tgt.sv ? '#ffff00' : '';
       tn.classList.remove('hide');
     }
     else tn.classList.add('hide');
@@ -3647,7 +3693,7 @@ const Battle = {
   WD: 132, BTN: 44,
 
   /* ⑨ 원작 SPD `Ball_stdSPEED` 0x4281dc — 행동 순서는 +0x44(SPD) 내림차순(Battle_Basic_mRun) */
-  spdOf(m) { return oStat(monOf(m.no), m.lv || 1, m.plus || 0, m.ab).spd; },
+  spdOf(m) { return oStat(monOf(m.no), m.lv || 1, m.plus || 0, m.ab, m.sv).spd; },
 
   turnFlag(on, name) {
     const t = $('#turnFlag');
@@ -3844,7 +3890,7 @@ const Battle = {
     const mon = monOf(tgt.no), mx = maxHp(tgt);
     const box = this.win('MON INFO', 'Lv.' + tgt.lv + ' ' + mon.name);
     this.desc(box, '◆', mon.gradeKr + ' · ' + EL_KR[mon.element] + ' 속성');
-    this.desc(box, '◇', 'HP ' + Math.max(0, tgt.hp) + ' / ' + mx + ' · 공격 ' + statOf(mon, 'atk', tgt.lv, tgt.plus, tgt.ab) + ' · 방어 ' + statOf(mon, 'defense', tgt.lv, tgt.plus, tgt.ab) + ' · 속도 ' + statOf(mon, 'spd', tgt.lv, tgt.plus, tgt.ab), 'sp2');
+    this.desc(box, '◇', 'HP ' + Math.max(0, tgt.hp) + ' / ' + mx + ' · 공격 ' + statOf(mon, 'atk', tgt.lv, tgt.plus, tgt.ab, tgt.sv) + ' · 방어 ' + statOf(mon, 'defense', tgt.lv, tgt.plus, tgt.ab, tgt.sv) + ' · 속도 ' + statOf(mon, 'spd', tgt.lv, tgt.plus, tgt.ab, tgt.sv), 'sp2');
     this.desc(box, '✦', (mon.skill || '').split('/')[0] || '없음', 'sk');
     box.appendChild(el('<div class="wshint">CLR 닫기</div>'));
   },
@@ -4464,8 +4510,19 @@ const Battle = {
       });
       this.enemy.forEach((m) => QS.onKill(m.no));
       STORY.onWin();
+      /* ⑪ 교감도(FEEL) — `Battle_Win_SetResult` 0x4694dc 의 해출부(0x696c0~0x697ac).
+         살아있는 파티 슬롯에만 적용하고, 각성한 개체(+0x2a==3)는 건너뛴다.
+         999 에 닿으면 그 자리에서 각성하고 연출 큐에 들어간다. */
+      const feelBase = battleFeelOf(this.enemy, this.ally);
+      const evolved = [];
+      this.ally.forEach((a, ai) => {
+        const real = S.party[ai] && S.party[ai].no === a.no ? S.party[ai] : S.party.find((p) => p.no === a.no);
+        if (!real || a.hp <= 0) return;
+        const bonus = elIdx(monOf(real.no).element) === heroAttr() ? 1 : 0;
+        if (applyFeel(real, feelBase + bonus)) evolved.push(real);
+      });
       save(); UI.hud();
-      ResultWin.show({ rows, gold, items: drops }, () => {
+      const afterWin = () => {
         if (this.guardian) this.winBoss();
         if (this.island) {
           S.isl.exp += 8; S.gold += 260;
@@ -4474,7 +4531,10 @@ const Battle = {
         switchScreen('field');
         Field.enter(S.area, S.x, S.y);
         UI.hud(); save();
-      });
+      };
+      /* 원작은 진화 큐가 있으면 결과 창보다 먼저 진화 창을 띄운다(GameCanvas_mPaint 가 화면을 대체) */
+      const showResult = () => ResultWin.show({ rows, gold, items: drops }, afterWin);
+      if (evolved.length) EvoWin.show(evolved, showResult); else showResult();
       return;
     }
     if (result === false) {
@@ -4838,6 +4898,104 @@ const ResultWin = {
     $('#resultWin').classList.add('hide');
     const cb = this.done; this.done = null;
     if (cb) cb();
+  },
+};
+/* ------------------------------------------------ ⑪ 진화 연출 창 (원작 `Game_Evolve_mPaint` 0x45b9a4)
+   원작은 `GameCanvas_mPaint` 0x6149e 가 매 프레임 이 함수를 먼저 부르고, 진화 큐
+   (ItemData[3929..3931] · 개수 3932 · 카운터 3933, 최대 3마리)가 비어 있지 않으면
+   **화면 전체 대신 이 창 하나만** 그린다(그 동안 키 입력은 0x7fff 로 막힌다).
+   창 = 200×200 · 흰 테두리 · 흰 제목 띠(msg.fxt 132 "몬 스 터   진 화") · 검정 안쪽.
+   안쪽에는 마법진(`ui_eff` 슬롯0 88×88 6프레임)과 별, 몬스터 정면, 아래 검은 띠에
+   "<지능> <종족명>"(각성 개체는 노랑 0xffff00 — asm 0x5bc26).
+   진행: 카운터가 50을 넘으면 큐에서 하나 빼고 닫는다 → 51프레임 ≈ 2.5초(20fps).
+   그 안에서 T≤19 는 옛 모습(종족%1000), T≥20 은 각성 모습(1000+종족%1000)을 그린다. */
+const EvoWin = {
+  q: [], done: null, raf: 0, root: null, cv: null,
+  build() {
+    if (this.root) return this.root;
+    const r = el('<div id="evoWin" class="hide"><div class="evo-win"><div class="evo-hd">몬 스 터   진 화</div>' +
+      '<div class="evo-stage"><canvas class="evo-fx" width="176" height="176"></canvas>' +
+      '<div class="evo-mon"></div><div class="evo-name"></div></div></div></div>');
+    $('#app').appendChild(r);
+    this.root = r; this.cv = r.querySelector('canvas.evo-fx');
+    return r;
+  },
+  show(list, done) {
+    this.build();
+    this.q = (list || []).slice();
+    this.done = done || null;
+    this.next();
+  },
+  next() {
+    const m = this.q.shift();
+    if (!m) { this.finish(); return; }
+    this.run(m);
+  },
+  finish() {
+    cancelAnimationFrame(this.raf); this.raf = 0;
+    if (this.root) this.root.classList.add('hide');
+    const d = this.done; this.done = null;
+    if (d) d();
+  },
+  run(m) {
+    const root = this.root, cv = this.cv, c = cv.getContext('2d');
+    root.classList.remove('hide');
+    const nameEl = root.querySelector('.evo-name');
+    const monBox = root.querySelector('.evo-mon');
+    const mons = monOf(m.no);
+    const nm = ((abilOf(m) || '') + ' ' + mons.name).trim();
+    nameEl.textContent = nm;
+    nameEl.className = 'evo-name';
+    monBox.innerHTML = '';
+    monBox.appendChild(monCanvas(m.no, false, 96, 0, 0));
+    nameEl.style.opacity = '0';
+    /* 별 — 원작은 마법진 둘레에 흰 별이 흩어진다(영상 V6 60~62s). 좌표·위상 고정 */
+    const stars = [[46, 40, 7, 0], [127, 36, 6, 1.7], [88, 26, 5, 3.1], [32, 92, 5, 4.2],
+      [143, 90, 6, 2.2], [62, 132, 5, 5.1], [114, 126, 5, 0.9], [90, 168, 4, 3.8]];
+    const TOTAL = 2500, AWAKEN = 1000;      /* 51프레임×50ms ≈ 2.5초 · T20(=1.0s)에서 각성 모습 */
+    const t0 = performance.now();
+    Audio2.sfx2('levelup');                 /* 원작 Game_Evolve_Set → EFC_mdaPlayEFFECT2(119)
+                                               (미니앱은 파일 한도로 119 대신 levelup(128) 소리를 쓴다) */
+    let awakened = false;
+    const tick = (now) => {
+      const t = now - t0;
+      const k = Math.min(1, t / TOTAL);
+      c.clearRect(0, 0, 176, 176);
+      /* 마법진 — 앞 420ms 동안 1.62배에서 제자리로 줄면서 밝아지고, 그 뒤로는 6프레임 회전 */
+      const grow = t < 420 ? 1.62 - 0.62 * (t / 420) : 1;
+      const fi = Math.floor(t / 90) % 6;
+      const rec = UAR['evo_c' + fi];
+      const SZ = 124 * grow;
+      if (IMG.ui && rec) {
+        c.globalAlpha = Math.min(1, 0.25 + t / 380);
+        c.imageSmoothingEnabled = false;
+        c.drawImage(IMG.ui, rec[0], rec[1], rec[2], rec[3], 88 - SZ / 2, 94 - SZ / 2, SZ, SZ);
+        c.globalAlpha = 1;
+      }
+      /* 별 — 500ms 에 떠올라 진화 순간에 가장 밝고, 끝날 때 사라진다 */
+      const sa = t < 500 ? 0 : (t < 1900 ? 1 : Math.max(0, 1 - (t - 1900) / 400));
+      stars.forEach((s, i) => {
+        const tw = 0.55 + 0.45 * Math.sin(now / 170 + s[3] * 2);
+        const sz = s[2] * (awakened ? 1.15 : 1);
+        c.globalAlpha = sa * tw;
+        c.fillStyle = i % 3 === 0 ? '#bfe6ff' : '#ffffff';
+        c.beginPath();
+        c.moveTo(s[0], s[1] - sz); c.lineTo(s[0] + sz * 0.34, s[1] - sz * 0.34); c.lineTo(s[0] + sz, s[1]);
+        c.lineTo(s[0] + sz * 0.34, s[1] + sz * 0.34); c.lineTo(s[0], s[1] + sz); c.lineTo(s[0] - sz * 0.34, s[1] + sz * 0.34);
+        c.lineTo(s[0] - sz, s[1]); c.lineTo(s[0] - sz * 0.34, s[1] - sz * 0.34); c.closePath(); c.fill();
+      });
+      c.globalAlpha = 1;
+      /* 몬스터 — 앞 420ms 에 위에서 내려오고(원작 -max(0,100-T²)), 마지막 400ms 에 살짝 뜬다 */
+      let dy = t < 420 ? -(1 - t / 420) * 90 : 0;
+      if (t > TOTAL - 400) dy -= (t - (TOTAL - 400)) * 0.12;
+      monBox.style.transform = 'translateX(-50%) translateY(' + dy.toFixed(1) + 'px)';
+      monBox.style.filter = awakened ? 'drop-shadow(0 0 6px #ffe066) brightness(1.08)' : 'drop-shadow(0 3px 4px rgba(0,0,0,.7))';
+      if (!awakened && t >= AWAKEN) { awakened = true; nameEl.classList.add('sv'); }
+      if (t >= 620) nameEl.style.opacity = String(Math.min(1, (t - 620) / 260));
+      if (k < 1) this.raf = requestAnimationFrame(tick);
+      else { this.root.classList.add('hide'); setTimeout(() => this.next(), 60); }
+    };
+    this.raf = requestAnimationFrame(tick);
   },
 };
 function startWild(forceNo) {
@@ -5859,7 +6017,7 @@ const Panels = {
         '<div class="t2">' + (mon.skill || '') + '</div></div>'));
       body.appendChild(row);
       /* ⑨ 6스탯을 원작 `Ball_stdBasic` 값으로 (HP = 최대HP `Ball_stdHPS`) */
-      const st = (k) => statOf(mon, k, lead.lv, lead.plus, lead.ab);
+      const st = (k) => statOf(mon, k, lead.lv, lead.plus, lead.ab, lead.sv);
       const dl = el('<div class="d-grid"><dt>HP</dt><dd>' + maxHp(lead) + '</dd><dt>ATK</dt><dd>' + st('atk') + '</dd>' +
         '<dt>DEF</dt><dd>' + st('defense') + '</dd><dt>MATK</dt><dd>' + st('matk') + '</dd>' +
         '<dt>MDEF</dt><dd>' + st('mdef') + '</dd><dt>SPD</dt><dd>' + st('spd') + '</dd></dl>');
@@ -6259,19 +6417,11 @@ const Panels = {
   },
 };
 
-/* ---------------------------------------------------------- 개별 레벨 · 진화 · 강화 */
-const EVO_LV = 30;              // 원작: 최대 레벨에 도달해야 진화 가능
-const EVO_COST = 3000;
-function evolveTarget(m) {
-  const mon = monOf(m.no);
-  const gi = GRADE_ORDER.indexOf(mon.grade);
-  if (gi >= GRADE_ORDER.length - 1) return null;
-  const nextG = GRADE_ORDER[gi + 1];
-  const pool = MON.filter((x) => x.element === mon.element && x.grade === nextG);
-  if (!pool.length) return null;
-  const t = pool[(m.no * 7 + (m.plus || 0)) % pool.length];
-  return t;
-}
+/* ---------------------------------------------------------- 개별 레벨 · 강화
+   ⑪ — 원작에 '진화 메뉴'는 없다. 관리소(`Game_Monster_Enchant_*`)에는 강화·조합만 있고,
+   진화는 교감도(FEEL) 999 에서 **자동**으로 일어난다(`Ball_stdFeel` 0x429cd4).
+   그래서 Lv.30·3000G·같은 등급+속성 풀에서 고르기라는 임의 규칙(EVO_LV·EVO_COST·evolveTarget)은 지우고,
+   정보판에 FEEL/각성 상태를 보여 준다. */
 function enhanceCost(m) { return 150 + 120 * (m.plus || 0); }
 function enhanceCap(m) { return 9; }
 
@@ -6296,7 +6446,7 @@ Panels.monDetail = function (i) {
     '<p>EXP ' + (m.exp || 0) + ' / ' + expNeed(m.lv) + '</p>' +
     '<p>HP ' + m.hp + ' / ' + maxHp(m) + '</p></div>'));
   body.appendChild(head);
-  const st = (k) => statOf(mon, k, m.lv, m.plus, m.ab);
+  const st = (k) => statOf(mon, k, m.lv, m.plus, m.ab, m.sv);
   body.appendChild(el('<dl class="d-grid">' +
     '<dt>ATK</dt><dd>' + st('atk') + '</dd><dt>DEF</dt><dd>' + st('defense') + '</dd>' +
     '<dt>MATK</dt><dd>' + st('matk') + '</dd><dt>MDEF</dt><dd>' + st('mdef') + '</dd>' +
@@ -6319,21 +6469,9 @@ Panels.monDetail = function (i) {
     UI.topToast('강화 성공! +' + m.plus);
   };
   act.appendChild(up);
-  const ev = evolveTarget(m);
-  const evb = el('<button class="mini-btn dark">' + (ev ? '진화 · ' + ev.name : '진화 불가') + '</button>');
-  evb.onclick = () => {
-    if (!ev) return UI.topToast('더 진화할 수 없습니다');
-    if (m.lv < EVO_LV) return UI.topToast('진화에는 Lv.' + EVO_LV + ' 이상이 필요합니다');
-    if (S.gold < EVO_COST) return UI.topToast('골드가 부족합니다 (' + EVO_COST + 'G)');
-    Pop.open('진화', '<div style="text-align:center">' + mon.name + ' → <b style="color:#ffe6a8">' + ev.name + '</b><br>' +
-      '<span style="font-size:12px;color:#9fd0ff">최대 레벨 도달 · ' + EVO_COST + 'G 소모 · 레벨 1로 환생</span></div>', () => {
-      S.gold -= EVO_COST; m.no = ev.no; m.lv = 1; m.exp = 0; m.hp = maxHp(m);
-      markDex(ev.no, true); Audio2.sfx('levelup'); save(); UI.hud(); Panels.party();
-      UI.topToast('진화! ' + ev.name + ' 탄생');
-      Panels.monDetail(i);
-    });
-  };
-  act.appendChild(evb);
+  /* ⑪ 진화 상태 — 원작에서는 메뉴가 아니라 교감도 999 도달로 자동 진화한다 */
+  act.appendChild(el('<div class="mini-btn dark" style="display:flex;align-items:center;justify-content:center;font-size:11px">' +
+    (m.sv ? '<b style="color:#ffff00">각성 완료</b>' : 'FEEL ' + (m.feel || 0) + ' / 999') + '</div>'));
   body.appendChild(act);
   const close = el('<button class="d-close">닫기</button>');
   close.onclick = () => box.classList.add('hide');
@@ -6696,6 +6834,8 @@ window.MK_DEBUG = { get S() { return S; }, IMG, Stage, Dlg, Field, Battle, Panel
   testBattleEx(n, lv, no) { const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild((no || 1) + i, lv || 5)); Battle.start({ enemy: arr }); },
   spriteIndex() { return SPR; }, sprFront, sprBat, migrateSave,
   /* V1.5.5 — ⑩ 경험치·레벨업 곡선 검증용 */
+  /* V1.5.6 — ⑪ 진화(교감도 999) 검증용 */
+  FEEL_MAX, heroAttr, applyFeel, battleFeelOf, EvoWin,
   expNeed, applyExp, applyHeroExp, battleExpOf, battleGoldOf, EXP_RATE, LV_MAX,
   testBattle(n, lv) { const pool = poolFor(S.ch); const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild(pool[i % pool.length], lv || 5)); Battle.start({ enemy: arr }); } };
 
@@ -6711,6 +6851,7 @@ window.MK130API = {
   newState, load, switchScreen, levelUpParty, fieldActive, assetUrl, ASSET_V, bgmForArea, audioOptionRows,
   mixResultNo, mixChancePct, mixGradeOf, MIX_JEWEL, MIX_COST, MIX_BASE_PCT,
   applyItemToMon, itemEffectText, monName, ownedItems, itmCss, MKI, PTL: (typeof PTITLE !== 'undefined' ? PTITLE : null),
+  FEEL_MAX, heroAttr, applyFeel, battleFeelOf, EvoWin,
 };
 boot();
 })();

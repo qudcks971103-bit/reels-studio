@@ -614,3 +614,23 @@
   background:linear-gradient(90deg,rgba(6,12,20,0) 0,rgba(6,12,20,.72) 12%,rgba(6,12,20,.72) 88%,rgba(6,12,20,0) 100%);
   font-size:13px;color:#fff;text-shadow:1px 1px 0 #000;white-space:nowrap;z-index:7}
 #battleScreen .b-target .elbig{transform:scale(.55);transform-origin:center;margin:0 -8px}
+
+/* ===== ⑪ 진화 연출 창 (원작 Game_Evolve_mPaint 0x45b9a4 / V6 59~63s) =====
+   원작 854×414 무대 위에 200×200 창 하나. 흰 테두리 · 흰 제목 띠(남색 글씨 "몬 스 터   진 화") ·
+   검정 안쪽, 가운데 마법진(ui_eff 슬롯0 88×88 6프레임)과 별, 몬스터 정면, 아래 검은 띠에
+   "<지능> <종족명>"(각성 개체는 노랑 #ffff00 — asm 0x5bc26). 뒤 화면은 그대로 보인다(원작은
+   진화 중 화면 전체를 이 창으로 대체하므로 직전 프레임이 남는다). */
+#evoWin{position:absolute;inset:0;z-index:78;display:flex;align-items:center;justify-content:center;pointer-events:auto}
+/* 원작은 진화 중 키 입력을 0x7fff 로 막는다(Game_Evolve_mKeyPressed) — 이 창이 화면을 덮어 입력을 먹는다 */
+#evoWin .evo-win{width:200px;height:200px;background:#000;border:2px solid #fff;border-radius:2px;
+  box-shadow:0 0 0 2px #050a12,0 8px 22px rgba(0,0,0,.7);display:flex;flex-direction:column;overflow:hidden;
+  animation:evoIn .2s ease-out}
+@keyframes evoIn{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+#evoWin .evo-hd{height:16px;line-height:16px;text-align:center;background:#fff;color:#1b2a6b;font-size:10px;letter-spacing:2px}
+#evoWin .evo-stage{position:relative;flex:1;overflow:hidden;background:#04060a}
+#evoWin canvas.evo-fx{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#evoWin .evo-mon{position:absolute;left:50%;bottom:16px;width:96px;height:96px;transform:translateX(-50%);transition:filter .18s linear}
+#evoWin .evo-mon canvas{width:96px;height:96px;image-rendering:pixelated}
+#evoWin .evo-name{position:absolute;left:6px;right:6px;bottom:2px;height:15px;line-height:15px;text-align:center;
+  background:#050a14;border:1px solid #1b3350;color:#fff;font-size:10px;letter-spacing:0;transition:opacity .2s linear}
+#evoWin .evo-name.sv{color:#ffff00}
