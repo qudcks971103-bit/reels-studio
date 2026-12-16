@@ -30,6 +30,7 @@ const MKF = window.MKF || { area: {}, obj: {}, hero: {} };
 })();
 const UAR = MK.uiart || {};
 const FXF = MK.fx || {};
+const FXO = MK.fxo || {};   /* V1.4.8 — 잘라 붙인 이펙트 프레임의 원본 캔버스 안 위치 [ox,oy,W0,H0] */
 
 /* ---------------------------------------------------------- 몬스터 그래픽 인덱스 (V1.2.2)
    MK.atlas.front / batf 는 APK 몬스터 인덱스 0..131 로 저장돼 있는데 게임의 몬스터 번호는 1..132다.
@@ -311,7 +312,12 @@ function itemEffectText(it) {
   if (it.cat === 'boost') return (EL_KR[e] || e) + ' 속성 스킬 피해 +5% (영구)';
   if (it.cat === 'plus') return '강화 단계 +1';
   if (it.cat === 'mat') return '합성 재료';
-  if (it.cat === 'ball') return '포획률 ×' + (it.mult || 1).toFixed(2);
+  /* V1.4.8 — 원작 msg.fxt 438·439·445: 포획률 숫자·배율을 화면에 쓰지 않는다 */
+  if (it.cat === 'ball') {
+    if (it.k === 'normal') return '몬스터를 포획할때 사용';
+    if (it.eff && it.eff !== 'all') return '속성 몬스터 포획시 확률 증가';
+    return '몬스터 속성 관계없이 사용하고 포획 성공 확률 상승 효과';
+  }
   return '';
 }
 function ownedItems(cat) {
@@ -2800,7 +2806,7 @@ const FX = {
   _start(x, y, kind, size) {
     const frames = FXF[kind] || FXF.hit || [];
     const scr = document.getElementById('battleScreen');
-    if (!frames.length || !scr || !IMG.ui) return;
+    if (!frames.length || !scr || !IMG.ui) return null;
     const cv = document.createElement('canvas');
     cv.width = cv.height = size;
     cv.className = 'fxcv';
@@ -2812,18 +2818,29 @@ const FX = {
     let i = 0;
     /* 원작 Object_procCURR 는 게임틱(20fps=50ms)마다 1프레임 진행한다 — 48ms → 50ms */
     const step = () => {
-      const f = UAR[frames[i % frames.length]];
+      const keyNow = frames[i % frames.length];
+      const f = UAR[keyNow];
       g.clearRect(0, 0, size, size);
       if (f) {
-        const sc = Math.min(size / f[2], size / f[3]);
-        g.drawImage(IMG.ui, f[0], f[1], f[2], f[3],
-          (size - f[2] * sc) / 2, (size - f[3] * sc) / 2, f[2] * sc, f[3] * sc);
+        const of = FXO[keyNow];
+        if (of) {
+          /* V1.4.8 — 알파 여백을 잘라낸 프레임을 원작 공통 캔버스(W0×H0) 기준 위치에 같은 배율로 그린다 */
+          const sc = Math.min(size / of[2], size / of[3]);
+          g.drawImage(IMG.ui, f[0], f[1], f[2], f[3],
+            (size - of[2] * sc) / 2 + of[0] * sc, (size - of[3] * sc) / 2 + of[1] * sc,
+            f[2] * sc, f[3] * sc);
+        } else {
+          const sc = Math.min(size / f[2], size / f[3]);
+          g.drawImage(IMG.ui, f[0], f[1], f[2], f[3],
+            (size - f[2] * sc) / 2, (size - f[3] * sc) / 2, f[2] * sc, f[3] * sc);
+        }
       }
       i += 1;
       if (i < frames.length) setTimeout(step, 50);
       else setTimeout(() => cv.remove(), 90);
     };
     step();
+    return cv;
   },
   play(sel, kind, opt) {
     const host = document.querySelector(sel);
@@ -3279,6 +3296,8 @@ const Battle = {
       const g = cv.getContext('2d');
       g.clearRect(0, 0, cv.width, cv.height);
       g.imageSmoothingEnabled = false;
+      /* V1.4.8 — 포획된 몬스터는 원작 Object_objRemove 로 제거된다(무덤을 세우지 않는다) */
+      if (m.caught || m.fled) return;
       if (m.hp <= 0) { this.drawGrave(g, Math.floor(t / 160) + i, cv.width); return; }
       const a = this.actOf('enemy', i, t);
       if (a && a.kind === 'atk') {
@@ -3452,14 +3471,14 @@ const Battle = {
 
   /* ---------- 포획 (원작 CAPTURE 키) ---------- */
   captureWin() {
-    const tgt = this.enemy[this.sel] && this.enemy[this.sel].hp > 0 ? this.enemy[this.sel] : null;
-    const box = this.win('CAPTURE', tgt ? monOf(tgt.no).name : '대상 없음');
+    /* V1.4.8 — 원작 `Battle_Capture_Item_mPaint` → `Field_Item_DrawList(4,…)` 은
+       제목 "아이템" 인 원작 아이템 창에 몬스터볼만 보여 준다. 포획률 %/숫자는 어디에도 표시하지 않는다. */
+    const box = this.win('아이템', '');
     let any = false;
     ownedItems('ball').forEach((it) => {
       const k = it.k;
-      const pc = tgt ? Math.round(this.catchChance(tgt, it.mult || 1, it.eff) * 100) : 0;
       any = true;
-      const b = this.row(box, it.name + ' ×' + S.items[k], '포획률 ' + pc + '%');
+      const b = this.row(box, it.name + ' ×' + S.items[k], itemEffectText(it));
       b.onclick = () => { box.classList.add('hide'); this.throwBall(k); };
     });
     if (!any) this.desc(box, '!', '몬스터볼이 없습니다', 'warn');
@@ -3819,174 +3838,173 @@ const Battle = {
     return p;
   },
 
+  /* ================================================= 원작 포획 연출 (V1.4.8)
+     근거 — libjccvt.so `Battle_Capture_Hide_init/mRun`(0x667c9/0x6c67d),
+     `Battle_Capture_Action_init/mRun/mPaint`(0x69ecd/0x6c41d/0x6b2d9),
+     `Battle_Hero_procNext`(0x3ec8d), `Battle_Capture_Action_IsCapture`(0x469fac),
+     `Battle_Hero_resLOAD`(h_b_01), `b_effect.ani` 슬롯37/38, msg.fxt 11/12/10.
+       · Capture_Hide(6틱=300ms): 다른 몬스터 +0x217=1 페이드아웃, 모두 바깥으로 5px×6틱(30px)
+       · Capture_Action_init: 대상(left) · 주인공 h_b_01(right) 등장, 효과음 116(16_effe2)
+       · 6틱(300ms) 뒤 주인공 투척 애니(h_b_01 슬롯1, 16프레임×50ms=800ms): 빨간 볼이 프레임6~12에
+         날아가 13~14에 터진다 → 애니 종료 순간 `Battle_Hero_procNext` 가 IsCapture 로 판정(볼 1개 소모)
+       · 성공: b_effect 37(31프레임) → 21틱(1.05s)째 큰 섬광과 함께 몬스터 제거·보관함 추가·저장·117(17_effe3)
+               → 31틱(1.55s)째 `포획 성공` 창(확인)
+       · 실패: b_effect 38(28프레임) → 21틱째 몬스터 숨김 → 27틱째 118(18_effe4) + 탈출 판정(탈출 아니면 재등장)
+               → 28틱(1.4s)째 `포획 실패` 창(확인)
+     원작에는 바닥에 떨어지는 볼·3회 흔들림·`…` 말풍선·`GET!` 문구·마법진이 없다. */
   throwBall(kind) {
     if (!S.items[kind]) { UI.topToast('볼이 없다'); return; }
-    const bit = ITEM[kind] || {};
-    const bonus = bit.mult || (kind === 'hyper' ? 2.5 : kind === 'super' ? 1.7 : 1.0);
-    S.items[kind]--;
+    if (this.busy || !this.on) return;
     let tgt = this.enemy[this.sel];
     if (!tgt || tgt.hp <= 0) tgt = this.enemy.find((m) => m.hp > 0);
     if (!tgt) return;
     const ti = this.enemy.indexOf(tgt);
     this.sel = ti;
-    Audio2.sfx('catch');
-    const nm = ITEM_NM[kind];
-    const pc0 = Math.round(this.catchChance(tgt, bonus, bit.eff) * 100);
-    this.log(nm + '을 던졌다! 포획률 ' + pc0 + '%');
-    const tm = monOf(tgt.no);
-    const p = this.catchChance(tgt, bonus, bit.eff);
-    const success = Math.random() < p;
     this.busy = true;
     $('#battleSub').classList.add('hide');
-    $('#cmdWheel').classList.add('hide');
-    this.ballSeq(kind, ti, success).then(() => {
-      this.busy = false;
-      if (success) {
-        Audio2.sfx('levelup');
-        const caught = { no: tgt.no, lv: tgt.lv, hp: Math.max(1, tgt.hp), exp: 0, plus: 0, nick: nickname(tgt.no), sp: SP_MAX, st: {} };
-        caught.hp = Math.min(maxHp(caught), caught.hp);
-        tgt.hp = 0;
-        this.render(false);
-        this.log('신난다! ' + josa(tm.name, '을') + ' 잡았다!');
-        /* 포획 = 보유 목록에 추가. 파티 구성은 절대 건드리지 않는다. */
-        const placed = addToBox(caught);
-        markDex(tgt.no, true);
-        QS.onCatch(tgt.no);
-        Acq.item(kind, 0, tm.name + ' 포획', { keep: true });
-        const body = '<div class="ball"><canvas id="popBall" width="96" height="96"></canvas></div>' +
-          '<div style="text-align:center">' + josa(tm.name, '을') + ' 잡았다!</div>' +
-          '<div style="text-align:center;color:#8fd6ff;font-size:12px">Lv.' + tgt.lv + ' · ' + tm.gradeKr + ' · ' + EL_KR[tm.element] + '</div>' +
-          '<div style="text-align:center;color:' + (placed.ok ? '#a8f0b0' : '#ffb9ad') + ';font-size:12px">' +
-          (placed.ok ? '보관함에 등록되었다 (파티는 그대로)' : '보관함이 가득 차 등록하지 못했다') + '</div>';
-        Pop.open('포획 성공', body, () => { this.end(true); });
-        const pcv = $('#popBall');
-        if (pcv) {
-          const g2 = pcv.getContext('2d');
-          g2.imageSmoothingEnabled = false;
-          const rec2 = UAR['it_ball_' + kind] || UAR.it_ball_normal;
-          if (rec2 && IMG.ui) g2.drawImage(IMG.ui, rec2[0], rec2[1], rec2[2], rec2[3], 6, 6, 84, 84);
-          const mrec = sprFront(tgt.no);
-          if (mrec) {
-            const sl = mrec.slots[mrec.pose - 1] || mrec.slots[0];
-            if (sl && sl.f.length && IMG.mon) {
-              const fr = sl.f[0];
-              g2.globalCompositeOperation = 'source-atop';
-              const w = 62, h = Math.round(fr[3] * (w / fr[2]));
-              g2.globalAlpha = 0.72;
-              g2.drawImage(IMG.mon, fr[0], fr[1], fr[2], fr[3], 48 - w / 2, 48 - h / 2 + 6, w, h);
-              g2.globalAlpha = 1;
-              g2.globalCompositeOperation = 'source-over';
-            }
-          }
-        }
-      } else {
-        this.log('아쉽다! ' + josa(tm.name, '이') + ' 볼에서 나왔다!');
-        setTimeout(() => this.nextActor(), 620);
-      }
-    });
+    this.closeCmd();
+    this.captureSeq(kind, ti);
   },
 
-  /* 원작 연출: 볼을 던져 적이 볼로 빨려 들어가고, 볼이 떨어져 한 번만 짧게 흔들린 뒤
-     「포획 성공」 창이 뜬다. (포켓몬식 3회 흔들림·말풍선은 원작에 없다) */
-  ballSeq(kind, ti, success) {
+  /* 원작 탈출 확률 — Battle_Capture_Action_mRun 0x6c5c0:
+     시도 카운터(+0x21a)를 1 늘린 뒤 (새 카운터 + 1 − {8,7,6,5,4,3}[등급]) × 30%, 89 초과면 100%. */
+  catchEscapeChance(tgt) {
+    const gi = Math.max(0, GRADE_ORDER.indexOf(monOf(tgt.no).grade));
+    const thr = [8, 7, 6, 5, 4, 3][gi] || 8;
+    tgt.tries = (tgt.tries || 0) + 1;
+    let p = (tgt.tries + 1 - thr) * 30;
+    if (p > 89) p = 100;
+    return Math.max(0, Math.min(100, p));
+  },
+
+  capMsg(text, onOk) {
+    const p = $('#popup');
+    Pop.open('', '<div class="cap-res-txt">' + text + '</div>', () => {
+      const w = p && p.querySelector('.pop-win'); if (w) w.classList.remove('capmsg');
+      if (onOk) onOk();
+    }, '확인');
+    const w = p && p.querySelector('.pop-win');
+    if (w) { w.classList.add('capmsg'); const t = $('#popTitle'); if (t) t.textContent = ''; }
+  },
+
+  capCleanup(hero) {
+    if (hero && hero.parentNode) hero.remove();
+    document.querySelectorAll('.cap-out-l,.cap-out-r,.cap-slide-l,.cap-target').forEach((n) => {
+      n.classList.remove('cap-out-l', 'cap-out-r', 'cap-slide-l', 'cap-target');
+    });
+    const w = document.querySelector('#popup .pop-win'); if (w) w.classList.remove('capmsg');
+  },
+
+  async captureSeq(kind, ti) {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const key = 'it_ball_' + kind;
-    const rec = UAR[key] || UAR.it_ball_normal;
+    const tgt = this.enemy[ti];
     const scr = $('#battleScreen');
     const node = document.querySelector('.mon.enemy[data-i="' + ti + '"]');
-    const mine = document.querySelector('.mon.ally[data-i="' + this.lead + '"]') || node;
-    if (!node || !scr || !rec) return Promise.resolve();
-    const SZ = 34;
-    const b = document.createElement('canvas');
-    b.width = b.height = 64; b.className = 'ballfly';
-    b.style.width = SZ + 'px'; b.style.height = SZ + 'px';
-    const g = b.getContext('2d');
-    g.imageSmoothingEnabled = false;
-    g.drawImage(IMG.ui, rec[0], rec[1], rec[2], rec[3], 0, 0, 64, 64);
-    scr.appendChild(b);
-    const pr = scr.getBoundingClientRect();
-    const ar = mine.getBoundingClientRect();
-    const er = node.getBoundingClientRect();
-    const from = { x: ar.left - pr.left + ar.width * 0.5, y: ar.top - pr.top + ar.height * 0.42 };
-    const to = { x: er.left - pr.left + er.width * 0.55, y: er.top - pr.top + er.height * 0.46 };
-    const ground = { x: to.x, y: er.top - pr.top + er.height * 0.94 };
-    const place = (x, y, rot) => { b.style.transform = 'translate(' + (x - SZ / 2) + 'px,' + (y - SZ / 2) + 'px) rotate(' + (rot || 0) + 'deg)'; };
-    place(from.x, from.y, 0);
+    if (!tgt || !node || !scr) { this.busy = false; return; }
+    const others = Array.from(document.querySelectorAll('.mon.enemy')).filter((n) => +n.dataset.i !== ti);
+    const allies = Array.from(document.querySelectorAll('.mon.ally'));
 
-    /* 마법진(ui_eff) — 볼이 닿는 순간과 성공 순간에 바닥에 원형이 퍼진다 */
-    const magic = (x, y, size, dur) => {
-      const m = document.createElement('div');
-      m.className = 'magicfx';
-      const r0 = UAR.magic0 || [0, 0, 88, 88];
-      m.style.cssText = 'left:' + (x - size / 2) + 'px;top:' + (y - size / 2) + 'px;width:' + size + 'px;height:' + size +
-        'px;background-image:url(assets/ui/ui.webp);background-position:' + (-r0[0]) + 'px ' + (-r0[1]) + 'px;background-size:' + (IMG.ui.width * size / r0[2]) + 'px auto;';
-      scr.appendChild(m);
-      requestAnimationFrame(() => { m.style.transform = 'scale(1.5)'; m.style.opacity = '0'; });
-      setTimeout(() => m.remove(), dur || 700);
+    /* 1) Capture_Hide (state 23) — 다른 몬스터 페이드아웃, 모두 바깥으로 30px (5px×6틱) */
+    others.forEach((n) => n.classList.add('cap-out-l'));
+    allies.forEach((n) => n.classList.add('cap-out-r'));
+    node.classList.add('cap-slide-l');   /* 대상(v12)은 숨기지 않고 왼쪽으로 30px만 밀린다 (Hide_init 이 v12 제외) */
+    await wait(300);
+    node.classList.remove('cap-slide-l');
+
+    /* 2) Capture_Action_init — 대상 왼쪽 자리, 주인공 h_b_01 등장, 효과음 116 (16_effe2) */
+    node.classList.add('cap-target');
+    Audio2.sfx('levelup');   // 116 = 16_effe2.ogg (= 기존 mini-app levelup.mp3 와 같은 음원)
+    const sr = scr.getBoundingClientRect();
+    const hr = node.getBoundingClientRect();
+    const tcx = hr.left - sr.left + hr.width / 2;
+    const tby = hr.bottom - sr.top;
+    const SS = Math.max(1.15, Math.min(2.1, (hr.height * 1.28) / 63));
+    const HC = MK.hero || {};
+    const idleF = ((HC.idle && HC.idle.frames) || []);
+    const throwF = ((HC.throw && HC.throw.frames) || []);
+    const hero = document.createElement('canvas');
+    hero.className = 'caphero';
+    hero.width = Math.round(204 * SS); hero.height = Math.round(63 * SS);
+    hero.style.width = hero.width + 'px'; hero.style.height = hero.height + 'px';
+    /* 원작 공통 캔버스: 앵커 기준 x −169..+35, y −7..+56 (204×63). 볼 도착점(프레임13~14) x≈15 에 대상 중심이 오도록 */
+    hero.style.left = Math.round(tcx - 15 * SS) + 'px';
+    hero.style.top = Math.round(tby - 60 * SS) + 'px';
+    scr.appendChild(hero);
+    const hg = hero.getContext('2d');
+    hg.imageSmoothingEnabled = false;
+    const drawHero = (fr) => {
+      if (!fr) return;
+      const r = UAR[fr[0]];
+      if (!r || !IMG.ui) return;
+      hg.clearRect(0, 0, hero.width, hero.height);
+      hg.drawImage(IMG.ui, r[0], r[1], r[2], r[3], fr[1] * SS, fr[2] * SS, fr[3] * SS, fr[4] * SS);
     };
 
-    return new Promise((res) => {
-      const t0 = performance.now(), D = 520;
-      const step = (t) => {
-        const k = Math.min(1, (t - t0) / D);
-        const x = from.x + (to.x - from.x) * k;
-        const y = from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 84;
-        place(x, y, k * 420);
-        if (k < 1) requestAnimationFrame(step); else res();
-      };
-      requestAnimationFrame(step);
-    }).then(async () => {
-      Audio2.sfx('catch');
-      // 1) 적이 볼로 빨려들어간다
-      magic(to.x, ground.y, 96, 620);
-      FX.playAt(to.x, to.y, 'spark', 120);
-      node.style.transition = 'transform .34s ease-in, opacity .3s';
-      node.style.transformOrigin = '50% 85%';
-      node.style.transform = 'scale(.08)';
-      node.style.opacity = '0';
-      await wait(330);
-      // 2) 볼이 바닥으로 떨어진다 (한 번 튕김)
-      b.style.transition = 'transform .28s cubic-bezier(.4,1.5,.6,1)';
-      place(ground.x, ground.y - 26, 0);
-      Audio2.sfx('select');
-      await wait(270);
-      b.style.transition = 'transform .16s ease-in';
-      place(ground.x, ground.y, 0);
-      await wait(170);
-      // 3) 짧게 한 번만 흔들린다
-      b.style.transition = 'transform .11s ease-in-out';
-      place(ground.x, ground.y, -13);
-      Audio2.sfx('ui');
-      await wait(120);
-      place(ground.x, ground.y, 11);
-      await wait(120);
-      place(ground.x, ground.y, 0);
-      b.style.transition = 'none';
-      await wait(150);
-      if (success) {
-        magic(ground.x, ground.y, 140, 760);
-        FX.playAt(ground.x, ground.y - 6, 'crit', 190);
-        Audio2.sfx('levelup');
-        const fl = $('#bFlash'); fl.style.opacity = '.75'; setTimeout(() => { fl.style.opacity = '0'; }, 120);
-        for (let i = 0; i < 3; i++) {
-          FX.playAt(ground.x + (i - 1) * 30, ground.y - 20 - i * 6, 'spark', 78);
-          await wait(130);
-        }
-        b.classList.add('got');
-        await wait(380);
-        b.remove();
-      } else {
-        b.classList.add('open');
-        Audio2.sfx('flee');
-        FX.playAt(ground.x, ground.y - 10, 'smoke', 130);
-        await wait(220);
-        b.remove();
-        node.style.transition = 'transform .34s cubic-bezier(.3,1.4,.6,1), opacity .2s';
-        node.style.transform = 'scale(1)';
-        node.style.opacity = '1';
-        await wait(360);
+    /* 등장 직후 6틱(300ms) 대기 = 주인공 대기 동작(h_b_01 슬롯0, 8프레임) */
+    for (let k = 0; k < 6; k++) {
+      drawHero(idleF[k % Math.max(1, idleF.length)]);
+      await wait(50);
+    }
+    /* 3) 주인공 투척 애니 = h_b_01 슬롯1 16프레임 × 50ms = 800ms */
+    for (let k = 0; k < Math.max(1, throwF.length); k++) {
+      drawHero(throwF[k]);
+      await wait(50);
+    }
+
+    /* 4) Battle_Hero_procNext → Battle_Capture_Action_IsCapture : 볼 1개 소모 + 성공/실패 판정 */
+    if (S.items[kind] > 0) S.items[kind]--;
+    const bit = ITEM[kind] || {};
+    const p = this.catchChance(tgt, bit.mult || 1, bit.eff);
+    const success = Math.random() < p;
+
+    /* Param_atkEFFECT(target.x + 36, target.y + 4, 방향 1, 슬롯 37/38, 0) — 효과는 대상의 주인공 쪽(오른쪽)에 붙는다 */
+    const fxX = Math.round(tcx + hr.width * 0.34);
+    const fxY = Math.round(hr.top - sr.top + hr.height * 0.48);
+    const fsz = 172;
+
+    if (success) {
+      FX.playAt(fxX, fxY, 'capok', fsz);          // b_effect 슬롯37 (31프레임)
+      await wait(21 * 50);                        // 프레임21(1.05s) = 큰 섬광
+      Audio2.sfx('catch');                        // 117 = 17_effe3.ogg (새 catch.mp3)
+      const caught = { no: tgt.no, lv: tgt.lv, hp: Math.max(1, tgt.hp), exp: 0, plus: 0, nick: nickname(tgt.no), sp: SP_MAX, st: {} };
+      caught.hp = Math.min(maxHp(caught), caught.hp);
+      tgt.hp = 0; tgt.caught = 1;
+      if (node) { node.style.visibility = 'hidden'; node.classList.remove('sel'); }
+      addToBox(caught, true);                     // 보관함 등록 (파티는 절대 건드리지 않는다) — 원작처럼 별도 토스트 없음
+      markDex(tgt.no, true);
+      QS.onCatch(tgt.no);
+      save();                                     // 원작도 프레임21에서 즉시 저장 (Game_saveSAVE)
+      this.render(false);
+      await wait((31 - 21) * 50);                 // 프레임31 = 1.55s
+      this.capMsg('포획 성공', () => {
+        this.capCleanup(hero);
+        this.finish(0);                           // 다음 턴 — 남은 적이 없으면 end(true)
+      });
+    } else {
+      FX.playAt(fxX, fxY, 'capfail', fsz);        // b_effect 슬롯38 (28프레임)
+      await wait(21 * 50);                        // 프레임21 — 대상 숨김 (+0x216=0, +0x217=5)
+      let tnode = document.querySelector('.mon.enemy[data-i="' + ti + '"]');
+      if (tnode) tnode.style.visibility = 'hidden';
+      await wait((27 - 21) * 50);                 // 프레임27 — 실패 효과음 118 + 탈출 판정
+      Audio2.sfx('capfail');                      // 118 = 18_effe4.ogg (새 capfail.mp3)
+      const esc = this.catchEscapeChance(tgt);
+      const escaped = esc > 0 && (Math.random() * 100) < esc;
+      if (escaped) {
+        tgt.hp = 0; tgt.fled = 1;
+        this.capMsg('몬스터가 포획중 도망갔습니다', () => {
+          this.capCleanup(hero);
+          this.finish(0);
+        });
+        return;
       }
-    });
+      tnode = document.querySelector('.mon.enemy[data-i="' + ti + '"]');
+      if (tnode) tnode.style.visibility = '';     // +0x216=5 로 재등장
+      await wait(50);                             // 프레임28
+      this.capMsg('포획 실패', () => {
+        this.capCleanup(hero);
+        this.finish(0);
+      });
+    }
   },
 
   showMiss(sel) {
@@ -4211,12 +4229,12 @@ function nickname(no) {
 /* V1.2.2 — 포획·조합으로 얻은 몬스터는 '보유 목록(보관함)'에만 등록한다.
    파티 편성은 사용자가 [메뉴 → 몬스터 리스트]에서 직접 편성/교체할 때만 바뀐다.
    (예전에는 포획 즉시 파티가 3마리 미만이면 자동으로 파티에 들어갔다) */
-function addToBox(m) {
+function addToBox(m, quiet) {
   if (!Array.isArray(S.box)) S.box = [];
   if (S.box.length >= 60) { UI.topToast('보관함이 가득 찼습니다'); return { ok: false, full: true, index: -1 }; }
   S.box.push(m);
   save();
-  UI.topToast(josa(monOf(m.no).name, '이') + ' 보관함에 등록되었습니다 · 파티는 그대로입니다');
+  if (!quiet) UI.topToast(josa(monOf(m.no).name, '이') + ' 보관함에 등록되었습니다 · 파티는 그대로입니다');
   return { ok: true, full: false, index: S.box.length - 1 };
 }
 
