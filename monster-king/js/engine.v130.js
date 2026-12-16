@@ -2810,6 +2810,7 @@ const FX = {
     const g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
     let i = 0;
+    /* 원작 Object_procCURR 는 게임틱(20fps=50ms)마다 1프레임 진행한다 — 48ms → 50ms */
     const step = () => {
       const f = UAR[frames[i % frames.length]];
       g.clearRect(0, 0, size, size);
@@ -2819,7 +2820,7 @@ const FX = {
           (size - f[2] * sc) / 2, (size - f[3] * sc) / 2, f[2] * sc, f[3] * sc);
       }
       i += 1;
-      if (i < frames.length) setTimeout(step, 48);
+      if (i < frames.length) setTimeout(step, 50);
       else setTimeout(() => cv.remove(), 90);
     };
     step();
@@ -2876,35 +2877,93 @@ const Battle = {
     });
   },
 
-  /* 원작 전투 진입 연출: 화면이 오므라들며 모자이크 → 검은 화면 + BATTLE MONSTER 로고 + LOADING */
+  /* 원작 전투 진입 연출 (P 17.5~20.0s 10fps 프레임 실측, 854×414)
+     · t0.00~0.20 필드가 가운데로 오므라든다 (18.9~19.1s)
+     · t0.14 흰 플래시 1프레임 (19.0s 화면 전체 흰색)
+     · t0.25~0.45 검은 화면 위로 BATTLE(왼쪽)→ / MONSTER(오른쪽)← 두 조각이 밀려 들어와
+                    한 로고로 겹친다 (19.2s: BATTLE 왼쪽 끝, MONSTER 오른쪽 끝 → 19.4s 완성)
+     · t0.45~0.70 로고 + 우하단 주인공 초상 + LOADING … (19.3~19.7s)
+     · t0.70~1.00 검은 배경이 걷히며 전투 화면(HP판·카드·배경)이 드러나고, 로고는 작아지며 사라진다
+                    (19.8s: HUD만 보이고 배경은 아직 검정 + 로고 축소 / 19.9~20.0s 전투 화면)
+     전체 1.0초 — 이전 구현은 1.74초였고 로고가 한 장으로 확대되기만 했다. */
   entrySeq() {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const entry = $('#bEntry');
     const src = $('#field');
-    entry.classList.remove('hide', 'out', 'on');
+    entry.classList.remove('hide', 'out', 'on', 'reveal', 'zz');
+    /* 우하단 주인공 초상 — 필드 주인공의 정지 1프레임을 그대로 그린다 */
+    const hc = $('#entryHero');
+    if (hc && IMG.obj && AT && AT.hero) {
+      const sl = AT.hero['0'] || AT.hero['2'] || AT.hero['1'];
+      const r0 = sl && sl.f && sl.f[0];
+      if (r0) {
+        const g = hc.getContext('2d');
+        g.clearRect(0, 0, hc.width, hc.height);
+        g.imageSmoothingEnabled = false;
+        const isrc = (sl.sheet === 'obj' && IMG.obj) ? IMG.obj : IMG.art;
+        const s = Math.min((hc.width - 6) / r0[2], (hc.height - 4) / r0[3]);
+        try {
+          g.drawImage(isrc, r0[0], r0[1], r0[2], r0[3],
+            (hc.width - r0[2] * s) / 2, hc.height - r0[3] * s, r0[2] * s, r0[3] * s);
+        } catch (e) { /* 아틀라스 로드 전이면 빈 채로 둔다 */ }
+      }
+    }
     let snap = null;
     if (src && src.width) {
       snap = document.createElement('canvas');
       snap.className = 'entry-snap';
       const ratio = src.height / src.width;
-      snap.width = 72; snap.height = Math.max(40, Math.round(72 * ratio));
+      snap.width = 90; snap.height = Math.max(44, Math.round(90 * ratio));
       try { snap.getContext('2d').drawImage(src, 0, 0, snap.width, snap.height); } catch (e) { snap = null; }
       if (snap) entry.appendChild(snap);
     }
-    return wait(60).then(() => {
-      if (snap) { snap.style.transform = 'translate(-50%,-50%) scale(.12)'; snap.style.opacity = '0'; }
-      return wait(360);
+    const flash = $('#bFlash');
+    return wait(40).then(() => {
+      if (snap) { snap.style.transform = 'translate(-50%,-50%) scale(.34)'; snap.style.opacity = '.18'; }
+      return wait(170);
+    }).then(() => {
+      if (flash) { flash.style.transition = 'opacity .05s'; flash.style.opacity = '.95'; }
+      return wait(75);
+    }).then(() => {
+      if (flash) { flash.style.transition = 'opacity .12s'; flash.style.opacity = '0'; }
+      return wait(50);
     }).then(() => {
       if (snap) snap.remove();
-      entry.classList.add('on');
-      return wait(1000);
+      entry.classList.add('on');            /* 로고 두 조각이 좌우에서 밀려 들어온다 */
+      return wait(380);
     }).then(() => {
-      entry.classList.add('out');
-      return wait(320);
+      entry.classList.add('reveal');        /* 검은 배경이 걷히며 전투 화면이 드러난다 */
+      entry.classList.add('zz');            /* 로고는 작아지며 사라진다 */
+      return wait(230);
     }).then(() => {
       entry.classList.add('hide');
-      entry.classList.remove('on', 'out');
+      entry.classList.remove('on', 'reveal', 'zz');
     });
+  },
+
+  /* V1.4.7 — 타격 순간의 카메라 이동.
+     원작은 화면을 흔드는 게 아니라 `Battle_Attack_mRun`/`Battle_Skill_mRun`이 매 프레임
+     `Battle_mapCAMERA((공격자x+대상x)/2, 대상y, 0)`를 호출해 **카메라가 두 몬스터의 중간으로 간다.**
+     영상 P 46.0~46.6s 실측: HUD까지 화면 전체가 아래로 5px(x 0), 46.33~46.47s에는 9px 이동 후 복귀.
+     (이전 구현은 좌우 ±7px 무작위 흔들림 .28s 였다 — 원작과 다름) */
+  camPan(aSel, bSel, ms) {
+    const scr = $('#battleScreen');
+    const a = document.querySelector(aSel), b = document.querySelector(bSel);
+    if (!scr || !a || !b) return;
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), rs = scr.getBoundingClientRect();
+    const mx = ((ra.left + ra.width / 2) + (rb.left + rb.width / 2)) / 2;
+    const my = ((ra.top + ra.height / 2) + (rb.top + rb.height / 2)) / 2;
+    const dx = clamp((mx - (rs.left + rs.width / 2)) * 0.35, -7, 7);
+    const dy = clamp((my - (rs.top + rs.height / 2)) * 0.35, -7, 7);
+    scr.style.transition = 'transform .18s ease-out';
+    scr.style.transform = 'translate(' + (-dx).toFixed(1) + 'px,' + (-dy).toFixed(1) + 'px)';
+    clearTimeout(this._panT);
+    this._panT = setTimeout(() => {
+      const s2 = $('#battleScreen');
+      if (!s2) return;
+      s2.style.transition = 'transform .22s ease-out';
+      s2.style.transform = '';
+    }, ms || 560);
   },
 
   /* 전투 배경 = APK 원작 배틀맵(mapN_a/b/c 레이어 조립) — 지역 성격별로 고른다 */
@@ -3611,7 +3670,10 @@ const Battle = {
     const srcNode = document.querySelector('.mon.enemy[data-i="' + ei + '"]');
     const node = document.querySelector('.mon.ally[data-i="' + ai + '"]');
     this.setAct('enemy', ei, 'atk', 560);
-    if (srcNode) { srcNode.classList.add('lungeB'); setTimeout(() => srcNode.classList.remove('lungeB'), 560); }
+    /* V1.4.7 — 원작은 제자리 공격 모션(몬스터 자기 ani 3번 6프레임=300ms / 4번 16프레임=800ms)이고
+       화면은 공격자·대상 중간으로 카메라가 이동한다. 38px 전진 러시(lungeB)는 제거. */
+    if (srcNode) { srcNode.classList.add('atkIn'); setTimeout(() => srcNode.classList.remove('atkIn'), 400); }
+    this.camPan('.mon.enemy[data-i="' + ei + '"]', '.mon.ally[data-i="' + ai + '"]', 560);
     setTimeout(() => {
       if (!this.on) return;
       Audio2.sfx('hit');
@@ -3623,10 +3685,10 @@ const Battle = {
         return this.finish(460);
       }
       this.setAct('ally', ai, 'hit', 320);
-      if (node) { node.classList.add('hit'); setTimeout(() => node.classList.remove('hit'), 300); }
+      /* V1.4.7 — 피격 리액션 = 원작 `Battle_Monster_procCurr` 상태 12: 공격자 반대쪽으로 8→6→4→2→0px
+         (5프레임×50ms=250ms) 밀렸다 돌아온다. 흰 플래시·좌우 지터는 원작에 없다. */
+      if (node) { node.classList.add('knockR'); setTimeout(() => node.classList.remove('knockR'), 260); }
       FX.play('.mon.ally[data-i="' + ai + '"]', this.elemFx(tgtMon.element), { size: 130 });
-      const scr = $('#battleScreen');
-      scr.classList.add('shake'); setTimeout(() => scr.classList.remove('shake'), 260);
       /* V1.1.0 밸런스 유지: 적 공격력 ×0.85, 아군 방어 계수 0.60 */
       const atk = statOf(tgtMon, 'atk', src.lv) * 0.85 * (1 + psum(src.no, ['atkM', 'atkH']) / 100);
       const def = statOf(tmon, 'defense', a.lv, a.plus) * 0.6 * (1 + psum(a.no, ['defM', 'defH', 'defS', 'defLow']) / 100);
@@ -3673,7 +3735,10 @@ const Battle = {
     const mine = document.querySelector('.mon.ally[data-i="' + this.lead + '"]');
     const atkMs = 620;
     this.setAct('ally', this.lead, 'atk', atkMs);
-    if (mine) { mine.classList.add('lungeF'); setTimeout(() => mine.classList.remove('lungeF'), atkMs); }
+    /* V1.4.7 — 원작 공격 모션은 제자리(자기 ani 3번 6프레임/4번 16프레임) + 카메라 이동.
+       대상이 정해지기 전이라 여기서는 공격자만 제자리 모션, 대상 확정 뒤 camPan 을 건다. */
+    if (mine) { mine.classList.add('atkIn'); setTimeout(() => mine.classList.remove('atkIn'), 400); }
+    this.camPan('.mon.ally[data-i="' + this.lead + '"]', '.mon.enemy[data-i="' + ti + '"]', 620);
     const skillName = (mon.skill || '').split('/')[0] || '스킬';
     setTimeout(() => {
       if (!this.on) return;
@@ -3706,13 +3771,13 @@ const Battle = {
         return this.finish(420);
       }
       tgt.hp = Math.max(0, tgt.hp - dmg);
-      const fxKey = this.elemFx(mon.element);
+      /* V1.4.7 — 타격 순간 이펙트: 원작 `Param_dmgBASIC` 0x38662/0x386d2 는 크리티컬이면
+         `b_effect` 슬롯 1, 아니면 슬롯 0(별무리)을 대상 위치에 만든다. 속성 이펙트는 스킬에만. */
+      const fxKey = isSkill ? this.elemFx(mon.element) : 'hit';
       FX.play('.mon.enemy[data-i="' + ti + '"]', crit ? 'crit' : fxKey, { size: crit ? 170 : 140 });
       this.setAct('enemy', ti, 'hit', 320);
       const node = document.querySelector('.mon.enemy[data-i="' + ti + '"]');
-      if (node) { node.classList.add('hit'); setTimeout(() => node.classList.remove('hit'), 300); }
-      const scr = $('#battleScreen');
-      scr.classList.add('shake'); setTimeout(() => scr.classList.remove('shake'), 280);
+      if (node) { node.classList.add('knockL'); setTimeout(() => node.classList.remove('knockL'), 260); }
       this.popText('.mon.enemy[data-i="' + ti + '"]', String(dmg), crit ? 'crit' : '');
       const eff = em > 1 ? ' 효과가 굉장했다!' : em < 1 ? ' 효과가 별로였다...' : '';
       this.log(mon.name + '의 ' + (isSkill ? skillName : '공격') + '! ' + tm.name + '에게 ' + dmg + ' 피해' + eff);
@@ -3929,7 +3994,8 @@ const Battle = {
     const r = Stage.rect(node.getBoundingClientRect());
     const d = el('<div class="dmg miss"></div>');
     ['miss0', 'miss1', 'miss2'].forEach((k) => d.appendChild(spDiv(k)));
-    d.style.left = (r.x + r.w / 2) + 'px';
+    const awayM = /\.mon\.enemy/.test(sel) ? -43 : 43;
+    d.style.left = (r.x + r.w / 2 + awayM) + 'px';
     d.style.top = (r.y + r.h * 0.32) + 'px';
     layer.appendChild(d);
     setTimeout(() => d.remove(), 900);
@@ -3940,19 +4006,23 @@ const Battle = {
     const layer = $('#dmgLayer');
     const r = node ? Stage.rect(node.getBoundingClientRect()) : { x: Stage.W / 2, y: Stage.H / 2, w: 0, h: 0 };
     const d = el('<div class="dmg ' + (cls || '') + '">' + txt + '</div>');
-    const nums = /^-?\d+$/.test(txt);
+    const nums = /^[-+]?\d+$/.test(txt);
     if (nums && UAR['dmg0']) {
       d.textContent = '';
-      const set = cls === 'crit' ? 'dmB' : (cls === 'heal' ? 'heal' : 'dmg');
-      String(txt).replace('-', '').split('').forEach((ch) => {
+      /* V1.4.7 — 원작 `b_number.fbm` 피해 숫자는 큰 주황 글리프(타일 10~19, 23×26)를 쓰고 부호가 없다.
+         P 46.0s 프레임의 '5' 실측 높이 ≈35px(854 기준) = 원작 26px × 1.19 → 큰 글리프. 회복은 녹색(20~29). */
+      const set = cls === 'heal' ? 'heal' : 'dmB';
+      String(txt).replace(/^[-+]/, '').split('').forEach((ch) => {
         d.appendChild(spDiv(set + ch));
       });
-      if (txt[0] === '-') d.insertBefore(el('<span style="color:#ff7a7a;font-size:12px;margin-right:1px">-</span>'), d.firstChild);
     }
-    d.style.left = (r.x + r.w / 2) + 'px';
-    d.style.top = (r.y + r.h * 0.35) + 'px';
+    /* 원작 `Param_atkEFFECT` 0x38394 — 이펙트/숫자를 몬스터 중심에서 x ±36px(게임 px) 옮겨 그린다.
+       36×1.19 ≈ 43px. 공격자 반대쪽(바깥)으로 띄워 숫자가 몬스터 그림을 가리지 않게 한다. */
+    const away = /\.mon\.enemy/.test(sel) ? -43 : 43;
+    d.style.left = (r.x + r.w / 2 + away) + 'px';
+    d.style.top = (r.y + r.h * 0.42) + 'px';
     layer.appendChild(d);
-    setTimeout(() => d.remove(), 900);
+    setTimeout(() => d.remove(), 780);
   },
 
   autoLoop() { if (this.auto && this.on) this.autoAct(); },

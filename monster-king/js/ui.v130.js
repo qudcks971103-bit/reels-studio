@@ -834,7 +834,9 @@
       if (/상태가 되었다/.test(txt)) { bubble(pickNode(false), '!', 'surprise'); return; }
       if (/피했다/.test(txt)) { bubble(pickNode(false), '휙!', 'ex'); return; }
       if (/방어태세/.test(txt)) { bubble(pickNode(true), '막아 보자', 'anger'); return; }
-      if (/피해/.test(txt)) { const n = pickNode(false); if (n) { n.classList.remove('shake'); void n.offsetWidth; n.classList.add('shake'); } }
+      /* V1.4.7 — 피격 연출은 engine 의 knockL/knockR(원작 8→0px 5프레임)이 담당한다.
+         여기서 붙이던 좌우 지터(.shake ±4px)는 원작에 없어 제거. */
+      if (/피해/.test(txt)) { const n = pickNode(false); if (n) { n.classList.remove('shake'); } }
     },
   };
 

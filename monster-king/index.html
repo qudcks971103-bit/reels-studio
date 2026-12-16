@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build v1.4.6 필드 이동·인카운터 원작 대조 2차 — 파티 3마리 1타일 줄짓기(크기·발밑·50ms 프레임) · 필드 몬스터 감지/해제 말풍선 550ms · 랜덤 조우 제거(필드 접촉만) · 미니맵 초록 플레이어 점·빨간 몬스터 점 -->
+<!-- build v1.4.7 전투 연출·스킬 이펙트 원작 대조 3차 — 진입 연출 1.0초(흰 플래시·로고 좌우 조각·HUD 먼저) · 공격 제자리 모션 · 피격 8→0px 250ms · 카메라 팬 · 데미지 숫자 원작 크기/부호없음 -->
 <html lang="ko" data-wide>
 <head>
 <meta charset="utf-8">
@@ -12,9 +12,9 @@
 <meta name="application-name" content="몬스터 포획왕">
 <meta name="description" content="배틀몬스터 리부트 1:1 복원 팬게임">
 <title>몬스터 포획왕</title>
-<link rel="manifest" href="manifest.json?v=1.4.6">
-<link rel="apple-touch-icon" href="assets/ui/pwa-512.png?v=1.4.6">
-<link rel="icon" href="assets/ui/pwa-512.png?v=1.4.6">
+<link rel="manifest" href="manifest.json?v=1.4.7">
+<link rel="apple-touch-icon" href="assets/ui/pwa-512.png?v=1.4.7">
+<link rel="icon" href="assets/ui/pwa-512.png?v=1.4.7">
 <script>
 /* ── 고정 주소 자동 업데이트 (V1.4.0 → V1.4.1) ────────────────────
    1) 게임 시작 1.2초 뒤, 그리고 앱으로 돌아올 때(visibilitychange/pageshow)마다
@@ -23,7 +23,7 @@
       브라우저 HTTP 캐시까지 우회 → 곧바로 history.replaceState 로 주소를 깔끔히 되돌림).
    3) localStorage 세이브(mk_save_v2/v3)는 절대 건드리지 않는다.
    4) 같은 버전으로 두 번 새로고침하지 않도록 sessionStorage 가드.          */
-window.MK_BUILD = '1.4.6';
+window.MK_BUILD = '1.4.7';
 (function () {
   try {
     if (history.replaceState && /[?&]u=\d+/.test(location.search)) {
@@ -79,9 +79,9 @@ window.MK_BUILD = '1.4.6';
   }
 })();
 </script>
-<link rel="stylesheet" href="css/game.css?v=1.4.6">
-<link rel="stylesheet" href="css/v126.css?v=1.4.6">
-<link rel="stylesheet" href="css/v130.css?v=1.4.6">
+<link rel="stylesheet" href="css/game.css?v=1.4.7">
+<link rel="stylesheet" href="css/v126.css?v=1.4.7">
+<link rel="stylesheet" href="css/v130.css?v=1.4.7">
 </head>
 <body>
 <div id="rotHint"><i></i><span>가로로 돌려 주세요</span></div>
@@ -89,7 +89,7 @@ window.MK_BUILD = '1.4.6';
 
   <!-- ===================== TITLE ===================== -->
   <section id="titleScreen" class="screen on">
-    <div class="tt-art"><img src="assets/bg/title.webp?v=1.4.6" alt=""></div>
+    <div class="tt-art"><img src="assets/bg/title.webp?v=1.4.7" alt=""></div>
     <div class="tt-glow"></div>
     <div class="tt-shade"></div>
 
@@ -101,8 +101,8 @@ window.MK_BUILD = '1.4.6';
       <button class="tt-btn" data-act="data">네트워크</button>
     </div>
 
-    <div class="tt-logo"><img src="assets/ui/logo.png?v=1.4.6" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
-    <div class="tt-ver">V1.4.6</div>
+    <div class="tt-logo"><img src="assets/ui/logo.png?v=1.4.7" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
+    <div class="tt-ver">V1.4.7</div>
     <div class="tt-copy">Copyright @2011 Ensony. All Rights Reserved.</div>
     <div class="tt-meta" id="titleMeta"></div>
 
@@ -110,7 +110,7 @@ window.MK_BUILD = '1.4.6';
     <div class="tt-press" id="ttPress">
       <div class="press-bar" id="pressBar">게임하기</div>
       <div class="press-orb" id="pressOrb"><i class="sp" data-sp="magic0"></i></div>
-      <div class="press-logo"><img src="assets/ui/logo.png?v=1.4.6" alt=""></div>
+      <div class="press-logo"><img src="assets/ui/logo.png?v=1.4.7" alt=""></div>
       <div class="press-flash" id="pressFlash"></div>
     </div>
   </section>
@@ -296,8 +296,10 @@ window.MK_BUILD = '1.4.6';
     <div class="b-skillbar hide" id="battleSub"></div>
 
     <div class="b-entry hide" id="bEntry">
-      <img class="entry-logo" src="assets/ui/logo.png?v=1.4.6" alt="BATTLE MONSTER">
-      <div class="entry-load"><canvas id="entryHero" width="64" height="64"></canvas><span>LOADING . . .</span></div>
+      <img class="entry-logo el-a" src="assets/ui/logo.png?v=1.4.7" alt="BATTLE">
+      <img class="entry-logo el-b" src="assets/ui/logo.png?v=1.4.7" alt="MONSTER">
+      <div class="entry-reboot">리부트</div>
+      <div class="entry-load"><canvas id="entryHero" width="72" height="72"></canvas><span>LOADING ...</span></div>
     </div>
 
     <div class="b-flash" id="bFlash"></div>
@@ -346,9 +348,9 @@ window.MK_BUILD = '1.4.6';
   <canvas id="touchFx" class="touch-fx"></canvas>
 </div>
 
-<script src="js/data.v110.js?v=1.4.6"></script>
-<script src="js/data.items.v120.js?v=1.4.6"></script>
-<script src="js/engine.v130.js?v=1.4.6"></script>
-<script src="js/ui.v130.js?v=1.4.6"></script>
+<script src="js/data.v110.js?v=1.4.7"></script>
+<script src="js/data.items.v120.js?v=1.4.7"></script>
+<script src="js/engine.v130.js?v=1.4.7"></script>
+<script src="js/ui.v130.js?v=1.4.7"></script>
 </body>
 </html>

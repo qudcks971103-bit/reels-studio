@@ -488,3 +488,66 @@
 
 /* ---------------- PARTY 볼 슬롯: E 배지 없음 ---------------- */
 .pt-ball.used .e{display:none}
+
+/* =======================================================================
+   V1.4.7 — ③ 전투 연출·스킬 이펙트 원작 대조 (2026-12-16)
+   근거: 원작 플레이 영상 P(854×414) 17.5~20.0s 진입 연출 10fps 프레임,
+         45.4~47.4s 공격·타격·데미지 숫자 10/30fps 프레임,
+         APK `libjccvt.so` — Battle_Attack_init 0x6a5a1(공격 ani 14/15 설정뿐, 위치 이동 없음),
+         Battle_Attack_mRun 0x69d5d · Battle_Skill_mRun 0x69ced(매 프레임 카메를 공격자·대상 중간으로),
+         Battle_Monster_procCurr 0x438d1(피격 = 8/6/4/2/0px 5프레임), Param_dmgBASIC 0x385f0(크리 ? 슬롯1 : 슬롯0)
+   ======================================================================= */
+
+/* --- 전투 진입 연출: 로고가 위(BATTLE)·아래(MONSTER) 두 조각으로 좌우에서 밀려 들어와 겹친다 --- */
+#battleScreen .b-entry{display:block;background:#000;transition:background-color .3s linear}
+/* 진입 흰 플래시(19.0s)는 진입막(z 40)보다 위에 있어야 보인다 */
+#battleScreen .b-flash{z-index:60}
+#battleScreen .b-entry.reveal{background:rgba(0,0,0,0)}
+#battleScreen .b-entry .entry-logo{position:absolute;left:50%;top:13%;width:35%;max-width:302px;
+  margin-left:-17.5%;opacity:0;animation:none!important;image-rendering:auto;
+  transition:transform .26s cubic-bezier(.16,.82,.3,1),opacity .13s linear;
+  filter:drop-shadow(0 0 7px rgba(0,0,0,.9))}
+#battleScreen .b-entry .el-a{clip-path:inset(0 0 51% 0);transform:translateX(-190px)}   /* BATTLE ← 왼쪽에서 */
+#battleScreen .b-entry .el-b{clip-path:inset(49% 0 0 0);transform:translateX(190px)}    /* MONSTER → 오른쪽에서 */
+#battleScreen .b-entry.on .entry-logo{opacity:1;transform:translateX(0)}
+/* 로고가 작아지며 사라지고 그 아래로 전투 화면이 드러난다 (19.8~20.0s) */
+#battleScreen .b-entry.zz .entry-logo{opacity:0;transform:scale(.86);transition:transform .3s ease-in,opacity .3s ease-in}
+/* 로고 아래 빨간 '리부트' (원작 19.4~19.8s) */
+#battleScreen .b-entry .entry-reboot{position:absolute;left:50%;top:47%;
+  transform:translateX(-50%);font-size:15px;letter-spacing:2px;color:#c8202a;opacity:0;
+  text-shadow:0 0 6px rgba(200,32,42,.85),1px 1px 0 #3a0308;transition:opacity .2s .1s}
+#battleScreen .b-entry.on .entry-reboot{opacity:1}
+#battleScreen .b-entry.zz .entry-reboot{opacity:0;transition:opacity .25s}
+#battleScreen .b-entry .entry-load{right:9%;bottom:4%}
+#battleScreen .b-entry .entry-load canvas{width:56px;height:56px}
+#battleScreen .b-entry .entry-load span{font-size:12px;letter-spacing:.5px}
+
+/* --- 데미지 숫자: 원작 글리프 1:1(854/720=1.19배) · 부호 없음 · 0.72s (P 46.0~46.6s) --- */
+#battleScreen .dmg{animation:dmgUp147 .72s ease-out forwards}
+#battleScreen .dmg .sp{transform:scale(1.19)}
+#battleScreen .dmg.crit .sp{transform:scale(1.45)}   /* 크리티컬은 같은 글리프를 크게 */
+@keyframes dmgUp147{
+  0%{opacity:0;transform:translate(-50%,-52%) scale(.9)}
+  10%{opacity:1;transform:translate(-50%,-58%) scale(1)}
+  55%{opacity:1;transform:translate(-50%,-68%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-82%) scale(1)}
+}
+
+/* --- 공격 모션: 전진 러시 없이 제자리 스쿼시(원작은 몬스터 자기 ani 3/4번만 재생) --- */
+#battleScreen .mon.atkIn{animation:atkIn147 .34s ease-out}
+@keyframes atkIn147{
+  0%{transform:translateY(0) scale(1,1)}
+  25%{transform:translateY(-2px) scale(1.06,.94)}
+  45%{transform:translateY(1px) scale(.97,1.03)}
+  70%{transform:translateY(0) scale(1.02,.99)}
+  100%{transform:translateY(0) scale(1,1)}
+}
+
+/* --- 피격: 공격자 반대쪽으로 8→6→4→2→0px (5프레임×50ms) — 흰 플래시 없음 --- */
+#battleScreen .mon.knockL{animation:knockL147 .25s linear}
+#battleScreen .mon.knockR{animation:knockR147 .25s linear}
+@keyframes knockL147{0%{transform:translateX(-8px)}20%{transform:translateX(-6px)}40%{transform:translateX(-4px)}60%{transform:translateX(-2px)}80%,100%{transform:translateX(0)}}
+@keyframes knockR147{0%{transform:translateX(8px)}20%{transform:translateX(6px)}40%{transform:translateX(4px)}60%{transform:translateX(2px)}80%,100%{transform:translateX(0)}}
+
+/* --- 카메라 팬(공격자·대상 중간으로 이동)이 걸리는 컨테이너 --- */
+#battleScreen{transform-origin:50% 50%}
