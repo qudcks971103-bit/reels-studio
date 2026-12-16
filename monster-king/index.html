@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build v1.5.1 전투 데미지 공식 원작 대조 7차 — 물리(Param_dmg1BASIC)·마법(Param_dmg2BASIC)·명중(Param_dmgIsRATE)·크리(Param_atk1CRITICAL)·상성(Param_attrStrength)·지능(별명능력) -->
+<!-- build v1.5.2 맵 경계·나무 잘림·전투 칼베기 이펙트 수정 — ① 맵 밖 여백 미러복사/그라데이션 제거 + 원작 Map_Proc 배경색 + Map_posCENTER 카메라 + 음수 열 경계 오브젝트 복원(1,268개) ② 오브젝트 아틀라스를 타일 앵커(ax,ay) 기준 재합성 + 프레임 피벗(MKF.piv) ③ 전투 진입·바람 스킬·적 일반공격에서 b_effect 슬롯23(칼베기 burst) 제거 -->
 <html lang="ko" data-wide>
 <head>
 <meta charset="utf-8">
@@ -12,9 +12,9 @@
 <meta name="application-name" content="몬스터 포획왕">
 <meta name="description" content="배틀몬스터 리부트 1:1 복원 팬게임">
 <title>몬스터 포획왕</title>
-<link rel="manifest" href="manifest.json?v=1.5.1">
-<link rel="apple-touch-icon" href="assets/ui/pwa-512.png?v=1.5.1">
-<link rel="icon" href="assets/ui/pwa-512.png?v=1.5.1">
+<link rel="manifest" href="manifest.json?v=1.5.2">
+<link rel="apple-touch-icon" href="assets/ui/pwa-512.png?v=1.5.2">
+<link rel="icon" href="assets/ui/pwa-512.png?v=1.5.2">
 <script>
 /* ── 고정 주소 자동 업데이트 (V1.4.0 → V1.4.1) ────────────────────
    1) 게임 시작 1.2초 뒤, 그리고 앱으로 돌아올 때(visibilitychange/pageshow)마다
@@ -23,7 +23,7 @@
       브라우저 HTTP 캐시까지 우회 → 곧바로 history.replaceState 로 주소를 깔끔히 되돌림).
    3) localStorage 세이브(mk_save_v2/v3)는 절대 건드리지 않는다.
    4) 같은 버전으로 두 번 새로고침하지 않도록 sessionStorage 가드.          */
-window.MK_BUILD = '1.5.1';
+window.MK_BUILD = '1.5.2';
 (function () {
   try {
     if (history.replaceState && /[?&]u=\d+/.test(location.search)) {
@@ -79,9 +79,9 @@ window.MK_BUILD = '1.5.1';
   }
 })();
 </script>
-<link rel="stylesheet" href="css/game.css?v=1.5.1">
-<link rel="stylesheet" href="css/v126.css?v=1.5.1">
-<link rel="stylesheet" href="css/v130.css?v=1.5.1">
+<link rel="stylesheet" href="css/game.css?v=1.5.2">
+<link rel="stylesheet" href="css/v126.css?v=1.5.2">
+<link rel="stylesheet" href="css/v130.css?v=1.5.2">
 </head>
 <body>
 <div id="rotHint"><i></i><span>가로로 돌려 주세요</span></div>
@@ -89,7 +89,7 @@ window.MK_BUILD = '1.5.1';
 
   <!-- ===================== TITLE ===================== -->
   <section id="titleScreen" class="screen on">
-    <div class="tt-art"><img src="assets/bg/title.webp?v=1.5.1" alt=""></div>
+    <div class="tt-art"><img src="assets/bg/title.webp?v=1.5.2" alt=""></div>
     <div class="tt-glow"></div>
     <div class="tt-shade"></div>
 
@@ -101,8 +101,8 @@ window.MK_BUILD = '1.5.1';
       <button class="tt-btn" data-act="data">네트워크</button>
     </div>
 
-    <div class="tt-logo"><img src="assets/ui/logo.png?v=1.5.1" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
-    <div class="tt-ver">V1.5.1</div>
+    <div class="tt-logo"><img src="assets/ui/logo.png?v=1.5.2" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
+    <div class="tt-ver">V1.5.2</div>
     <div class="tt-copy">Copyright @2011 Ensony. All Rights Reserved.</div>
     <div class="tt-meta" id="titleMeta"></div>
 
@@ -110,7 +110,7 @@ window.MK_BUILD = '1.5.1';
     <div class="tt-press" id="ttPress">
       <div class="press-bar" id="pressBar">게임하기</div>
       <div class="press-orb" id="pressOrb"><i class="sp" data-sp="magic0"></i></div>
-      <div class="press-logo"><img src="assets/ui/logo.png?v=1.5.1" alt=""></div>
+      <div class="press-logo"><img src="assets/ui/logo.png?v=1.5.2" alt=""></div>
       <div class="press-flash" id="pressFlash"></div>
     </div>
   </section>
@@ -296,8 +296,8 @@ window.MK_BUILD = '1.5.1';
     <div class="b-skillbar hide" id="battleSub"></div>
 
     <div class="b-entry hide" id="bEntry">
-      <img class="entry-logo el-a" src="assets/ui/logo.png?v=1.5.1" alt="BATTLE">
-      <img class="entry-logo el-b" src="assets/ui/logo.png?v=1.5.1" alt="MONSTER">
+      <img class="entry-logo el-a" src="assets/ui/logo.png?v=1.5.2" alt="BATTLE">
+      <img class="entry-logo el-b" src="assets/ui/logo.png?v=1.5.2" alt="MONSTER">
       <div class="entry-reboot">리부트</div>
       <div class="entry-load"><canvas id="entryHero" width="72" height="72"></canvas><span>LOADING ...</span></div>
     </div>
@@ -348,9 +348,9 @@ window.MK_BUILD = '1.5.1';
   <canvas id="touchFx" class="touch-fx"></canvas>
 </div>
 
-<script src="js/data.v110.js?v=1.5.1"></script>
-<script src="js/data.items.v120.js?v=1.5.1"></script>
-<script src="js/engine.v130.js?v=1.5.1"></script>
-<script src="js/ui.v130.js?v=1.5.1"></script>
+<script src="js/data.v110.js?v=1.5.2"></script>
+<script src="js/data.items.v120.js?v=1.5.2"></script>
+<script src="js/engine.v130.js?v=1.5.2"></script>
+<script src="js/ui.v130.js?v=1.5.2"></script>
 </body>
 </html>

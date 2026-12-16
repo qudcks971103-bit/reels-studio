@@ -248,7 +248,7 @@ const Stage = {
 const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null, obj: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.4.2';
+const ASSET_V = '1.5.2';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -958,6 +958,10 @@ function vwOf(m) {
    야외 화면은 plane1 이 절벽·물가 조각이라 디테일 아래에 깔아야 하고,
    신전·던전·마을은 plane1 이 건물·울타리라 위에 올려야 한다. */
 function isOutdoorMap(m) { return !!m && (m.t === 0 || m.t === 1 || m.t === 3 || m.t === 6); }
+/* V1.5.2 — 원작 `Map_Proc`(L154) 배경색: 맵 타입 2(신전) RGB(2303024)=0x232730,
+   4(던전) RGB(664624)=0x0A2430, 그 외(숲·사막·해변·실내) RGB(0)=검정.
+   맵이 화면보다 좁아 생기는 바깥 영역을 이 색으로 칠한다(이전에는 바탕 타일 평균색을 어둡게 칠했다). */
+function mapBgOf(m) { const t = m && m.t; return t === 2 ? '#232730' : t === 4 ? '#0a2430' : '#000000'; }
 
 /* ---------------------------------------------------------- V1.4.4 '걸어서 닿는 길' 네트워크
    사용자가 라덴던전 우측 위 바위 틈에서 나오지 못했다(IMG_9985). 원인은 두 가지다.
@@ -1194,22 +1198,14 @@ const Field = {
     const nLoc = lut ? lut.length : set.n;
     const at = (v) => (lut ? lut[v] : v);
     const VW = vwOf(a);
-    const NX = VW;                       // 그리는 가로 칸 수(오른쪽 잔여 5칸은 버린다)
+    /* V1.5.2 — 그리는 가로 칸 수는 VW(= w - MAP_XCROP) 그대로. */
+    const NX = VW;
     const W = NX * 16, H = a.h * 16;
-    /* V1.4.2 — 맵 가장자리 바깥 여백(EX/EY 칸)을 가장자리 타일로 이어 그린다.
-       필드 화면(가로 854/1.2 ≈ 711px)보다 좁은 맵(고헨숲1 = 640px)은 카메라를 끝까지 밀어도
-       맵 밖이 검게 남아, 그 경계에 걸친 나무가 검은 띠에 맞닿아 반쯤 잘린 것처럼 보였다.
-       바닥을 가장자리 타일로 확장하면 화면이 언제나 지형으로 채워지고, 카메라도 그만큼 더 움직여
-       가장자리 나무를 온전히 보여 줄 수 있다. */
-    const viewW = Math.round((Stage.W || 854) / (this.scale || 1.2));
-    const viewH = Math.round((Stage.H || 414) / (this.scale || 1.2));
-    /* V1.4.3 — 여백을 최소 3칸(48px) 항상 확보한다.
-       예전에는 맵이 화면보다 크면 여백이 0이 되어, 맵 위쪽 칸의 나무(80×75)·던전 입구(116×76)처럼
-       타일 위로 솟는 오브젝트가 캔버스 위끝에서 잘렸다(전 맵 517건). 오브젝트가 솟는 높이까지
-       계산해 여백을 잡으므로 어느 맵에서도 나무·입구가 잘리지 않는다. */
-    const pad = this.objPad(area, NX, a.h);
-    const EX = Math.min(14, Math.max(3, Math.ceil((viewW - W) / 32), Math.ceil(Math.max(pad.l, pad.r) / 16)));
-    const EY = Math.min(14, Math.max(3, Math.ceil((viewH - H) / 32), Math.ceil(Math.max(pad.t, pad.b) / 16)));
+    /* V1.5.2 — V1.4.2/V1.4.3 의 '가장자리 여백(EX/EY)에 맵 가장자리 타일 미러 복사 + 그라데이션'을 없앤다.
+       그 여백은 맵 밖이고, 원작도 맵 밖은 배경색(Map_Proc)으로 비워 둔다(맵이 화면보다 좁으면 Map_posCENTER 가운데 정렬).
+       여백에 전이 타일을 좌우 3칸씩 복사한 탓에 고헨숲2 왼쪽에 같은 열이 반복되는 빗살 줄무늬가 생겼다(실기기 제보).
+       바깥으로 솟는 나무·던전 입구는 베이크 캔버스에 구워지지 않고 매 프레임 오브젝트로 그려지므로 여백이 없어도 잘리지 않는다. */
+    const EX = 0, EY = 0;
     const CW = (NX + EX * 2) * 16, CH = (a.h + EY * 2) * 16;
     const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
     const ov = document.createElement('canvas'); ov.width = CW; ov.height = CH;
@@ -1246,33 +1242,10 @@ const Field = {
       sk.addColorStop(0, '#8ecbee'); sk.addColorStop(.55, '#5aa3d6'); sk.addColorStop(1, '#2f6f9e');
       c.fillStyle = sk; c.fillRect(0, 0, CW, CH);
     } else {
-      /* V1.4.3 — 여백은 바탕 타일 한 가지로 칠하지 않고 가장자리 타일을 그대로 이어 그린다.
-         (예전: 고헨숲3 여백이 모래색 띠, 라덴던전 여백이 청록 띠로 보였다) */
+      /* V1.5.2 — 맵 바깥과 같은 배경색(원작 Map_Proc)을 깐 뒤 바탕 타일을 채운다.
+         V1.4.3 의 '여백에 가장자리 타일 미러 복사 + 그라데이션'은 맵 밖을 지형으로 채우려던 것이라 없앴다. */
+      c.fillStyle = mapBgOf(a); c.fillRect(0, 0, CW, CH);
       for (let y = 0; y < a.h; y++) for (let x = 0; x < NX; x++) blit(c, base, x, y);
-      /* 좁은 실내(집·상점 안 11×10)는 방 밖이 어두운 것이 원작 화면과 같다.
-         바깥 지형을 이어 그리면 마루 널판이 계단처럼 반복돼 어색하다. */
-      const enclosed = NX <= 16 && a.h <= 16;
-      /* V1.4.3 — 여백은 ①바탕색을 어둡게 깐 바닥 위에 ②맵 가장자리 2칸만 지형을 이어 그리고
-         ③그라데이션으로 어둠에 잠기게 한다. 예전처럼 여백 전체를 같은 타일로 복사하면
-         모래길·널판이 계단처럼 줄줄이 반복돼 '늘어난 패턴'으로 보였다. */
-      c.save();
-      c.fillStyle = this.darkOf(this.tileAvg(a.g, at(base)), 0.38);
-      c.fillRect(0, 0, CW, CH);
-      c.restore();
-      const mir = (v, n) => (v < 0 ? 0 : v >= n ? n - 1 : v);
-      if (!enclosed) {
-        for (let y = -EY; y < a.h + EY; y++) {
-          for (let x = -EX; x < NX + EX; x++) {
-            if (x >= 0 && y >= 0 && x < NX && y < a.h) continue;
-            const ddx = x < 0 ? -x - 1 : x >= NX ? x - (NX - 1) : 0;
-            const ddy = y < 0 ? -y - 1 : y >= a.h ? y - (a.h - 1) : 0;
-            if (Math.max(ddx, ddy) > 2) continue;
-            const sx = mir(x, NX), sy = mir(y, a.h);
-            const v = floor.charCodeAt(sy * a.w + sx);
-            blit(c, isHole(v) ? base : v, x, y);
-          }
-        }
-      }
     }
     /* 2) 오브젝트(plane1) — 야외는 지형 디테일 아래, 실내·마을은 위 */
     const ob = atob(a.o || '');
@@ -1296,7 +1269,7 @@ const Field = {
       }
     };
     if (outdoor) drawObjs(c, null);
-    /* 3) 지형 디테일(plane0) — V1.4.3 부터는 맵 안쪽만. 여백은 위에서 가장자리 타일로 이어 그렸다. */
+    /* 3) 지형 디테일(plane0) — 맵 안쪽(VW×h)만. 맵 밖은 배경색이다. */
     for (let y = 0; y < a.h; y++) {
       for (let x = 0; x < NX; x++) {
         const v = floor.charCodeAt(y * a.w + x);
@@ -1305,33 +1278,6 @@ const Field = {
       }
     }
     if (!outdoor) drawObjs(c, null);
-    /* 3-2) V1.4.2 — 바깥으로 갈수록 살짝 어두워지는 그라데이션.
-       맵 가장자리 타일 복사와 바탕 타일 사이 색 차이·반복 무늬를 "깊은 숲"처럼 보이게 감춘다. */
-    if (EX > 0 || EY > 0) {
-      c.save();
-      /* V1.4.3 — 여백은 맵 가장자리 타일을 이어 그리되, 2칸만 지나면 빠르게 어두워져
-         '깊은 어둠'이 되게 한다(같은 무늬가 줄줄이 반복돼 보이던 문제). */
-      const DARK = 'rgba(3,9,7,.90)', MID = 'rgba(3,9,7,.34)', CLEAR = 'rgba(3,9,7,0)';
-      const grad = (x0, y0, x1, y1, span) => {
-        const g2 = c.createLinearGradient(x0, y0, x1, y1);
-        const k = Math.min(0.42, 32 / Math.max(1, span));      // 2칸(32px) 지점에서 이미 절반쯤 어둡다
-        g2.addColorStop(0, CLEAR); g2.addColorStop(k, MID); g2.addColorStop(1, DARK);
-        return g2;
-      };
-      /* 왼쪽·오른쪽 */
-      if (EX > 0) {
-        const w = EX * 16;
-        c.fillStyle = grad(w, 0, 0, 0, w); c.fillRect(0, 0, w, CH);
-        c.fillStyle = grad(CW - w, 0, CW, 0, w); c.fillRect(CW - w, 0, w, CH);
-      }
-      /* 위·아래 */
-      if (EY > 0) {
-        const h = EY * 16;
-        c.fillStyle = grad(0, h, 0, 0, h); c.fillRect(0, 0, CW, h);
-        c.fillStyle = grad(0, CH - h, 0, CH, h); c.fillRect(0, CH - h, CW, h);
-      }
-      c.restore();
-    }
     /* 4) 플레이어 위로 그리는 오브젝트(plane2 == 1) */
     drawObjs(oc, 1);
     /* 5) 통행 판정 — 바닥·오브젝트 타일 그림으로 물/절벽/암벽을 막는다 */    const walk = new Uint8Array(NX * a.h);
@@ -1392,10 +1338,11 @@ const Field = {
         walk[i2] = 1;
       }
     }
-    const out = { cv, ov, walk, vw: NX, ex: EX * 16, ey: EY * 16, bg: this.tileAvg(a.g, at(base)) };
+    const out = { cv, ov, walk, vw: NX, ex: EX * 16, ey: EY * 16, bg: mapBgOf(a) };
     return out;
   },
-  /* V1.4.3 — 맵 밖으로 삐져나오는 오브젝트(나무·던전 입구·바위)의 여백 필요량(px). */
+  /* V1.4.3 — 맵 밖으로 삐져나오는 오브젝트(나무·던전 입구·바위)의 여백 필요량(px).
+     V1.5.2 — 베이크 여백을 없앴으로 지금은 쓰지 않는다. 좌표만 피벗 기준(x*16+8)으로 맞춰 둔다. */
   objPad(area, NX, h) {
     this._pad = this._pad || {};
     const k = String(area);
@@ -1408,11 +1355,12 @@ const Field = {
       for (const o of list) {
         const r = this.objRect(o.fr, fd.t);
         if (!r) continue;
-        const left = o.x * 16 + 8 - r[2] / 2, top = o.y * 16 + 16 - r[3];
+        const pv = this.objPiv(o.fr, fd.t, r);
+        const left = o.x * 16 + 8 - pv[0], top = o.y * 16 + 8 - pv[1];
         if (left < 0 && -left > out.l) out.l = -left;
         if (left + r[2] > NX * 16 && left + r[2] - NX * 16 > out.r) out.r = left + r[2] - NX * 16;
         if (top < 0 && -top > out.t) out.t = -top;
-        if (o.y * 16 + 16 > h * 16 && o.y * 16 + 16 - h * 16 > out.b) out.b = o.y * 16 + 16 - h * 16;
+        if (top + r[3] > h * 16 && top + r[3] - h * 16 > out.b) out.b = top + r[3] - h * 16;
       }
     }
     this._pad[k] = out;
@@ -1446,16 +1394,18 @@ const Field = {
     this._avg[k] = col;
     return col;
   },
-  /* 카메라가 움직일 수 있는 범위 — 맵 + 가장자리 여백까지 (여백까지 쓰면 검은 띠가 화면에 들어오지 않는다) */
+  /* V1.5.2 — 카메라는 맵 안만 움직인다(원작 `Map_posCENTER` L 규칙).
+     맵이 화면보다 좁으면 가운데 고정(맵 밖은 배경색), 넓으면 [0, 맵크기-화면] 클램프.
+     V1.4.2~1.5.1 은 여백(EX/EY)까지 드나들 수 있게 해 맵 밖으로 나간 빗살 줄무늬가 화면에 들어왔다. */
   camLimits(area) {
     const m = MK.maps[area];
     if (!m) return { x0: 0, x1: 0, y0: 0, y1: 0 };
-    const bk = this.baked(area);
-    const ex = bk ? bk.ex : 0, ey = bk ? bk.ey : 0;
     const mw = vwOf(m) * 16, mh = m.h * 16;
     const vw = this.W / this.scale, vh = this.H / this.scale;
-    const x0 = -ex, y0 = -ey;
-    return { x0, y0, x1: Math.max(x0, mw + ex - vw), y1: Math.max(y0, mh + ey - vh) };
+    const cx = (mw - vw) / 2, cy = (mh - vh) / 2;
+    return mw <= vw
+      ? { x0: cx, x1: cx, y0: cy, y1: cy }
+      : { x0: 0, x1: mw - vw, y0: 0, y1: Math.max(0, mh - vh) };
   },
   colBits(a) {
     if (this._cbFor !== a) { this._cb = atob(a.col || ''); this._cbFor = a; }
@@ -1686,6 +1636,16 @@ const Field = {
     const r = arr && arr[fr >= 100 ? fr - 100 : fr];
     return (r && r.length === 4) ? r : null;
   },
+  /* V1.5.2 — 프레임 피벗 [px,py]. 아틀라스를 타일 앵커(ax,ay) 기준으로 다시 합성하면서
+     프레임마다 '오브젝트 기준점'이 rect 안 다른 자리에 놓이게 됐다(예: 큰 나무 piv=[32,75]).
+     원작 `Object_objPOS(obj, x*16+8, y*16+8, -8)` 처럼 피벗을 타일 중심에 두고 그린다. */
+  objPiv(fr, t, r) {
+    const key = this.objSheetKey(fr, t);
+    const arr = key && MKF.piv && MKF.piv[key];
+    const p = arr && arr[String(fr >= 100 ? fr - 100 : fr)];
+    if (p && p.length === 2) return p;
+    return r ? [r[2] / 2, r[3]] : [0, 0];
+  },
 
   /* 이 지역에서 그려야 할 오브젝트(상자 176/177 은 상태를 따로 그리므로 뺀다) */
   areaObjs(area) {
@@ -1698,18 +1658,21 @@ const Field = {
     if (fd && m) {
       const VW = vwOf(m);
       for (const o of fd.objs) {
-        if (o.x < 0 || o.y < 0 || o.x >= VW || o.y >= m.h) continue;
+        /* V1.5.2 — 맵 왼쪽 밖(음수 열)의 경계 나무·오브젝트를 되살린다. .mif x 0~4 = 평면 열 -5~-1.
+           전 맵 1,268개(오브젝트 7,816개의 16.2%)가 여기 있었고, 원작은 경계 검사 없이 전부 그린다. */
+        if (o.y < 0 || o.y >= m.h || o.x >= VW || o.x < -MAP_XCROP) continue;
         if (o.fr === 176 || o.fr === 177) continue;       /* 상자는 boxes/세이브 상태로 그린다 */
         const r = this.objRect(o.fr, fd.t);
         if (!r) continue;
-        list.push({ x: o.x, y: o.y, fr: o.fr, r });
+        list.push({ x: o.x, y: o.y, fr: o.fr, r, pv: this.objPiv(o.fr, fd.t, r) });
       }
       /* 상자 — 닫힘(176) / 열림(177) */
       for (const b of fd.boxes) {
         const open = !!(S.boxes && S.boxes[k]);
-        const r = this.objRect(open ? 177 : 176, fd.t);
+        const fr = open ? 177 : 176;
+        const r = this.objRect(fr, fd.t);
         if (!r) continue;
-        list.push({ x: b.x, y: b.y, fr: open ? 177 : 176, r, box: true });
+        list.push({ x: b.x, y: b.y, fr, r, box: true, pv: this.objPiv(fr, fd.t, r) });
       }
     }
     this._ao[k] = list;
@@ -2243,7 +2206,7 @@ const Field = {
     this.camY += (clamp(ty, CL.y0, CL.y1) - this.camY) * camK;
     const ox = Math.round(-this.camX), oy = Math.round(-this.camY);
     const bk0 = this.baked(S.area);
-    c.fillStyle = (bk0 && bk0.bg) || '#050a12'; c.fillRect(0, 0, this.W, this.H);
+    c.fillStyle = (bk0 && bk0.bg) || mapBgOf(m); c.fillRect(0, 0, this.W, this.H);
     c.save();
     try {
     c.scale(S2, S2);
@@ -2287,8 +2250,9 @@ const Field = {
     /* .mif 오브젝트(나무·바위·결정·상자) — 바닥 y 로 액터와 함께 정렬한다 */
     if (IMG.obj) {
       for (const o of this.areaObjs(S.area)) {
-        const r = o.r, ax = o.x * 16 + 8, ay = o.y * 16 + 16;
-        if (!inView(ax - r[2] / 2, ay - r[3], r[2], r[3])) continue;
+        const r = o.r, pv = o.pv || [r[2] / 2, r[3]];
+        const ax = o.x * 16 + 8, ay = o.y * 16 + 8;   /* V1.5.2 — 원작 피벗 = 타일 중심(예전 y*16+16) */
+        if (!inView(ax - pv[0], ay - pv[1], r[2], r[3])) continue;
         actors.push({ y: ay, obj: o, ax, ay });
       }
     }
@@ -2333,8 +2297,8 @@ const Field = {
       } else if (a.obj) {
         /* V1.4.0 — 나무·오브젝트 뒤로 주인공이 지나가면 그 오브젝트를 반투명(40%)으로 낮춰
            캐릭터 위치가 보이게 한다(원작 Object_procDRAW 의 알파 40~60% 단계, 사용자 요청 0.35~0.45). */
-        const r = a.obj.r;
-        const left = a.ax + ox - r[2] / 2, top = a.ay + oy - r[3];
+        const r = a.obj.r, pv = a.obj.pv || [r[2] / 2, r[3]];
+        const left = a.ax + ox - pv[0], top = a.ay + oy - pv[1];
         const hit = a.y > heroPY - 3 &&
           left < heroBox.x + heroBox.w && left + r[2] > heroBox.x &&
           top < heroBox.y + heroBox.h && top + r[3] > heroBox.y;
@@ -3100,8 +3064,6 @@ const Battle = {
       document.querySelectorAll('.mon.enemy').forEach((n, i) => {
         n.classList.add('enter');
         setTimeout(() => n.classList.remove('enter'), 520 + i * 90);
-        const m = this.enemy[i];
-        if (m) setTimeout(() => FX.play('.mon.enemy[data-i="' + i + '"]', 'burst', { size: 120 }), 40 + i * 90);
       });
       this.log(opts.boss ? (opts.bossName || '수호자') + '가 길을 막아섰다!' : josa(monOf(this.enemy[0].no).name, '이') + ' 나타났다!');
       this.beginRound();
@@ -3921,7 +3883,7 @@ const Battle = {
       /* V1.4.7 — 피격 리액션 = 원작 `Battle_Monster_procCurr` 상태 12: 공격자 반대쪽으로 8→6→4→2→0px
          (5프레임×50ms=250ms) 밀렸다 돌아온다. 흰 플래시·좌우 지터는 원작에 없다. */
       if (node) { node.classList.add('knockR'); setTimeout(() => node.classList.remove('knockR'), 260); }
-      FX.play('.mon.ally[data-i="' + ai + '"]', this.elemFx(tgtMon.element), { size: 130 });
+      FX.play('.mon.ally[data-i="' + ai + '"]', 'hit', { size: 130 });   /* V1.5.2 — 적 일반 공격도 아군과 같은 물리 기본 이펙트(슬롯 0) */
       /* V1.5.1 — 적의 칼 공격은 원작 물리식(Param_dmg1BASIC). 속성 상성 배율은 물리에 없다 */
       const atkPct = 100 + psum(src.no, ['atkM', 'atkH']);
       const defPct = 100 + psum(a.no, ['defM', 'defH', 'defS', 'defLow']);
@@ -4029,8 +3991,12 @@ const Battle = {
     }, 250);
   },
 
+  /* V1.5.2 — 3회차 미확정 슬롯 매핑에서 바람만 `b_effect` 슬롯 23('burst')에 임의 배정돼 있었다.
+     슬롯 23 은 빨간 공 → 대각선 칼자국 → 붉은 원호의 '베기' 계열이라 스킬 이팩트로 쓰면
+     전투 중 칼을 베는 것처럼 보인다(실기기 제보). 132종 procCurr 해독 전까지 슬롯 23 은 쓰지 않고,
+     바람은 확정된 기본 타격 이펙트(슬롯 0)로 돌린다. */
   elemFx(el) {
-    return ({ fire: 'fire', water: 'water', wood: 'poison', wind: 'burst', light: 'spark', dark: 'dark' })[el] || 'hit';
+    return ({ fire: 'fire', water: 'water', wood: 'poison', wind: 'hit', light: 'spark', dark: 'dark' })[el] || 'hit';
   },
 
   catchChance(tgt, bonus, bellEl) {
