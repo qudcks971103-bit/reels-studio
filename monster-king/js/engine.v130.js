@@ -462,10 +462,11 @@ function josa(name, kind) {
 
 /* ---------------------------------------------------------- state */
 function newState() {
-  return {
+  const st = {
     v: 2, name: '루엔', lv: 1, exp: 0, gold: 300, q: {}, qp: {}, track: null,
     area: 0, x: 0, y: 0, dir: 'down',
-    party: [{ no: 1, lv: 5, hp: 38, exp: 0, nick: '루엔', plus: 0, sp: 5 }],
+    /* V1.5.4 — 시작 몬스터 HP 는 `Ball_stdHPS` 최대HP 로 채운다(아래에서 계산) */
+    party: [{ no: 1, lv: 5, hp: 0, exp: 0, nick: '루엔', plus: 0, sp: 5, ab: 1 }],
     box: [],
     dex: {}, items: { normal: 8, super: 2, hyper: 0, c0: 3, c1: 1, ball_fire: 1, m0: 1, m1: 1 },
     boost: {}, ver: 3,
@@ -475,8 +476,11 @@ function newState() {
        쓰임 ① IsCapture: 대상 속성과 같으면 포획 확률 +2 ② Param_expINIT(0x36208): 그 번호 파티 슬롯의
        레벨업 필요EXP 를 ×120 (다른 슬롯 ×130) — ②는 ⑩ 경험치 단계에서 붙인다. */
     luck: rnd(6),
+    /* V1.5.4 — HP 스케일 플래그. 1이면 HP 가 원작(Ball_stdHPS) 스케일이라 migrateSave 가 환산하지 않는다 */
+    hps: 1,
     time: Date.now(),
   };
+  return st;
 }
 let S = newState();
 let dirty = false;
@@ -493,6 +497,7 @@ function save() {
 const SAVE_BACKUP = SAVE_KEY + '_backup';
 function migrateSave(d) {
   const base = newState();
+  const hadHps = (+d.hps) === 1;                   /* V1.5.4 — 원본에 플래그가 있어야만 '이미 원작 스케일' */
   const out = Object.assign({}, base, d);          /* d 의 값이 우선, 없는 키만 기본값 */
   const merge = (a, b) => Object.assign({}, a || {}, b || {});
   out.items = merge(base.items, d.items);
@@ -520,7 +525,7 @@ function migrateSave(d) {
   if (out.items.potion != null) { out.items.c0 = (out.items.c0 || 0) + (out.items.potion || 0); delete out.items.potion; }
   /* 개별 몬스터에 새로 생긴 필드만 보충 */
   out.party.concat(out.box).forEach((m) => {
-    if (m.sp == null) m.sp = SP_MAX;
+    if (m.sp == null) m.sp = maxSp(m);
     if (!m.st || typeof m.st !== 'object') m.st = {};
     if (m.plus == null) m.plus = 0;
     if (m.exp == null) m.exp = 0;
@@ -529,6 +534,21 @@ function migrateSave(d) {
        (원작에 지능 0 인 개체는 표시상 나오지 않는다 — 영상 속 모든 개체가 능력 단어를 달고 있다). */
     if (m.ab == null) m.ab = 1 + Math.floor(Math.random() * 6);
   });
+  /* V1.5.4 — 최대HP 를 원작 `Ball_stdHPS` 스케일로 옮겼다. 옛 저장값의 HP 는 옛 스케일이므로
+     지금 HP 비율(현재HP/옛최대HP)을 그대로 유지한 채 새 스케일로 1회 환산한다.
+     (세이브 키·구조는 그대로: mk_save_v2/v3 · v 3 유지, hps 플래그만 추가) */
+  if (!hadHps) {
+    out.party.concat(out.box).forEach((m) => {
+      const nm = maxHp(m);
+      if (typeof m.hp === 'number' && m.hp > 0) {
+        const om = maxHpLegacy(m);
+        m.hp = clamp(Math.round((m.hp / om) * nm), 1, nm);
+      } else {
+        m.hp = nm;
+      }
+    });
+    out.hps = 1;
+  }
   out.v = 3;
   return out;
 }
@@ -608,11 +628,15 @@ function grantJewelGift() {
   return true;
 }
 
-/* ---------------------------------------------------------- monster stats */
-function statOf(mon, key, lv, plus) {
-  const base = mon[key] || 10;
-  const p = 1 + 0.045 * (plus || 0);          // 강화(强化) 단계당 +4.5%
-  return Math.round(base * (1 + 0.105 * (lv - 1)) * p);
+/* ---------------------------------------------------------- monster stats
+   V1.5.4 (⑨ 스탯·성장) — 표시 스탯도 원작 `Ball_stdBasic`(0x2985c) 6스탯 산식 그대로.
+   이전 `statOf()` 는 종족 공통치 × 10.5%/Lv 였고 MATK/MDEF 가 없었다. */
+function statOf(mon, key, lv, plus, ab) {
+  const o = oStat(mon, lv || 1, plus || 0, ab);
+  if (key === 'hp') return o.hp;
+  if (key === 'defense' || key === 'def') return o.def;
+  const v = o[key];
+  return v == null ? o.atk : v;
 }
 /* ---- 원작 item_skill.dat 패시브 스킬 ---- */
 const SKD = MKD.skmap || {};
@@ -623,16 +647,33 @@ function psum(no, effs) {
   return v;
 }
 function statPlus(m) { return m.plus || 0; }
-/* HP 곡선 — V1.1.1 원작 감각 보정.
-   원작 배틀 영상의 실제 수치(Lv.26 야생 124~466, 아군 774~935)처럼 '두세 대면 끝나는'
-   템포에 맞춰 기존 값(립플라워 Lv4 = 94)을 0.62배로 낮췄다(성장률은 다른 능력치와 같은 10.5%/Lv).
-   → 초반 야생 39~55, 아군 Lv5 45 안팎. 같은 레벨끼리 일반공격 2~3방, 스킬 1~2방. */
-const HP_SCALE = 0.62, HP_GROW = 0.105;
-const SP_MAX = 5;
+/* ------------------------------------------------ ⑨ 원작 최대HP·최대SP (V1.5.4)
+   · 최대HP = `Ball_stdHPS` 0x4282e4 asm 그대로:
+       B = HP성장(+0x40) + 30 + na4×(HP성장/20)
+       최대HP(+0x48) = B + (HP%×B + 99)/100        ← HP%는 +0x50 (장비 detail[8]·패시브 합산)
+     `hpUnitOf()` 의 환산 계수가 1이 되어(⑦ 열린 항목 1번) 화면 피해 숫자가 원작 단위(148·177…)가 된다.
+   · 최대SP = `Ball_stdSPS` 0x428234 asm 그대로: +0x54 + 5 (특수변형 +0x2a==3 이면 +0x54 + 10).
+     +0x54 는 장비·패시브의 SP% 합산 → 지금은 0 이므로 5. 영상 R5 전투에서 아군 카드가 10/10 인 것은
+     그 개체들이 특수변형(+0x2a==3)이기 때문이고, R3 파티창·P 45s 전투는 5/5 다.
+   · HP% (+0x50)는 장비(⑬ 단계)와 패시브가 채우는 값이라 지금은 0 → 최대HP = B.
+     옛 세이브(V1.5.3 이하)는 HP 가 옛 스케일이므로 `migrateSave()` 에서 같은 비율로 옮긴다. */
+const SP_MAX = 5;                     /* +0x54(0) + 5 */
+const SP_MAX_SV = 10;                 /* 특수변형 +0x54(0) + 10 */
+function hpPctOf(m) { return (m && m.hpPct) | 0; }     /* +0x50 — 장비·패시브(⑬) */
+function spPctOf(m) { return (m && m.spPct) | 0; }     /* +0x54 */
 function maxHp(m) {
+  const B = oStat(monOf(m.no), m.lv || 1, m.plus || 0, m.ab).hp;
+  return Math.max(1, B + Math.trunc((hpPctOf(m) * B + 99) / 100));
+}
+function maxSp(m) {
+  const base = (m && m.sv) ? SP_MAX_SV : SP_MAX;
+  return base + spPctOf(m);
+}
+/* V1.5.3 이하 세이브의 최대HP(옛 스케일) — 로드 시 같은 HP 비율로 환산하기 위한 것뿐이다 */
+function maxHpLegacy(m) {
   const mon = monOf(m.no);
   const p = 1 + 0.045 * (m.plus || 0);
-  return Math.max(8, Math.round(mon.hp * (1 + HP_GROW * ((m.lv || 1) - 1)) * p * HP_SCALE) + 4);
+  return Math.max(8, Math.round(mon.hp * (1 + 0.105 * ((m.lv || 1) - 1)) * p * 0.62) + 4);
 }
 function expNeed(lv) { return Math.round(24 * Math.pow(lv, 1.42)); }
 function expToNext(m) { return expNeed(m.lv) - (m.exp || 0); }
@@ -2564,10 +2605,11 @@ const UI = {
       if (lead.hp > mx) lead.hp = mx;
       $('#hudHp').style.width = Math.round(lead.hp / mx * 100) + '%';
       $('#hudHpTxt').textContent = lead.hp + '/' + mx;
-      const sp = lead.sp == null ? SP_MAX : lead.sp;
-      $('#hudSpTxt').textContent = sp + '/' + SP_MAX;
+      const spmax = maxSp(lead);
+      const sp = lead.sp == null ? spmax : lead.sp;
+      $('#hudSpTxt').textContent = sp + '/' + spmax;
       const spb = document.querySelector('.f-bar.sp i');
-      if (spb) spb.style.width = Math.round(sp / SP_MAX * 100) + '%';
+      if (spb) spb.style.width = Math.round(sp / spmax * 100) + '%';
       const need = expNeed(lead.lv);
       $('#hudExpTxt').textContent = 'EXP ' + (lead.exp || 0) + ' / ' + need;
     } else {
@@ -3066,7 +3108,7 @@ const Battle = {
     this.ally = S.party.slice(0, 3).map((m) => Object.assign({}, m, { max: maxHp(m) }));
     this.lead = 0; this.sel = 0; this.anim = { enemy: {}, ally: {} };
     this.round = 0; this.order = []; this.ti = -1; this.guards = {};
-    this.ally.forEach((m) => { if (m.sp == null) m.sp = SP_MAX; m.st = {}; if (!m.max) m.max = maxHp(m); });
+    this.ally.forEach((m) => { if (m.sp == null) m.sp = maxSp(m); m.st = {}; if (!m.max) m.max = maxHp(m); });
     this.boss = opts.boss || null;
     this.guardian = opts.guardian || null;
     this.island = opts.island || null;
@@ -3298,7 +3340,7 @@ const Battle = {
         const card = el('<div class="pc" data-i="' + i + '"><div class="face"><canvas width="76" height="76"></canvas></div>' +
           '<i class="attr"></i><div class="stbadges"></div><div class="lines">' +
           '<div class="gl"><b>HP</b><em class="hpv"></em></div><div class="gb"><i class="hpb"></i></div>' +
-          '<div class="gl spb"><b>SP</b><em>' + ((m.sp == null ? SP_MAX : m.sp) + '/' + SP_MAX) + '</em></div><div class="gb spb"><i style="width:' + Math.round(((m.sp == null ? SP_MAX : m.sp) / SP_MAX) * 100) + '%"></i></div></div>' +
+          '<div class="gl spb"><b>SP</b><em>' + ((m.sp == null ? maxSp(m) : m.sp) + '/' + maxSp(m)) + '</em></div><div class="gb spb"><i style="width:' + Math.round(((m.sp == null ? maxSp(m) : m.sp) / maxSp(m)) * 100) + '%"></i></div></div>' +
           '<div class="exp"><i></i></div></div>');
         card.onclick = () => { if (this.on && !this.busy && i !== this.lead) this.switchTo(i); };
         pb.appendChild(card);
@@ -3345,12 +3387,12 @@ const Battle = {
       const p = g.children[i];
       if (!p) return;
       const mx = maxHp(m);
-      const spv = m.sp == null ? SP_MAX : m.sp;
+      const spv = m.sp == null ? maxSp(m) : m.sp;
       p.classList.toggle('dead', m.hp <= 0);
       const hv = p.querySelector('.hpv'); if (hv) hv.textContent = Math.max(0, m.hp);
       const hb = p.querySelector('.hpb'); if (hb) hb.style.width = Math.max(0, Math.round(m.hp / mx * 100)) + '%';
-      const spe = p.querySelector('.gl.spb em'); if (spe) spe.textContent = spv + '/' + SP_MAX;
-      const spb2 = p.querySelector('.gb.spb i'); if (spb2) spb2.style.width = Math.round(spv / SP_MAX * 100) + '%';
+      const spe = p.querySelector('.gl.spb em'); if (spe) spe.textContent = spv + '/' + maxSp(m);
+      const spb2 = p.querySelector('.gb.spb i'); if (spb2) spb2.style.width = Math.round(spv / maxSp(m) * 100) + '%';
       const sb = p.querySelector('.stbadges');
       if (sb) sb.innerHTML = Object.keys(STATUS).filter((k) => m.st && m.st[k] > 0).map((k) => '<i>' + STATUS[k].kr + '</i>').join('');
     });
@@ -3371,10 +3413,10 @@ const Battle = {
       const sb = card.querySelector('.stbadges');
       if (sb) sb.innerHTML = Object.keys(STATUS).filter((k) => m.st && m.st[k] > 0).map((k) => '<i>' + STATUS[k].kr + '</i>').join('');
       const spe = card.querySelector('.gl.spb em');
-      const spv = m.sp == null ? SP_MAX : m.sp;
-      if (spe) spe.textContent = spv + '/' + SP_MAX;
+      const spv = m.sp == null ? maxSp(m) : m.sp;
+      if (spe) spe.textContent = spv + '/' + maxSp(m);
       const spbar = card.querySelector('.gb.spb i');
-      if (spbar) spbar.style.width = Math.round(spv / SP_MAX * 100) + '%';
+      if (spbar) spbar.style.width = Math.round(spv / maxSp(m) * 100) + '%';
       const node = document.querySelector('.mon.ally[data-i="' + i + '"]');
       if (node) node.classList.toggle('dead', m.hp <= 0);
     });
@@ -3541,7 +3583,8 @@ const Battle = {
      아이콘 = APK `b_icon.fbm` 15×15 원본(assets/ui/bt_sheet.png), 창 = 원작 남색 창 + 흰 테두리. */
   WD: 132, BTN: 44,
 
-  spdOf(m) { return statOf(monOf(m.no), 'spd', m.lv, m.plus); },
+  /* ⑨ 원작 SPD `Ball_stdSPEED` 0x4281dc — 행동 순서는 +0x44(SPD) 내림차순(Battle_Basic_mRun) */
+  spdOf(m) { return oStat(monOf(m.no), m.lv || 1, m.plus || 0, m.ab).spd; },
 
   turnFlag(on, name) {
     const t = $('#turnFlag');
@@ -3655,10 +3698,10 @@ const Battle = {
     const desc = parts[1] || '강한 일격을 날린다';
     const box = this.win('SKILL', nm);
     this.desc(box, '◆', desc);
-    this.desc(box, '◇', 'SP ' + (a.sp === undefined ? SP_MAX : a.sp) + ' / ' + SP_MAX + ' · 상성 적용 · 1 소모', 'sp2');
+    this.desc(box, '◇', 'SP ' + (a.sp === undefined ? maxSp(a) : a.sp) + ' / ' + maxSp(a) + ' · 상성 적용 · 1 소모', 'sp2');
     const use = this.row(box, '사용하기', 'OK');
     use.onclick = () => {
-      if ((a.sp === undefined ? SP_MAX : a.sp) <= 0) { UI.topToast('SP가 부족합니다'); return; }
+      if ((a.sp === undefined ? maxSp(a) : a.sp) <= 0) { UI.topToast('SP가 부족합니다'); return; }
       box.classList.add('hide'); this.attack(1.55, true);
     };
     const back = this.row(box, '돌아가기', 'CLR');
@@ -3711,7 +3754,7 @@ const Battle = {
     } else {
       targets.forEach((m) => {
         const i = this.ally.indexOf(m);
-        const row = this.row(box, monOf(m.no).name + '  HP ' + Math.max(0, m.hp) + '/' + m.max + ' · SP ' + (m.sp == null ? SP_MAX : m.sp) + '/' + SP_MAX, itemEffectText(it));
+        const row = this.row(box, monOf(m.no).name + '  HP ' + Math.max(0, m.hp) + '/' + m.max + ' · SP ' + (m.sp == null ? maxSp(m) : m.sp) + '/' + maxSp(m), itemEffectText(it));
         row.onclick = () => { box.classList.add('hide'); this.applyBattleItem(k, i); };
       });
     }
@@ -3738,7 +3781,7 @@ const Battle = {
     const mon = monOf(tgt.no), mx = maxHp(tgt);
     const box = this.win('MON INFO', 'Lv.' + tgt.lv + ' ' + mon.name);
     this.desc(box, '◆', mon.gradeKr + ' · ' + EL_KR[mon.element] + ' 속성');
-    this.desc(box, '◇', 'HP ' + Math.max(0, tgt.hp) + ' / ' + mx + ' · 공격 ' + statOf(mon, 'atk', tgt.lv) + ' · 방어 ' + statOf(mon, 'defense', tgt.lv) + ' · 속도 ' + statOf(mon, 'spd', tgt.lv), 'sp2');
+    this.desc(box, '◇', 'HP ' + Math.max(0, tgt.hp) + ' / ' + mx + ' · 공격 ' + statOf(mon, 'atk', tgt.lv, tgt.plus, tgt.ab) + ' · 방어 ' + statOf(mon, 'defense', tgt.lv, tgt.plus, tgt.ab) + ' · 속도 ' + statOf(mon, 'spd', tgt.lv, tgt.plus, tgt.ab), 'sp2');
     this.desc(box, '✦', (mon.skill || '').split('/')[0] || '없음', 'sk');
     box.appendChild(el('<div class="wshint">CLR 닫기</div>'));
   },
@@ -3976,7 +4019,7 @@ const Battle = {
       /* 크리 — 원작 Param_atk1/2CRITICAL 확률표 + 50% 증폭 */
       const crit = isSkill && Math.random() * 100 < cd.crit;
       if (crit) dmg += idiv(dmg * 50, 100);
-      if (isSkill) { a.sp = Math.max(0, (a.sp === undefined ? SP_MAX : a.sp) - 1); }
+      if (isSkill) { a.sp = Math.max(0, (a.sp === undefined ? maxSp(a) : a.sp) - 1); }
       const pNull = psum(tgt.no, ['nullM', 'nullH']);
       if (pNull && Math.random() < pNull / 300) {
         FX.play('.mon.enemy[data-i="' + ti + '"]', 'mute', { size: 120 });
@@ -4185,8 +4228,10 @@ const Battle = {
       FX.playAt(fxX, fxY, 'capok', fsz);          // b_effect 슬롯37 (31프레임)
       await wait(21 * 50);                        // 프레임21(1.05s) = 큰 섬광
       Audio2.sfx('catch');                        // 117 = 17_effe3.ogg (새 catch.mp3)
-      const caught = { no: tgt.no, lv: tgt.lv, hp: Math.max(1, tgt.hp), exp: 0, plus: 0, nick: nickname(tgt.no), sp: SP_MAX, st: {}, ab: tgt.ab != null ? tgt.ab : 1 + rnd(6) };
-      caught.hp = Math.min(maxHp(caught), caught.hp);
+      /* ⑨ 원작 `Ball_stdInit(ball, -1, 100, 100, 100, 100)` → 잡힌 개체는 HP·SP 가 100% 회복된 상태로 들어온다 */
+      const caught = { no: tgt.no, lv: tgt.lv, hp: 0, exp: 0, plus: 0, nick: nickname(tgt.no), sp: null, st: {}, ab: tgt.ab != null ? tgt.ab : 1 + rnd(6), sv: tgt.sv ? 1 : 0 };
+      caught.hp = maxHp(caught);
+      caught.sp = maxSp(caught);
       tgt.hp = 0; tgt.caught = 1;
       if (node) { node.style.visibility = 'hidden'; node.classList.remove('sel'); }
       addToBox(caught, true);                     // 보관함 등록 (파티는 절대 건드리지 않는다) — 원작처럼 별도 토스트 없음
@@ -4307,7 +4352,7 @@ const Battle = {
         if (real) {
           real.exp = (real.exp || 0) + gain;
           let up = false;
-          while (real.exp >= expNeed(real.lv) && real.lv < 99) { real.exp -= expNeed(real.lv); real.lv++; up = true; real.sp = SP_MAX; }
+          while (real.exp >= expNeed(real.lv) && real.lv < 99) { real.exp -= expNeed(real.lv); real.lv++; up = true; real.sp = maxSp(real); }
           if (a.hp > 0) real.hp = Math.max(1, Math.min(maxHp(real), a.hp));
           if (up) Audio2.sfx('levelup');   /* 원작 Battle_Win_mRun → EFC_mdaPlayEFFECT(128) */
           rows.push({ no: real.no, name: monOf(real.no).name, gain, lv: real.lv, pct: Math.min(99, Math.round((real.exp || 0) / expNeed(real.lv) * 100)), up });
@@ -4341,7 +4386,7 @@ const Battle = {
       /* 아군 HP/SP/상태이상을 실제 파티 데이터에 반영 */
       this.ally.forEach((a, ai) => {
         const real = S.party[ai] && S.party[ai].no === a.no ? S.party[ai] : S.party.find((p) => p.no === a.no);
-        if (real) { real.hp = Math.max(0, Math.min(maxHp(real), a.hp)); real.sp = a.sp == null ? SP_MAX : a.sp; real.st = {}; }
+        if (real) { real.hp = Math.max(0, Math.min(maxHp(real), a.hp)); real.sp = a.sp == null ? maxSp(real) : a.sp; real.st = {}; }
       });
       /* 승리 포즈 — 남아 있는 아군이 한 번 크게 튄다 */
       document.querySelectorAll('.mon.ally').forEach((n, i) => {
@@ -4366,7 +4411,7 @@ const Battle = {
       S.gold = Math.max(0, S.gold - 20);
       this.ally.forEach((a, ai) => {
         const real = S.party[ai] && S.party[ai].no === a.no ? S.party[ai] : S.party.find((p) => p.no === a.no);
-        if (real) { real.hp = Math.max(1, Math.round(a.max * 0.4)); real.sp = a.sp == null ? SP_MAX : a.sp; real.st = {}; }
+        if (real) { real.hp = Math.max(1, Math.round(a.max * 0.4)); real.sp = a.sp == null ? maxSp(real) : a.sp; real.st = {}; }
       });
       Dlg.open([{ who: '', text: '눈앞이 깜깜해졌다... 정신을 차려보니 마을 앞이다.' }], () => {
         switchScreen('field'); Field.enter(MK.chapters.find((c) => c.id === S.ch).start, null, null);
@@ -4432,7 +4477,8 @@ function fieldActive() {
 function levelUpParty() {
   /* 원작은 파티원마다 개별 레벨·경험치를 가진다 — 일괄 동기화하지 않는다 */
   const lead = S.party[0];
-  if (lead) lead.hp = Math.min(maxHp(lead), lead.hp + 6);
+  /* V1.5.4 — HP 스케일이 5배로 커져 고정 +6 은 의미가 없어졌다. 이전 비율(6/46 ≈ 13%)을 유지한다 */
+  if (lead) lead.hp = Math.min(maxHp(lead), lead.hp + Math.max(1, Math.round(maxHp(lead) * 0.13)));
 }
 function markDex(no, caught) {
   const d = (S.dex[no] && typeof S.dex[no] === 'object') ? S.dex[no] : {};
@@ -5120,15 +5166,15 @@ function applyItemToMon(it, k, m, battle) {
       break;
     case 'sp':
       if (m.hp <= 0) return false;
-      { const before = m.sp == null ? SP_MAX : m.sp; m.sp = Math.min(SP_MAX, before + (it.eff >= 5 ? SP_MAX : it.eff)); pop('+' + (m.sp - before), 'heal'); if (m.sp === before) return false; }
+      { const spm = maxSp(m); const before = m.sp == null ? spm : m.sp; m.sp = Math.min(spm, before + (it.eff >= 5 ? spm : it.eff)); pop('+' + (m.sp - before), 'heal'); if (m.sp === before) return false; }
       break;
     case 'full':
       if (m.hp <= 0) return false;
-      m.hp = mx; m.sp = SP_MAX; pop('+' + mx, 'heal');
+      m.hp = mx; m.sp = maxSp(m); pop('+' + mx, 'heal');
       break;
     case 'fullcure':
       if (m.hp <= 0) return false;
-      m.hp = mx; m.sp = SP_MAX; m.st = {}; pop('+' + mx, 'heal');
+      m.hp = mx; m.sp = maxSp(m); m.st = {}; pop('+' + mx, 'heal');
       break;
     case 'cure':
       if (m.hp <= 0) return false;
@@ -5738,8 +5784,11 @@ const Panels = {
         '<div class="t2">HP ' + lead.hp + '/' + maxHp(lead) + ' · ' + EL_KR[mon.element] + ' · ' + mon.gradeKr + '</div>' +
         '<div class="t2">' + (mon.skill || '') + '</div></div>'));
       body.appendChild(row);
-      const dl = el('<div class="d-grid"><dt>HP</dt><dd>' + statOf(mon, 'hp', lead.lv) + '</dd><dt>ATK</dt><dd>' + statOf(mon, 'atk', lead.lv) + '</dd>' +
-        '<dt>DEF</dt><dd>' + statOf(mon, 'defense', lead.lv) + '</dd><dt>SPD</dt><dd>' + statOf(mon, 'spd', lead.lv) + '</dd></dl>');
+      /* ⑨ 6스탯을 원작 `Ball_stdBasic` 값으로 (HP = 최대HP `Ball_stdHPS`) */
+      const st = (k) => statOf(mon, k, lead.lv, lead.plus, lead.ab);
+      const dl = el('<div class="d-grid"><dt>HP</dt><dd>' + maxHp(lead) + '</dd><dt>ATK</dt><dd>' + st('atk') + '</dd>' +
+        '<dt>DEF</dt><dd>' + st('defense') + '</dd><dt>MATK</dt><dd>' + st('matk') + '</dd>' +
+        '<dt>MDEF</dt><dd>' + st('mdef') + '</dd><dt>SPD</dt><dd>' + st('spd') + '</dd></dl>');
       body.appendChild(dl);
     }
     body.appendChild(el('<div class="sect-t">진행</div>'));
@@ -5837,7 +5886,7 @@ const Panels = {
       g2.appendChild(el('<div class="t1">' + monName(m) + ' <small>Lv.' + m.lv + '</small>' +
         (i >= S.party.length ? '<span class="tag" style="color:#7f8aa6">박스</span>' : '') +
         (m.hp <= 0 ? '<span class="tag" style="color:#ff8f8f">기절</span>' : '') + '</div>'));
-      g2.appendChild(el('<div class="t2">HP ' + m.hp + ' / ' + mx + ' · SP ' + (m.sp == null ? SP_MAX : m.sp) + ' / ' + SP_MAX + '</div>'));
+      g2.appendChild(el('<div class="t2">HP ' + m.hp + ' / ' + mx + ' · SP ' + (m.sp == null ? maxSp(m) : m.sp) + ' / ' + maxSp(m) + '</div>'));
       g2.appendChild(el('<div class="mini-bar"><i style="width:' + Math.round(Math.max(0, m.hp) / mx * 100) + '%"></i></div>'));
       row.appendChild(g2);
       const b = el('<button class="btn small' + (ok ? '' : ' dim') + '">' + (ok ? '사용' : '대상 아님') + '</button>');
@@ -6173,10 +6222,11 @@ Panels.monDetail = function (i) {
     '<p>EXP ' + (m.exp || 0) + ' / ' + expNeed(m.lv) + '</p>' +
     '<p>HP ' + m.hp + ' / ' + maxHp(m) + '</p></div>'));
   body.appendChild(head);
-  const st = (k) => statOf(mon, k, m.lv, m.plus);
+  const st = (k) => statOf(mon, k, m.lv, m.plus, m.ab);
   body.appendChild(el('<dl class="d-grid">' +
     '<dt>ATK</dt><dd>' + st('atk') + '</dd><dt>DEF</dt><dd>' + st('defense') + '</dd>' +
-    '<dt>SPD</dt><dd>' + st('spd') + '</dd><dt>HP</dt><dd>' + st('hp') + '</dd></dl>'));
+    '<dt>MATK</dt><dd>' + st('matk') + '</dd><dt>MDEF</dt><dd>' + st('mdef') + '</dd>' +
+    '<dt>HP</dt><dd>' + maxHp(m) + '</dd><dt>SPD</dt><dd>' + st('spd') + '</dd></dl>'));
   const ps = passivesOf(m.no);
   body.appendChild(el('<div class="d-sec"><h4>PASSIVE SKILL</h4></div>'));
   if (!ps.length) body.appendChild(el('<div class="pskill"><b>없음</b><span>이 몬스터는 패시브 스킬이 없습니다.</span></div>'));
@@ -6190,7 +6240,7 @@ Panels.monDetail = function (i) {
     if ((m.plus || 0) >= enhanceCap(m)) return UI.topToast('강화 최대 단계입니다');
     if (S.gold < enhanceCost(m)) return UI.topToast('골드가 부족합니다');
     S.gold -= enhanceCost(m); m.plus = (m.plus || 0) + 1;
-    m.hp = Math.min(maxHp(m), m.hp + 4);
+    m.hp = Math.min(maxHp(m), m.hp + Math.max(1, Math.round(maxHp(m) * 0.09)));   /* 이전 4/46 ≈ 9% */
     Audio2.sfx('levelup'); save(); UI.hud(); Panels.monDetail(i);
     UI.topToast('강화 성공! +' + m.plus);
   };
@@ -6413,6 +6463,9 @@ function startNewGame(el2, no) {
 
 /* ---------------------------------------------------------- boot */
 function boot() {
+  /* V1.5.4 — 새 게임 시작 몬스터 HP 를 원작 최대HP(`Ball_stdHPS`)로 채운다.
+     newState() 는 모듈 초기화 시점(oStat 준비 전)이라 여기서 한 번 채운다. */
+  if (S && Array.isArray(S.party)) S.party.forEach((m) => { if (!(m.hp > 0)) m.hp = Math.max(1, maxHp(m)); });
   Object.keys(MK.maps || {}).forEach((k) => { if (MK.maps[k] && MK.maps[k]._id == null) MK.maps[k]._id = +k; });
   Field.init();
   Mini.init();
@@ -6560,7 +6613,7 @@ function boot() {
   document.addEventListener('pointerdown', unlock);
 }
 
-window.MK_DEBUG = { get S() { return S; }, IMG, Stage, Dlg, Field, Battle, Panels, FX, startWild, startBoss, save, load, newState, NPCS, Pop, Attr, ResultWin, WorldMap, TouchFx, Acq, STORY, QS, maxHp, monOf, statOf,
+window.MK_DEBUG = { get S() { return S; }, IMG, Stage, Dlg, Field, Battle, Panels, FX, startWild, startBoss, save, load, newState, NPCS, Pop, Attr, ResultWin, WorldMap, TouchFx, Acq, STORY, QS, maxHp, maxSp, maxHpLegacy, hpPctOf, spPctOf, monOf, statOf,
   /* V1.5.1 — ⑦ 원작 데미지 공식 검증용 */
   oStat, attrStrength, hitRate, critRate, hpUnitOf, calcDamage,
   /* V1.5.3 — ⑧ 포획 확률식 검증용 */
@@ -6576,7 +6629,7 @@ window.MK130API = {
   get S() { return S; },
   MON, ITEM, MKD, MKI, AT, UAR, SPR, IMG, Stage, Audio2, UI, Field, Battle, Panels, Dlg, FX, Pop, Acq, QS,
   $, el, spCss, spDiv, itmDiv, itemOf, monCanvas, drawMonFrame, drawArt, sprFront, sprBat, monOf,
-  statOf, maxHp, expNeed, expToNext, statPlus, passivesOf, psum, nickname, addToBox, save, markDex, cureSt, stText,
+  statOf, maxHp, maxSp, maxHpLegacy, hpPctOf, spPctOf, SP_MAX_SV, expNeed, expToNext, statPlus, passivesOf, psum, nickname, addToBox, save, markDex, cureSt, stText,
   oStat, attrStrength, hitRate, critRate, hpUnitOf, calcDamage,
   EL_KR, EL_ICON, GRADE_ORDER, GRADE_COLOR, GRADE_WORD, ABIL_TXT, abilOf, monFullName, EMO, drawEmo, clamp, rnd, pick, josa, SP_MAX, SAVE_KEY,
   newState, load, switchScreen, levelUpParty, fieldActive, assetUrl, ASSET_V, bgmForArea, audioOptionRows,

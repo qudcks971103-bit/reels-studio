@@ -535,7 +535,7 @@
         const row = el('<div class="pt-row" style="display:flex;align-items:center;gap:5px;padding:2px;background:rgba(10,24,38,.8);box-shadow:inset 0 0 0 1px #2b4767"></div>');
         row.appendChild(A.monCanvas(m.no, false, 30, 0, 0));
         row.appendChild(el('<div style="flex:1"><div style="font-size:11px;color:#fff">' + A.monName(m) + ' <span style="color:#9fc4e8">Lv.' + m.lv + (i < s.party.length ? ' · 파티' : ' · 박스') + '</span></div>' +
-          '<div style="font-size:10px;color:#9fc4e8">HP ' + m.hp + '/' + mx + ' · SP ' + (m.sp == null ? A.SP_MAX : m.sp) + '/' + A.SP_MAX + '</div></div>'));
+          '<div style="font-size:10px;color:#9fc4e8">HP ' + m.hp + '/' + mx + ' · SP ' + (m.sp == null ? A.maxSp(m) : m.sp) + '/' + A.maxSp(m) + '</div></div>'));
         row.onclick = () => {
           if ((s.items[it.k] || 0) <= 0) return narr('아이템이 없습니다');
           const ok = A.applyItemToMon(it, it.k, m, null);
@@ -606,8 +606,9 @@
         left.appendChild(A.monCanvas(m.no, false, 88, 0, 0));
         const gs = el('<div class="pt-gauges"></div>');
         gs.appendChild(el('<div class="pt-g"><b>HP</b><div class="bar"><i style="width:' + Math.round(Math.max(0, m.hp) / mx * 100) + '%"></i></div><em>' + m.hp + '/' + mx + '</em></div>'));
-        const spv = m.sp == null ? A.SP_MAX : m.sp;
-        gs.appendChild(el('<div class="pt-g sp"><b>SP</b><div class="bar"><i style="width:' + Math.round(spv / A.SP_MAX * 100) + '%"></i></div><em>' + spv + '/' + A.SP_MAX + '</em></div>'));
+        const spm = A.maxSp(m);
+        const spv = m.sp == null ? spm : m.sp;
+        gs.appendChild(el('<div class="pt-g sp"><b>SP</b><div class="bar"><i style="width:' + Math.round(spv / spm * 100) + '%"></i></div><em>' + spv + '/' + spm + '</em></div>'));
         left.appendChild(gs);
         det.appendChild(left);
 
@@ -631,7 +632,7 @@
 
         const st2 = el('<div class="pt-stats" style="margin-top:2px;border-top:1px solid #2b4767;padding-top:2px">');
         const plus = m.plus || 0;
-        const S1 = (k) => A.statOf(mon, k, m.lv, plus);
+        const S1 = (k) => A.statOf(mon, k, m.lv, plus, m.ab);
         st2.innerHTML = prow('ATK', S1('atk'), 'DEF', S1('defense')) +
           prow('MATK', S1('matk'), 'MDEF', S1('mdef')) +
           prow('HP', mx, 'SPD', S1('spd'));
@@ -1051,7 +1052,7 @@
         info.appendChild(el('<div class="mng-stat"><b>LEVEL</b><span>' + target.lv + '</span></div>'));
         info.appendChild(el('<div class="mng-stat"><b>BRAIN</b><span>' + (target.brain == null ? Math.min(25, (target.lv || 1) * 5) : target.brain) + '/25</span></div>'));
         if (plus) info.appendChild(el('<div class="mng-stat"><b>강화</b><span>+' + plus + '</span></div>'));
-        info.appendChild(el('<div class="mng-stat"><b>ATK</b><span>' + A.statOf(mon, 'atk', target.lv, plus) + '</span></div>'));
+        info.appendChild(el('<div class="mng-stat"><b>ATK</b><span>' + A.statOf(mon, 'atk', target.lv, plus, target.ab) + '</span></div>'));
         info.appendChild(el('<div class="mng-stat"><b>HP</b><span>' + A.maxHp(target) + '</span></div>'));
       } else if (this.mode === 'combine') {
         const A1 = this.a != null ? list[this.a] : null, B1 = this.b != null ? list[this.b] : null;
