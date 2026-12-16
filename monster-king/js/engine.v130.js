@@ -15,6 +15,17 @@ const MKD = window.MKD || {};
 const MKI = window.MKI || { items: [], icons: {} };
 const ITEM = {};
 (MKI.items || []).forEach((it) => { ITEM[it.k] = it; });
+/* ---------------------------------------------------------- ⑬ 장비 72종 (V1.5.8)
+   원작 `item_basic.dat` 그룹2 72레코드. 개체 레코드 +0x08 에 **장비 인덱스+1** 이 들어가고
+   (`Ball_stdEquip` 0x29e10: `strb r3,[r0,#8]`), 장착하면 가방에서 1개를 지우고(`Item_stdDel`)
+   해제하면 가방으로 돌려준다(`Item_stdAdd`). 효과는 `Ball_stdBasic` 0x2985c asm 0x29b54~0x29b98 그대로
+     +0x58 ATK% += detail[10] · +0x5c DEF% += detail[11] · +0x60 MATK% += detail[12] · +0x64 MDEF% += detail[13]
+     +0x44 SPD   = (SPD×detail[5]+99)/100 + SPD · +0x50 HP% += detail[8]
+   최대HP·최대SP 재계산은 그 뒤에 돈다. */
+const EQUIPS = MKI.equips || [];
+EQUIPS.forEach((e, i) => {
+  ITEM['e' + i] = { k: 'e' + i, name: e.n, cat: 'equip', eq: i, grade: e.g, price: e.p, icon: e.ic, group: 'equip', use: false, desc: '' };
+});
 const AT = MK.atlas;
 /* V1.4.0 — 원작 .mif 필드 데이터(오브젝트 7,816개·히든상자 68개·포털 783개·스폰 451개)와
    주인공 걷기/대시 슬롯(3~8)은 data.items.v120.js 끝에 붙은 window.MKF 가 싣는다.
@@ -248,7 +259,7 @@ const Stage = {
 const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null, obj: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.5.7';
+const ASSET_V = '1.5.8';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -312,6 +323,8 @@ function itemEffectText(it) {
   if (it.cat === 'boost') return (EL_KR[e] || e) + ' 속성 스킬 피해 +5% (영구)';
   if (it.cat === 'plus') return '강화 단계 +1';
   if (it.cat === 'mat') return '합성 재료';
+  if (it.cat === 'equip') return equipEffectText(it.eq);
+  if (it.cat === 'feed') return e === 'all' ? '허기를 가득 채운다' : (EL_KR[e] || e) + ' 속성 몬스터에게 급식';
   /* V1.4.8 — 원작 msg.fxt 438·439·445: 포획률 숫자·배율을 화면에 쓰지 않는다 */
   if (it.cat === 'ball') {
     if (it.k === 'normal') return '몬스터를 포획할때 사용';
@@ -536,6 +549,10 @@ function migrateSave(d) {
     /* V1.4.9 — 별명능력(지능) +0x2e. 옛 세이브 개체에는 1~6 중 하나를 처음 한 번만 정해 둔다
        (원작에 지능 0 인 개체는 표시상 나오지 않는다 — 영상 속 모든 개체가 능력 단어를 달고 있다). */
     if (m.ab == null) m.ab = 1 + Math.floor(Math.random() * 6);
+    /* V1.5.8 (⑬) — 장비(+0x08)와 패시브 6슬롯(+0x09). 옛 세이브에는 없으므로 안전한 기본값을 넣는다:
+       장비 0(없음), 슬롯 0 = 종족 패시브 1레벨, 나머지 빈 슬롯. */
+    if (m.eq == null || m.eq < 0 || m.eq > EQUIPS.length) m.eq = 0;
+    if (!Array.isArray(m.ps) || m.ps.length !== PS_SLOTS) m.ps = psDefault(m.no);
   });
   /* V1.5.4 — 최대HP 를 원작 `Ball_stdHPS` 스케일로 옮겼다. 옛 저장값의 HP 는 옛 스케일이므로
      지금 HP 비율(현재HP/옛최대HP)을 그대로 유지한 채 새 스케일로 1회 환산한다.
@@ -634,12 +651,101 @@ function grantJewelGift() {
 /* ---------------------------------------------------------- monster stats
    V1.5.4 (⑨ 스탯·성장) — 표시 스탯도 원작 `Ball_stdBasic`(0x2985c) 6스탯 산식 그대로.
    이전 `statOf()` 는 종족 공통치 × 10.5%/Lv 였고 MATK/MDEF 가 없었다. */
-function statOf(mon, key, lv, plus, ab, sv) {
-  const o = oStat(mon, lv || 1, plus || 0, ab, sv);
+function statOf(mon, key, lv, plus, ab, sv, m) {
+  const o = oStat(mon, lv || 1, plus || 0, ab, sv, m);
   if (key === 'hp') return o.hp;
   if (key === 'defense' || key === 'def') return o.def;
   const v = o[key];
   return v == null ? o.atk : v;
+}
+/* ------------------------------------------------ ⑬ 장비·패시브 (V1.5.8)
+   장비: 개체 레코드 +0x08 = 장비 인덱스+1 (0 이면 없음). 효과는 `Ball_stdBasic` asm 그대로다.
+   패시브: 개체 레코드 +0x09 부터 6슬롯 × 2바이트 {레벨(int8), id(byte)} — `Ball_stdPassive` 0x281b8.
+     `Param_passiveSet` 0x36ff4 가 out[rec[0]] = rec[+0x86] + (레벨−1)×rec[+0x87] 로 합산하고,
+     `Ball_stdBasic` 이 out[0x14] 를 +0x50(HP%), out[0x16] 를 +0x54(SP%) 에 더한다.
+     out[0x17] = 자신 경험치 %, out[0x3d] = 골드 % (`Battle_Win_SetResult` 슬롯 루프의 +0x1eb·+0x211). */
+const PSK = MKI.passives || [];
+const PSK0 = MKI.psk0 || {};
+const PS_SLOTS = 6;
+function psDefault(no) {
+  const s = [];
+  for (let i = 0; i < PS_SLOTS; i++) s.push([0, 0]);
+  const id = PSK0[no | 0];
+  if (id != null && PSK[id]) s[0] = [id | 0, 1];
+  return s;
+}
+function psOf(m) {
+  if (!m) return null;
+  if (!Array.isArray(m.ps) || m.ps.length !== PS_SLOTS) m.ps = psDefault(m.no);
+  return m.ps;
+}
+function psSig(m) {
+  const ps = m && m.ps; if (!ps) return 0;
+  let s = 0;
+  for (let i = 0; i < PS_SLOTS; i++) { const p = ps[i] || [0, 0]; s = (s * 131 + ((p[0] | 0) * 16 + (p[1] | 0))) | 0; }
+  return s;
+}
+const PA_CACHE = new WeakMap();
+function pAgg(m) {
+  const out = new Array(0x42).fill(0);
+  if (!m) return out;
+  const sig = psSig(m);
+  const c = PA_CACHE.get(m);
+  if (c && c.sig === sig && c.no === (m.no | 0)) return c.out;
+  const ps = m.ps || [];
+  for (let i = 0; i < PS_SLOTS; i++) {
+    const p = ps[i]; if (!p) continue;
+    const id = p[0] | 0, lv = p[1] | 0;
+    if (lv <= 0) continue;
+    const r = PSK[id]; if (!r) continue;
+    let v = r.v + (lv - 1) * r.s;
+    v = (v << 24) >> 24;                       /* 원작 strb — 8비트 부호 */
+    if (r.t >= 0 && r.t < 0x42) out[r.t] = v;
+  }
+  PA_CACHE.set(m, { sig, no: m.no | 0, out });
+  return out;
+}
+function pVal(m, idx) { return pAgg(m)[idx] | 0; }
+function equipOf(m) { const i = (m && m.eq) | 0; return i > 0 ? (EQUIPS[i - 1] || null) : null; }
+function eqPct(m, k) { const e = equipOf(m); return e && e.e ? (e.e[k] | 0) : 0; }
+function equipEffectText(i) {
+  const e = EQUIPS[i | 0]; if (!e) return '';
+  const T = [['atk', 'ATK'], ['def', 'DEF'], ['matk', 'MATK'], ['mdef', 'MDEF'], ['hp', '최대HP'], ['spd', 'SPD']];
+  const parts = [];
+  T.forEach((t) => { const v = e.e[t[0]] | 0; if (v) parts.push(t[1] + ' ' + (v > 0 ? '+' : '') + v + '%'); });
+  return parts.join(' · ') || '효과 없음';
+}
+function dropItem(k, n) {
+  if (!S.items[k]) S.items[k] = 0;
+  S.items[k] = Math.max(0, (S.items[k] | 0) - (n || 1));
+  if (!S.items[k]) delete S.items[k];
+}
+function equipOn(m, idx) {          /* Ball_stdEquipOn 0x29e78 */
+  if (!m) return false;
+  const k = 'e' + (idx | 0);
+  if (!ITEM[k] || !(S.items[k] > 0)) return false;
+  Audio2.sfx('select');            /* 122 — EFC_mdaPlayEFFECT(0x7a) */
+  m.eq = (idx | 0) + 1;            /* Ball_stdEquip: +0x08 = 인덱스+1 */
+  dropItem(k, 1);                  /* Item_stdDel */
+  retouch(m);
+  return true;
+}
+function equipOff(m) {             /* Ball_stdEquipOff 0x29e34 */
+  if (!m) return false;
+  const e = equipOf(m); if (!e) return false;
+  const k = 'e' + (m.eq - 1);
+  if (ITEM[k]) S.items[k] = (S.items[k] | 0) + 1;   /* Item_stdAdd — 가방으로 돌려준다 */
+  m.eq = 0;                        /* Ball_stdEquip(ball, -1) */
+  retouch(m);
+  return true;
+}
+/* Ball_stdBasic 재계산 + 현재 HP/SP 를 새 최대치로 자른다(장비·패시브 변화) */
+function retouch(m) {
+  if (!m) return;
+  PA_CACHE.delete(m);
+  const mx = maxHp(m), ms = maxSp(m);
+  if (m.hp == null || m.hp > mx) m.hp = mx;
+  if (m.sp == null || m.sp > ms) m.sp = ms;
 }
 /* ---- 원작 item_skill.dat 패시브 스킬 ---- */
 const SKD = MKD.skmap || {};
@@ -662,8 +768,8 @@ function statPlus(m) { return m.plus || 0; }
      옛 세이브(V1.5.3 이하)는 HP 가 옛 스케일이므로 `migrateSave()` 에서 같은 비율로 옮긴다. */
 const SP_MAX = 5;                     /* +0x54(0) + 5 */
 const SP_MAX_SV = 10;                 /* 특수변형 +0x54(0) + 10 */
-function hpPctOf(m) { return (m && m.hpPct) | 0; }     /* +0x50 — 장비·패시브(⑬) */
-function spPctOf(m) { return (m && m.spPct) | 0; }     /* +0x54 */
+function hpPctOf(m) { return ((m && m.hpPct) | 0) + eqPct(m, 'hp') + pVal(m, 0x14); }   /* +0x50 — 장비 HP% + 패시브 무할의기쁨 */
+function spPctOf(m) { return ((m && m.spPct) | 0) + pVal(m, 0x16); }                      /* +0x54 — 패시브 무할의기운 */
 function maxHp(m) {
   const B = oStat(monOf(m.no), m.lv || 1, m.plus || 0, m.ab, m.sv).hp;
   return Math.max(1, B + Math.trunc((hpPctOf(m) * B + 99) / 100));
@@ -694,7 +800,11 @@ function expToNext(m) { return Math.max(0, expNeed(m.lv) - (m.exp || 0)); }
    Lv 99 상한(만렙이면 경험치는 0으로 남는다 — asm 0x29dc6~0x29dd2 클램프) */
 function applyExp(m, gain) {
   if (!m) return false;
-  const g = Math.max(0, gain | 0);
+  /* ⑩·⑬ `Battle_Win_SetResult` 슬롯 루프 — 개체 패시브 out[0x17](+0x1eb) 이 있으면
+     exp += (v×exp+99)/100 (그 개체 자신의 경험치 획득량 상승). */
+  let g = Math.max(0, gain | 0);
+  const pe = pVal(m, 0x17);
+  if (pe > 0) g = g + idiv(pe * g + 99, 100);
   m.exp = (m.exp || 0) + g;
   m.lv = m.lv || 1;
   let up = false;
@@ -755,20 +865,27 @@ function battleFeelOf(enemies, party) {
   return 3;
 }
 function applyFeel(m, gain) {            /* Ball_stdFeel 0x429cd4 */
-  if (!m || m.sv) return false;          /* 이미 각성(+0x2a==3) → 승리 시 호출 자체가 없다 */
+  if (!m) return false;
   let v = (m.feel || 0) + (gain | 0);
   if (v < 0) v = 0;
   if (v > FEEL_MAX) v = FEEL_MAX;
   m.feel = v;
   if (v !== FEEL_MAX) return false;
+  if (m.sv) return false;                /* 이미 각성(+0x2a==3) → feel 999 만 두고 진화하지 않는다(asm 0x29cfe) */
   m.sv = 3; m.feel = 0;                  /* +0x2a=3 · 교감도 0 · 종족+1000(외형은 %1000 그대로) */
+  /* ⑪·⑬ 각성하면 패시브 슬롯 2~5 를 비운다(`Ball_stdFeel` 0x429cd4 asm 0x29d2a — 원작 슬롯 2~5 는 -1 로 둔다) */
+  const ps = psOf(m);
+  for (let i = 2; i < PS_SLOTS; i++) ps[i] = [0, 0];
+  PA_CACHE.delete(m);
   m.hp = maxHp(m); m.sp = maxSp(m);      /* Ball_stdHP(m,0,100) · Ball_stdSP(m,0,100) */
   return true;
 }
 function mkWild(no, lv) {
   const mon = monOf(no);
   /* V1.4.9 — 야생 개체도 별명능력(지능)을 달고 나온다. 포획하면 이 값이 그대로 보관함으로 간다 */
-  const m = { no, lv, hp: 0, exp: 0, wild: true, ab: 1 + rnd(6) };
+  /* V1.5.8 — 패시브 슬롯 0 = 종족 패시브 1레벨(나머지 빈 슬롯). `Ball_stdSet` 0x2a0f0 이
+     슬롯 0 을 책 아이템 id 로 채우고 2~5 를 -1 로 두는 구조를 그대로 따랐다. */
+  const m = { no, lv, hp: 0, exp: 0, wild: true, ab: 1 + rnd(6), eq: 0, ps: psDefault(no) };
   m.hp = maxHp(m);
   return m;
 }
@@ -802,7 +919,7 @@ const elIdx = (el) => { const i = ELCYCLE.indexOf(el); return i < 0 ? 0 : i; };
 const grIdx = (g) => { const i = GRADE_ORDER.indexOf(g); return i < 0 ? 0 : i; };
 function idiv(a, b) { return Math.trunc(a / b); }
 function naOf(ab, k) { const r = NICK_AB[clamp(ab | 0, 0, 6)] || NICK_AB[0]; return r[k] | 0; }
-function oStat(mon, lv, plus, ab, sv) {
+function oStat(mon, lv, plus, ab, sv, m) {
   const S = (MK.spc && MK.spc[(mon.no || 1) - 1]) || [2, 6, 5, 4, 3, 3];
   const g = MK.aga && MK.aga[elIdx(mon.element)];
   const AT = (g && g[grIdx(mon.grade)]) || [0, 0, 0, 0, 0, 0];
@@ -812,6 +929,10 @@ function oStat(mon, lv, plus, ab, sv) {
   const n = [0, 1, 2, 3, 4, 5].map((k) => naOf(ab, k));
   const h = idiv(S[5] + AT[5], 2);
   const hpb = idiv(((n[4] + P + 5 * AT[4] + L + Q) * 4 + idiv(S[4], 2)) * 3, 2);
+  /* ⑬ 장비 SPD%(detail[5]) — `Ball_stdBasic` asm 0x29b80: +0x44 = (+0x44×d5+99)/100 + +0x44 */
+  let spd = idiv(n[5] * (n[5] + L + h + Q + 2 * P), 2) + (h + L + Q + n[5] + 2 * P) * 10;
+  const sp = m ? eqPct(m, 'spd') : 0;
+  if (sp) spd = idiv(spd * sp + 99, 100) + spd;
   return {
     atk: 2 * (idiv(S[0], 2) + 2 * (AT[0] + 2 * (n[0] + P) + L + Q)),
     def: 2 * (idiv(S[1], 4) + AT[1] + L + Q + 2 * (n[1] + P)),
@@ -819,7 +940,7 @@ function oStat(mon, lv, plus, ab, sv) {
     mdef: 2 * (idiv(S[3], 4) + AT[3] + L + Q + 2 * (n[3] + P)),
     hpb,
     hp: hpb + 30 + n[4] * idiv(hpb, 20),
-    spd: idiv(n[5] * (n[5] + L + h + Q + 2 * P), 2) + (h + L + Q + n[5] + 2 * P) * 10,
+    spd,
   };
 }
 /* 원작 속성 상성 — 수(0)→화(1)→목(2)→풍(3)→광(4)→악(5)→수 로 한 바퀴 */
@@ -860,8 +981,11 @@ function calcDamage(att, def, magic, atkPct, defPct, lowHp) {
   const r = rnd(3);
   const aBase = magic ? A.matk : A.atk;
   const dBase = magic ? D.mdef : D.def;
-  const aStat = aBase + idiv(aBase * r, 100) + idiv(aBase * naOf(att.ab, magic ? 2 : 0), 20);
-  const dStat = dBase + idiv(dBase * naOf(def.ab, magic ? 3 : 1), 20);
+  /* ⑬ 장비 % — `Param_atk1DAMAGE` 0x36fb4 / `Param_def1DAMAGE` 0x36f80 은
+     (ATK%×ATK+99)/100 을 ATK 앞에 더한다(ATK%=+0x58, DEF%=+0x5c, MATK%=+0x60, MDEF%=+0x64). */
+  const aEq = eqPct(att, magic ? 'matk' : 'atk'), dEq = eqPct(def, magic ? 'mdef' : 'def');
+  const aStat = idiv(aEq * aBase + 99, 100) + aBase + idiv(aBase * r, 100) + idiv(aBase * naOf(att.ab, magic ? 2 : 0), 20);
+  const dStat = idiv(dEq * dBase + 99, 100) + dBase + idiv(dBase * naOf(def.ab, magic ? 3 : 1), 20);
   let raw = idiv(atkPct * aStat, 100) - Math.max(0, idiv(defPct * dStat, 100));
   raw = Math.max(0, raw);
   let em = 1;
@@ -3693,7 +3817,7 @@ const Battle = {
   WD: 132, BTN: 44,
 
   /* ⑨ 원작 SPD `Ball_stdSPEED` 0x4281dc — 행동 순서는 +0x44(SPD) 내림차순(Battle_Basic_mRun) */
-  spdOf(m) { return oStat(monOf(m.no), m.lv || 1, m.plus || 0, m.ab, m.sv).spd; },
+  spdOf(m) { return oStat(monOf(m.no), m.lv || 1, m.plus || 0, m.ab, m.sv, m).spd; },
 
   turnFlag(on, name) {
     const t = $('#turnFlag');
@@ -3890,7 +4014,7 @@ const Battle = {
     const mon = monOf(tgt.no), mx = maxHp(tgt);
     const box = this.win('MON INFO', 'Lv.' + tgt.lv + ' ' + mon.name);
     this.desc(box, '◆', mon.gradeKr + ' · ' + EL_KR[mon.element] + ' 속성');
-    this.desc(box, '◇', 'HP ' + Math.max(0, tgt.hp) + ' / ' + mx + ' · 공격 ' + statOf(mon, 'atk', tgt.lv, tgt.plus, tgt.ab, tgt.sv) + ' · 방어 ' + statOf(mon, 'defense', tgt.lv, tgt.plus, tgt.ab, tgt.sv) + ' · 속도 ' + statOf(mon, 'spd', tgt.lv, tgt.plus, tgt.ab, tgt.sv), 'sp2');
+    this.desc(box, '◇', 'HP ' + Math.max(0, tgt.hp) + ' / ' + mx + ' · 공격 ' + statOf(mon, 'atk', tgt.lv, tgt.plus, tgt.ab, tgt.sv, tgt) + ' · 방어 ' + statOf(mon, 'defense', tgt.lv, tgt.plus, tgt.ab, tgt.sv, tgt) + ' · 속도 ' + statOf(mon, 'spd', tgt.lv, tgt.plus, tgt.ab, tgt.sv, tgt), 'sp2');
     this.desc(box, '✦', (mon.skill || '').split('/')[0] || '없음', 'sk');
     box.appendChild(el('<div class="wshint">CLR 닫기</div>'));
   },
@@ -4338,7 +4462,7 @@ const Battle = {
       await wait(21 * 50);                        // 프레임21(1.05s) = 큰 섬광
       Audio2.sfx('catch');                        // 117 = 17_effe3.ogg (새 catch.mp3)
       /* ⑨ 원작 `Ball_stdInit(ball, -1, 100, 100, 100, 100)` → 잡힌 개체는 HP·SP 가 100% 회복된 상태로 들어온다 */
-      const caught = { no: tgt.no, lv: tgt.lv, hp: 0, exp: 0, plus: 0, nick: nickname(tgt.no), sp: null, st: {}, ab: tgt.ab != null ? tgt.ab : 1 + rnd(6), sv: tgt.sv ? 1 : 0 };
+      const caught = { no: tgt.no, lv: tgt.lv, hp: 0, exp: 0, plus: 0, nick: nickname(tgt.no), sp: null, st: {}, ab: tgt.ab != null ? tgt.ab : 1 + rnd(6), sv: tgt.sv ? 1 : 0, eq: 0, ps: psDefault(tgt.no) };
       caught.hp = maxHp(caught);
       caught.sp = maxSp(caught);
       tgt.hp = 0; tgt.caught = 1;
@@ -4455,6 +4579,7 @@ const Battle = {
       /* ⑩ 원작 `Battle_Win_SetResult` 0x4694dc — 획득 EXP = Σ(적 lv×80, 특수변형 ×160) ÷ 3, 골드는 적마다 30% 확률로 50+lv */
       const totalExp = battleExpOf(this.enemy);
       const gold = battleGoldOf(this.enemy);
+      let goldBoost = 0;
       const rows = [];
       /* 원작 결과 창은 주인공 행이 맨 위에 온다(주인공도 같은 EXP 를 받는다 — Param_expSET(6, …)) */
       const heroUp = applyHeroExp(totalExp);
@@ -4462,18 +4587,24 @@ const Battle = {
         lv: S.lv, pct: Math.min(99, Math.round((S.exp || 0) / expNeed(S.lv) * 100)), up: heroUp });
       this.ally.forEach((a, ai) => {
         const real = S.party[ai] && S.party[ai].no === a.no ? S.party[ai] : S.party.find((p) => p.no === a.no);
-        /* 원작은 살아있는 슬롯에만 같은 값을 준다(쓰러진 슬롯 field_1a==0 은 호출 자체가 없다) */
+        /* 원작은 살아있는 슬롯에만 같은 값을 준다(쓰러진 슬롯 field_1a==0 은 호출 자체가 없다)
+           ⑫·⑬ 개체 패시브 out[0x17](+0x1eb 경험치 %)·out[0x3d](+0x211 골드 %)는 슬롯마다 자기 몫에 적용된다. */
         const gain = a.hp > 0 ? totalExp : 0;
         if (real) {
+          if (a.hp > 0) {
+            const pg = pVal(real, 0x17);
+            if (pg > 0) goldBoost += idiv(pg * gold + 99, 100);
+          }
           const up = a.hp > 0 ? applyExp(real, gain) : false;
+          const shown = a.hp > 0 ? (gain + (pVal(real, 0x17) > 0 ? idiv(pVal(real, 0x17) * gain + 99, 100) : 0)) : 0;
           if (up) Audio2.sfx('levelup');   /* 원작 Battle_Win_mRun → EFC_mdaPlayEFFECT(128) */
           a.leveUp = up;
-          rows.push({ no: real.no, name: monOf(real.no).name, gain, lv: real.lv, pct: Math.min(99, Math.round((real.exp || 0) / expNeed(real.lv) * 100)), up });
+          rows.push({ no: real.no, name: monOf(real.no).name, gain: shown, lv: real.lv, pct: Math.min(99, Math.round((real.exp || 0) / expNeed(real.lv) * 100)), up });
         } else {
           rows.push({ no: a.no, name: monOf(a.no).name, gain, lv: a.lv, pct: 0, up: false });
         }
       });
-      S.gold += gold;
+      S.gold += gold + goldBoost;
       /* 드롭 — APK item_food.dat(소비형 38종)·item_basic.dat 재료 30종에서 고른다.
          잡은 몬스터의 속성 재료가 우선 나오고, 가끔 볼/포션이 섞인다. */
       const drops = [];
@@ -5420,8 +5551,43 @@ function applyItemToMon(it, k, m, battle) {
       pop('+' + m.hp, 'heal');
       break;
     case 'boost':
-      S.boost = S.boost || {};
-      S.boost[it.eff] = (S.boost[it.eff] || 0) + 1;
+      /* ⑬ 원작 `Ball_stdUse` 0x2a732 (type 1 sub 19~24 속성 스킬업카드):
+         몬스터 속성이 카드 속성과 같을 때만, 레벨 1~8 인 패시브 슬롯을 +1 (상한 9 — `Ball_stdPassivePlus` 0x29dd8). */
+      if (!m || m.hp <= 0) return false;
+      if (monOf(m.no).element !== it.eff) return false;
+      {
+        const ps = psOf(m);
+        let any = false;
+        for (let i = 0; i < PS_SLOTS; i++) {
+          const p = ps[i]; const lv = p ? (p[1] | 0) : 0;
+          if (lv <= 0 || lv > 8) continue;
+          ps[i] = [p[0] | 0, lv + 1]; any = true;
+        }
+        if (!any) return false;
+        PA_CACHE.delete(m); retouch(m);
+      }
+      break;
+    case 'feed':
+      /* ⑬ 먹이(급식) — `Ball_stdUse` 0x2a75c·0x2a8fa·0x2a9f2 (속성 마블) / 0x2a6ba·0x2a9e2 (마블크리스탈)
+         · 속성 마블은 **몬스터 속성과 같을 때만** 쓸 수 있고, 허기가 30 이하면 교감도 +30 · 아니면 +10,
+              그 뒤 허기를 100 으로 채운다(`Ball_stdFood(ball,100)`).
+         · 마블크리스탈은 속성 관계없이 허기만 100 으로 채우고, 이미 99 를 넘었으면 실패(msg 495 「허기도가 최대입니다」).
+         교감도가 999 에 닿으면 그 자리에서 각성한다(`Ball_stdFeel`). */
+      if (!m || m.hp <= 0) return false;
+      {
+        const food = m.food == null ? 100 : (m.food | 0);
+        if (it.eff === 'all') {
+          if (food > 99) return false;
+          m.food = 100;
+          UI.topToast(itemName(k) + ' · 허기를 채웠습니다');
+          break;
+        }
+        if (it.eff !== monOf(m.no).element) return false;
+        const gain = food <= 30 ? 30 : 10;
+        const up = applyFeel(m, gain);
+        m.food = 100;
+        UI.topToast(itemName(k) + ' · 교감도 +' + gain + ' (' + (m.feel || 0) + '/999)' + (up ? ' · 각성!' : ''));
+      }
       break;
     case 'plus':
       if ((m.plus || 0) >= 9) return false;
@@ -5581,9 +5747,33 @@ function mixMakeResult(A1, B1, resNo) {
   const feel = Math.floor(((A1.feel | 0) + (B1.feel | 0)) / 2);
   const sv = A1.sv ? 3 : 0;
   const ab = mixAbOf(A1, B1);
-  const nm = { no: resMon.no, lv, hp: 0, exp: 0, plus, nick: nickname(resMon.no), ab, feel, sv, sp: null, st: {} };
+  const nm = { no: resMon.no, lv, hp: 0, exp: 0, plus, nick: nickname(resMon.no), ab, feel, sv, sp: null, st: {}, eq: 0, ps: mixPassive(A1, B1, resMon.no) };
   nm.hp = maxHp(nm); nm.sp = maxSp(nm);
   return nm;
+}
+/* ⑫·⑬ 조합 패시브 계승 — `Game_Monster_Mix_Passive_Proc` 0x5ce1c + `_Sort` 0x5cd4c
+   두 재료의 6+6 슬롯을 병합해 **상위 2개**만 넘긴다.
+     · 같은 종류(레코드 rec[0] = 패시브 종류 id)면 레벨이 높은 쪽을 남긴다(asm 0x5cf34 비교)
+     · 다른 종류면 item_skill 레코드의 등급(+0x84)이 높은 순, 등급이 같으면 레벨이 높은 순(asm 0x5cfa4~0x5cf42)
+   결과 개체의 슬롯 0·1 에 그 두 개가 들어가고 나머지는 비어 있다. */
+function mixPassive(A1, B1, no) {
+  const merged = {};
+  [A1, B1].forEach((src) => {
+    const ps = src && Array.isArray(src.ps) ? src.ps : psDefault(src && src.no);
+    for (let i = 0; i < PS_SLOTS; i++) {
+      const p = ps[i]; if (!p) continue;
+      const id = p[0] | 0, lv = p[1] | 0;
+      if (lv <= 0 || !PSK[id]) continue;
+      const t = PSK[id].t;
+      if (!merged[t] || merged[t].lv < lv) merged[t] = { id, lv, t, g: PSK[id].g | 0 };
+    }
+  });
+  const list = Object.keys(merged).map((k) => merged[k]);
+  list.sort((a, b) => (b.g - a.g) || (b.lv - a.lv) || (a.t - b.t));
+  const out = [];
+  for (let i = 0; i < PS_SLOTS; i++) out.push([0, 0]);
+  list.slice(0, 2).forEach((e, i) => { out[i] = [e.id, e.lv]; });
+  return out;
 }
 
 const Panels = {
@@ -6064,7 +6254,7 @@ const Panels = {
         '<div class="t2">' + (mon.skill || '') + '</div></div>'));
       body.appendChild(row);
       /* ⑨ 6스탯을 원작 `Ball_stdBasic` 값으로 (HP = 최대HP `Ball_stdHPS`) */
-      const st = (k) => statOf(mon, k, lead.lv, lead.plus, lead.ab, lead.sv);
+      const st = (k) => statOf(mon, k, lead.lv, lead.plus, lead.ab, lead.sv, lead);
       const dl = el('<div class="d-grid"><dt>HP</dt><dd>' + maxHp(lead) + '</dd><dt>ATK</dt><dd>' + st('atk') + '</dd>' +
         '<dt>DEF</dt><dd>' + st('defense') + '</dd><dt>MATK</dt><dd>' + st('matk') + '</dd>' +
         '<dt>MDEF</dt><dd>' + st('mdef') + '</dd><dt>SPD</dt><dd>' + st('spd') + '</dd></dl>');
@@ -6512,7 +6702,7 @@ Panels.monDetail = function (i) {
     '<p>EXP ' + (m.exp || 0) + ' / ' + expNeed(m.lv) + '</p>' +
     '<p>HP ' + m.hp + ' / ' + maxHp(m) + '</p></div>'));
   body.appendChild(head);
-  const st = (k) => statOf(mon, k, m.lv, m.plus, m.ab, m.sv);
+  const st = (k) => statOf(mon, k, m.lv, m.plus, m.ab, m.sv, m);
   body.appendChild(el('<dl class="d-grid">' +
     '<dt>ATK</dt><dd>' + st('atk') + '</dd><dt>DEF</dt><dd>' + st('defense') + '</dd>' +
     '<dt>MATK</dt><dd>' + st('matk') + '</dd><dt>MDEF</dt><dd>' + st('mdef') + '</dd>' +
@@ -6903,6 +7093,8 @@ window.MK_DEBUG = { get S() { return S; }, IMG, Stage, Dlg, Field, Battle, Panel
   /* V1.5.6 — ⑪ 진화(교감도 999) 검증용 */
   FEEL_MAX, heroAttr, applyFeel, battleFeelOf, EvoWin,
   expNeed, applyExp, applyHeroExp, battleExpOf, battleGoldOf, EXP_RATE, LV_MAX,
+  /* V1.5.8 — ⑬ 장비 72종·패시브 슬롯 검증용 */
+  EQUIPS, PSK, PSK0, psDefault, psOf, pAgg, pVal, equipOf, eqPct, equipOn, equipOff, equipEffectText, mixPassive, PS_SLOTS,
   testBattle(n, lv) { const pool = poolFor(S.ch); const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild(pool[i % pool.length], lv || 5)); Battle.start({ enemy: arr }); } };
 
 /* V1.3.3 — 5대 창(STATUS·ITEM·PARTY·몬스터 관리소·배틀) UI 모듈이 쓰는 내부 API.
@@ -6918,6 +7110,7 @@ window.MK130API = {
   mixResultNo, mixChancePct, mixGradeOf, MIX_JEWEL, MIX_COST, MIX_BASE_PCT, mixBonusPct, mixAbOf, mixMakeResult, MIX_BONUS, MIX_T,
   applyItemToMon, itemEffectText, monName, ownedItems, itmCss, MKI, PTL: (typeof PTITLE !== 'undefined' ? PTITLE : null),
   FEEL_MAX, heroAttr, applyFeel, battleFeelOf, EvoWin,
+  EQUIPS, PSK, PSK0, psDefault, psOf, pAgg, pVal, equipOf, eqPct, equipOn, equipOff, equipEffectText, mixPassive, PS_SLOTS,
 };
 boot();
 })();

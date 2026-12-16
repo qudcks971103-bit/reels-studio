@@ -1,4 +1,4 @@
-/* 몬스터 포획왕 — Service Worker (V1.5.7)
+/* 몬스터 포획왕 — Service Worker (V1.5.8)
    고정 주소(https://qudcks971103-bit.github.io/reels-studio/monster-king/) 하나로
    홈 화면에 추가한 앱이 항상 최신 빌드를 받도록 한다.
 
@@ -6,7 +6,7 @@
    · 이미지·사운드             : Stale-While-Revalidate (즉시 표시 후 백그라운드 갱신)
    · activate 때 이전 버전 캐시 전부 삭제 + clients.claim()
 */
-const VER = '1.5.7';
+const VER = '1.5.8';
 const CACHE = 'mk-' + VER;
 
 self.addEventListener('install', (e) => {

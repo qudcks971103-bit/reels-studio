@@ -436,7 +436,7 @@
     collectItems(shop) {
       const s = S();
       const list = (A.MKI.items || []).filter((it) => (shop ? it.price > 0 && it.cat !== 'quest' : (s.items[it.k] || 0) > 0));
-      const ORDER = { hp: 0, sp: 1, full: 2, cure: 3, fullcure: 4, revive: 5, boost: 6, plus: 7, ball: 8, mat: 9, material: 10, quest: 11 };
+      const ORDER = { hp: 0, sp: 1, full: 2, cure: 3, fullcure: 4, revive: 5, boost: 6, feed: 6, equip: 6, plus: 7, ball: 8, mat: 9, material: 10, quest: 11 };
       list.sort((a, b) => (ORDER[a.cat] || 9) - (ORDER[b.cat] || 9) || (a.icon || 0) - (b.icon || 0));
       return list;
     },
@@ -515,7 +515,11 @@
         this.render();
         return;
       }
-      if (!cur.use) { narr(cur.name + ' · 지금은 쓸 수 없는 아이템입니다'); return; }
+      if (!cur.use) {
+        if (cur.cat === 'equip') narr(cur.name + ' · 장비는 PARTY 창의 EQUIP 버튼에서 장착합니다');
+        else narr(cur.name + ' · 지금은 쓸 수 없는 아이템입니다');
+        return;
+      }
       this.pickTarget(cur);
     },
 
@@ -632,7 +636,7 @@
 
         const st2 = el('<div class="pt-stats" style="margin-top:2px;border-top:1px solid #2b4767;padding-top:2px">');
         const plus = m.plus || 0;
-        const S1 = (k) => A.statOf(mon, k, m.lv, plus, m.ab, m.sv);
+        const S1 = (k) => A.statOf(mon, k, m.lv, plus, m.ab, m.sv, m);
         st2.innerHTML = prow('ATK', S1('atk'), 'DEF', S1('defense')) +
           prow('MATK', S1('matk'), 'MDEF', S1('mdef')) +
           prow('HP', mx, 'SPD', S1('spd'));
@@ -641,16 +645,73 @@
         const sk = el('<div class="pt-skills"></div>');
         const parts = (mon.skill || '').split('/');
         sk.appendChild(el('<div class="pt-sk"><b>ACTIVE SKILL</b><span>✦ ' + (parts[0] || '없음') + '</span></div>'));
-        const ps = (A.passivesOf(m.no) || [])[0];
-        sk.appendChild(el('<div class="pt-sk ps"><b>PASSIVE SKILL</b><span>' + (ps ? '✦ ' + ps.name + ' · ' + ps.eff : '없음') + '</span></div>'));
+        /* ⑬ 패시브 6슬롯 — 원작 개체 레코드 +0x09~+0x14 (`Ball_stdPassive` 0x281b8). 슬롯 0 은 종족 패시브. */
+        const pslots = A.psOf(m) || [];
+        const plist = [];
+        pslots.forEach((p) => {
+          const lv = p ? (p[1] | 0) : 0, id = p ? (p[0] | 0) : 0;
+          const r = lv > 0 ? (A.PSK || [])[id] : null;
+          if (r) plist.push('✦ ' + r.n + (lv > 1 ? ' Lv.' + lv : ''));
+        });
+        sk.appendChild(el('<div class="pt-sk ps"><b>PASSIVE SKILL</b><span>' + (plist.length ? plist.join(' / ') : '없음') + '</span></div>'));
         right.appendChild(sk);
         det.appendChild(right);
       }
       wrap.appendChild(det);
 
+      /* ⑬ EQUIP — 원작 PARTY 창 아래 버튼(`msg.fxt` 173 장비장착). 누르면 장비 창이 열린다. */
       const eq = el('<button class="pt-equip">EQUIP</button>');
-      eq.onclick = () => this.partyOk();
+      const curM = all()[this.sel];
+      eq.onclick = () => { if (curM) { A.Audio2.sfx('select'); this.equipWin(curM); } else this.partyOk(); };
       wrap.appendChild(eq);
+      body.appendChild(wrap);
+    },
+
+    /* ---------------------------------------------------------- 장비 (V1.5.8 · ⑬)
+       원작 PARTY 창 EQUIP 버튼 → 장비장착/장비해제 창(msg.fxt 167·168·173·174·149).
+       장착하면 가방에서 1개 줄고(`Ball_stdEquipOn` 0x29e78 → Item_stdDel — 효과음 122),
+       해제하면 가방으로 돌아온다(`Ball_stdEquipOff` 0x29e34 → Item_stdAdd). */
+    equipWin(m) {
+      const s = S();
+      const body = this.$ui.querySelector('.mk-body');
+      body.innerHTML = '';
+      const wrap = el('<div class="it-wrap"></div>');
+      const cur = A.equipOf(m);
+      wrap.appendChild(el('<div class="it-desc" style="min-height:auto;flex:0 0 auto;height:auto;overflow:visible">' +
+        '<div class="t1">[ <b>장비장착</b> ] ' + A.monName(m) + '</div>' +
+        '<div class="t2">' + (cur ? '착용 중 · ' + cur.n + ' (' + A.equipEffectText(m.eq - 1) + ')' : '[ 장비없음 ]') + '</div></div>'));
+      if (cur) {
+        const off = el('<button class="mini-btn" style="height:24px;flex:0 0 auto">장비해제</button>');
+        off.onclick = () => {
+          A.equipOff(m); A.Audio2.sfx('select'); A.save(); A.UI.hud();
+          narr('장비해제 · ' + cur.n + '을(를) 가방으로');
+          this.render();
+        };
+        wrap.appendChild(off);
+      }
+      const list = el('<div style="flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px"></div>');
+      const owned = [];
+      (A.MKI.equips || []).forEach((e, i) => { if ((s.items['e' + i] || 0) > 0) owned.push(i); });
+      if (!owned.length) list.appendChild(el('<div class="it-desc" style="min-height:auto;flex:0 0 auto"><div class="t2 off">가방에 장비가 없습니다 · 상점에서 삽니다</div></div>'));
+      owned.forEach((i) => {
+        const e = A.MKI.equips[i];
+        const row = el('<div class="pt-row" style="display:flex;align-items:center;gap:5px;padding:2px;background:rgba(10,24,38,.8);box-shadow:inset 0 0 0 1px #2b4767"></div>');
+        const ic = A.itmDiv('e' + i); ic.style.transform = 'scale(1.35)'; ic.style.margin = '0'; row.appendChild(ic);
+        row.appendChild(el('<div style="flex:1"><div style="font-size:11px;color:#fff">' + e.n + ' <span style="color:#9fc4e8">×' + (s.items['e' + i] || 0) + '</span></div>' +
+          '<div style="font-size:10px;color:#9fc4e8">' + A.equipEffectText(i) + '</div></div>'));
+        row.onclick = () => {
+          if (m.eq === i + 1) return narr('이미 착용 중입니다');
+          if (!A.equipOn(m, i)) return narr('지금은 장착할 수 없습니다');
+          A.save(); A.UI.hud();
+          narr('장비장착 · ' + e.n + ' → ' + A.monName(m));
+          this.render();
+        };
+        list.appendChild(row);
+      });
+      wrap.appendChild(list);
+      const back = el('<button class="mini-btn dark" style="height:22px;flex:0 0 auto">돌아가기</button>');
+      back.onclick = () => this.render();
+      wrap.appendChild(back);
       body.appendChild(wrap);
     },
 
@@ -1052,7 +1113,7 @@
         info.appendChild(el('<div class="mng-stat"><b>LEVEL</b><span>' + target.lv + '</span></div>'));
         info.appendChild(el('<div class="mng-stat"><b>BRAIN</b><span>' + (target.brain == null ? Math.min(25, (target.lv || 1) * 5) : target.brain) + '/25</span></div>'));
         if (plus) info.appendChild(el('<div class="mng-stat"><b>강화</b><span>+' + plus + '</span></div>'));
-        info.appendChild(el('<div class="mng-stat"><b>ATK</b><span>' + A.statOf(mon, 'atk', target.lv, plus, target.ab, target.sv) + '</span></div>'));
+        info.appendChild(el('<div class="mng-stat"><b>ATK</b><span>' + A.statOf(mon, 'atk', target.lv, plus, target.ab, target.sv, target) + '</span></div>'));
         info.appendChild(el('<div class="mng-stat"><b>HP</b><span>' + A.maxHp(target) + '</span></div>'));
       } else if (this.mode === 'combine') {
         const A1 = this.a != null ? list[this.a] : null, B1 = this.b != null ? list[this.b] : null;
