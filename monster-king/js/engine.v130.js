@@ -363,6 +363,36 @@ const EL_ICON = {
 const ELCYCLE = ['water', 'fire', 'wood', 'wind', 'light', 'dark'];
 const STRONG = ELCYCLE.reduce((o, el, i) => { o[el] = ELCYCLE[(i + 1) % ELCYCLE.length]; return o; }, {});
 const GRADE_ORDER = ['common', 'uncommon', 'rare', 'special', 'legend', 'god'];
+/* V1.5.3 (⑧ 포획 확률식) — 원작 볼 판정표.
+   `Battle_Capture_Action_IsCapture`(0x469fac) 는 던진 아이템 레코드의 **type(+4)·sub(+6)** 만 본다.
+   이 둘은 item_basic.dat 의 그룹 번호·서브 번호 그대로이고(type 5 = 그룹5 몬스터볼, type 7 = 그룹7 캐시아이템),
+   속성 비교에는 같은 레코드의 속성 바이트(+0x86)를 쓴다. 배율이 붙는 볼은 아래 9종이 전부다:
+     · 그룹5 #1~6 화·수·목·악·광·풍속성몬스터볼 — 대상 속성과 같을 때만 ×150/100
+     · 그룹5 #0 기본몬스터볼 — 속성 코드 9 라 어느 몬스터(0~5)와도 다르다 → 배율 없음
+     · 그룹7 #6 고급몬스터볼 ×220/100 · #7 특급몬스터볼 ×280/100
+   그룹7 의 그 밖 서브(랜덤볼 4종·오브 등)는 배율 없이 ParamData+0x50=1(탈출 판정 생략)만 세운다.
+   (공식에 등장하지 않는 볼: 그룹7 #9~12 랜덤볼 4종, 그룹8 포획된몬스터볼 6종) */
+const BALL_SPEC = {
+  normal: { t: 5, sub: 0, attr: 'all' },       /* 기본몬스터볼 — 속성 9 */
+  ball_fire: { t: 5, sub: 1, attr: 'fire' },
+  ball_water: { t: 5, sub: 2, attr: 'water' },
+  ball_wood: { t: 5, sub: 3, attr: 'wood' },
+  ball_dark: { t: 5, sub: 4, attr: 'dark' },
+  ball_light: { t: 5, sub: 5, attr: 'light' },
+  ball_wind: { t: 5, sub: 6, attr: 'wind' },
+  super: { t: 7, sub: 6, attr: 'all' },        /* 고급몬스터볼 ×2.2 */
+  hyper: { t: 7, sub: 7, attr: 'all' },        /* 특급몬스터볼 ×2.8 */
+};
+/* IsCapture 의 등급 기본치표 — .rodata 0x7fc58 int32 [90,80,50,30,7,5], 코드에서 −30 */
+const CAP_GRADE = [90, 80, 50, 30, 7, 5];
+/* 같은 표 바로 뒤 0x7fc70 — 보너스 8행×6열. 행 = 티어(ParamData+0xb2), 열 = 등급 */
+const CAP_BONUS = [
+  [5, 4, 3, 2, 1, 1], [6, 5, 4, 3, 1, 1], [7, 6, 5, 4, 2, 2], [8, 7, 6, 5, 2, 2],
+  [9, 8, 7, 6, 3, 3], [10, 9, 8, 7, 3, 3], [11, 10, 9, 8, 4, 4], [12, 11, 10, 9, 4, 4],
+];
+/* ParamData+0x8 의 std 레벨 — Param_stdInit(0x394a4) 이 Lv.1 로 시작하고, IsCapture 가 floor(레벨/40) 을 더한다.
+   이 값을 올리는 경로는 아직 확인하지 못했다(새 게임 값 1 → 0). ⑩ 경험치 단계에서 다시 본다. */
+const CAP_STD_LV = 1;
 /* V1.4.9 — 원작 등급색 1:1. libjccvt.so Ball_stdGradeRGB(0x27d75) → CSWTCH.135(0x7c2d4) 6색.
    ui_window.fbm 타일4 등급 라벨 스트립에 실제로 박혀 있는 색과 같은 값이다(픽셀 실측 일치).
    순서 = common(수) uncommon rare special legend god */
@@ -441,6 +471,10 @@ function newState() {
     boost: {}, ver: 3,
     boxes: {},   /* V1.4.0 — 연 히든 상자(지역 번호 = 1). 원작 Map_boxSetExist 비트필드와 같은 역할 */
     ch: 1, cleared: {}, steps: 0, isl: { lv: 1, exp: 0, cleared: {}, unlocked: false }, st: 0, stp: 0,
+    /* V1.5.3 — 행운 번호(ParamData+0xac). 원작 Param_stdInit(0x394a4) 이 새 게임에서 rand()%6 으로 정한다.
+       쓰임 ① IsCapture: 대상 속성과 같으면 포획 확률 +2 ② Param_expINIT(0x36208): 그 번호 파티 슬롯의
+       레벨업 필요EXP 를 ×120 (다른 슬롯 ×130) — ②는 ⑩ 경험치 단계에서 붙인다. */
+    luck: rnd(6),
     time: Date.now(),
   };
 }
@@ -478,6 +512,7 @@ function migrateSave(d) {
   if (typeof out.isl.lv !== 'number' || out.isl.lv < 1) out.isl.lv = 1;
   if (typeof out.isl.exp !== 'number') out.isl.exp = 0;
   if (typeof out.isl.unlocked !== 'boolean') out.isl.unlocked = false;
+  if (typeof out.luck !== 'number' || out.luck < 0 || out.luck > 5) out.luck = Math.floor(Math.random() * 6);
   if (!Array.isArray(out.box)) out.box = [];
   out.party = (Array.isArray(d.party) ? d.party : []).filter((m) => m && m.no).map((m) => Object.assign({}, m));
   out.box = out.box.filter((m) => m && m.no).map((m) => Object.assign({}, m));
@@ -3987,16 +4022,36 @@ const Battle = {
     return ({ fire: 'fire', water: 'water', wood: 'poison', wind: 'hit', light: 'spark', dark: 'dark' })[el] || 'hit';
   },
 
-  catchChance(tgt, bonus, bellEl) {
+  /* V1.5.3 — 원작 `Battle_Capture_Action_IsCapture`(0x469fac) 1:1. 돌려주는 값은 **퍼센트 정수**이고,
+     판정은 원작과 같이 `rand()%1000 < 확률×10` (captureSeq 에서 Math.floor(Math.random()*1000)).
+     상한·하한 클램프는 원작에 없다 — 확률이 100% 를 넘으면 반드시 성공, 0 아래면 반드시 실패다.
+       ch  = {90,80,50,30,7,5}[등급] − 30                        (커먼 60 … 갓 −25)
+           + 보너스표[(티어−1)×6+등급]  (rand()%100 < 티어×10 일 때)  ParamData+0xb2
+           + floor(std레벨/40)  + (행운번호 == 대상속성이면 2)        ParamData+8 · +0xac
+           + HP 10% 구간당 3 (현재HP 90% 이하부터, 최대 +27)
+           → 볼 배율(속성볼 ×1.5 · 고급 ×2.2 · 특급 ×2.8)  → 특수변형 ÷8  (모두 C 정수 나눗셈)
+     상태이상(수면·마비 등)에 따른 보정은 원작에 없다(전체 확인). 레벨 자체도 직접 보정하지 않는다. */
+  catchChance(tgt, ballKey) {
     const tm = monOf(tgt.no);
-    const gi = GRADE_ORDER.indexOf(tm.grade);
-    const hpRatio = tgt.hp / maxHp(tgt);
-    let p = 0.1 + 0.62 * (1 - hpRatio) + (bonus - 1) * 0.22 - gi * 0.055 + (S.isl && S.isl.lv > 1 ? 0.02 : 0);
-    /* 속성 몬스터볼 — 같은 속성 몬스터에게 +12% (item_basic.dat '화속성몬스터볼' 등 7종) */
-    if (bellEl && bellEl !== 'all' && bellEl === tm.element) p += 0.12;
-    p = clamp(p, 0.03, 0.95);
-    if (this.boss) p = Math.min(p, 0.15);
-    return p;
+    const spec = BALL_SPEC[ballKey] || BALL_SPEC.normal;
+    const idiv = (a, b) => Math.trunc(a / b);          /* __aeabi_idiv — 0 방향 절단 */
+    const gi = Math.max(0, Math.min(5, GRADE_ORDER.indexOf(tm.grade)));
+    let ch = CAP_GRADE[gi] - 30;
+    /* 보너스 티어 — ParamData+0xb2 가 0 이면(새 게임값, Param_stdInit) 티어1·10% */
+    const tier = 1;
+    if (Math.floor(Math.random() * 100) < tier * 10) ch += CAP_BONUS[tier - 1][gi];
+    ch += Math.floor(CAP_STD_LV / 40);
+    if ((S.luck | 0) === ELCYCLE.indexOf(tm.element)) ch += 2;
+    /* HP 보정 — 100×현재HP/최대HP 가 90 이하일 때 80·70…0 과 비교하며 3씩 (최대 9회 = +27) */
+    const hpPct = idiv(100 * Math.max(0, tgt.hp), Math.max(1, maxHp(tgt)));
+    if (hpPct <= 90) { let t = 80; do { ch += 3; t -= 10; } while (hpPct <= t); }
+    if (spec.t === 5) {
+      if (spec.attr !== 'all' && spec.attr === tm.element) ch = idiv(150 * ch, 100);
+    } else if (spec.t === 7 && spec.sub === 6) ch = idiv(220 * ch, 100);
+    else if (spec.t === 7 && spec.sub === 7) ch = idiv(280 * ch, 100);
+    /* 특수변형(+0x2a == 3) ÷8 — 미니앱에는 이 필드가 없어 수호자(보스) 전투를 그 자리에 둔다(열린 항목) */
+    if (this.boss) ch = idiv(ch, 8);
+    return ch;
   },
 
   /* ================================================= 원작 포획 연출 (V1.4.8)
@@ -4027,12 +4082,16 @@ const Battle = {
     this.captureSeq(kind, ti);
   },
 
-  /* 원작 탈출 확률 — Battle_Capture_Action_mRun 0x6c5c0:
-     시도 카운터(+0x21a)를 1 늘린 뒤 (새 카운터 + 1 − {8,7,6,5,4,3}[등급]) × 30%, 89 초과면 100%. */
-  catchEscapeChance(tgt) {
+  /* 원작 탈출 확률 — Battle_Capture_Action_mRun 0x6c5d0:
+     시도 카운터(+0x21a)를 1 늘린 뒤 (카운터 + 1 − {8,7,6,5,4,3}[등급]) × 30%, 89 초과면 100%.
+     다만 같은 함수 0x6c5fe 에서 **ParamData+0x50 == 1 이면 탈출 판정을 통째로 건너뛴다** — 이 값은
+     IsCapture 가 item type 7(그룹7 캐시아이템)을 던졌을 때 세우는 플래그다(0x6a1e2/0x6a1fa).
+     즉 고급·특급몬스터볼로 실패하면 몬스터가 도망가지 않는다. 카운터 증가 자체는 그대로 일어난다. */
+  catchEscapeChance(tgt, noEscape) {
     const gi = Math.max(0, GRADE_ORDER.indexOf(monOf(tgt.no).grade));
     const thr = [8, 7, 6, 5, 4, 3][gi] || 8;
     tgt.tries = (tgt.tries || 0) + 1;
+    if (noEscape) return 0;
     let p = (tgt.tries + 1 - thr) * 30;
     if (p > 89) p = 100;
     return Math.max(0, Math.min(100, p));
@@ -4114,9 +4173,8 @@ const Battle = {
 
     /* 4) Battle_Hero_procNext → Battle_Capture_Action_IsCapture : 볼 1개 소모 + 성공/실패 판정 */
     if (S.items[kind] > 0) S.items[kind]--;
-    const bit = ITEM[kind] || {};
-    const p = this.catchChance(tgt, bit.mult || 1, bit.eff);
-    const success = Math.random() < p;
+    const ch = this.catchChance(tgt, kind);          /* 원작: 확률 % (정수) */
+    const success = Math.floor(Math.random() * 1000) < ch * 10;   /* rand()%1000 < 확률×10 */
 
     /* Param_atkEFFECT(target.x + 36, target.y + 4, 방향 1, 슬롯 37/38, 0) — 효과는 대상의 주인공 쪽(오른쪽)에 붙는다 */
     const fxX = Math.round(tcx + hr.width * 0.34);
@@ -4148,7 +4206,8 @@ const Battle = {
       if (tnode) tnode.style.visibility = 'hidden';
       await wait((27 - 21) * 50);                 // 프레임27 — 실패 효과음 118 + 탈출 판정
       Audio2.sfx('capfail');                      // 118 = 18_effe4.ogg (새 capfail.mp3)
-      const esc = this.catchEscapeChance(tgt);
+      /* 고급·특급몬스터볼(type 7)은 ParamData+0x50=1 → 탈출 판정을 건너뛴다 */
+      const esc = this.catchEscapeChance(tgt, (BALL_SPEC[kind] || {}).t === 7);
       const escaped = esc > 0 && (Math.random() * 100) < esc;
       if (escaped) {
         tgt.hp = 0; tgt.fled = 1;
@@ -6504,6 +6563,9 @@ function boot() {
 window.MK_DEBUG = { get S() { return S; }, IMG, Stage, Dlg, Field, Battle, Panels, FX, startWild, startBoss, save, load, newState, NPCS, Pop, Attr, ResultWin, WorldMap, TouchFx, Acq, STORY, QS, maxHp, monOf, statOf,
   /* V1.5.1 — ⑦ 원작 데미지 공식 검증용 */
   oStat, attrStrength, hitRate, critRate, hpUnitOf, calcDamage,
+  /* V1.5.3 — ⑧ 포획 확률식 검증용 */
+  catchChance: (tgt, ball) => Battle.catchChance(tgt, ball), catchEscapeChance: (tgt, noEsc) => Battle.catchEscapeChance(tgt, noEsc),
+  BALL_SPEC, CAP_GRADE, CAP_BONUS,
   testBattleEx(n, lv, no) { const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild((no || 1) + i, lv || 5)); Battle.start({ enemy: arr }); },
   spriteIndex() { return SPR; }, sprFront, sprBat, migrateSave,
   testBattle(n, lv) { const pool = poolFor(S.ch); const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild(pool[i % pool.length], lv || 5)); Battle.start({ enemy: arr }); } };
