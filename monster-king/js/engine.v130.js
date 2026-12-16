@@ -675,8 +675,54 @@ function maxHpLegacy(m) {
   const p = 1 + 0.045 * (m.plus || 0);
   return Math.max(8, Math.round(mon.hp * (1 + 0.105 * ((m.lv || 1) - 1)) * p * 0.62) + 4);
 }
-function expNeed(lv) { return Math.round(24 * Math.pow(lv, 1.42)); }
-function expToNext(m) { return expNeed(m.lv) - (m.exp || 0); }
+/* ------------------------------------------------ ⑩ 원작 레벨업 필요 EXP 곡선
+   · `Ball_stdEXPS` 0x42827c: 몬스터 레코드 +0x24(레벨업 필요 EXP) = lv²×65. `Ball_stdBasic` 끝에서 매번 다시 계산한다.
+   · `Param_expINIT` 0x436208: 슬롯 6(주인공)은 ParamData+0x60 레벨로 +0x5c = lv²×65 (asm 0x36238~0x3624a).
+   · 영상 실측 2건이 같은 곡선 — R1 STATUS 히어로 Lv.5 `EXP 754/1625`(5²×65), EP2 5:44 에그몽 Lv.9 `EXP 202/5265`(9²×65).
+   · (참고) 같은 함수의 파티 슬롯 0~5 레코드(ParamData+0x64+12i)는 lv²×130, 행운 번호(+0xac) 슬롯만 lv²×120 이지만,
+     화면에 뜨는 EXP·레벨(파티창 `Menu_detailDrawAbil1` +0x20/+0x24)과 실제 레벨업(`Ball_stdEXP` +0x24)은 모두 lv²×65 다.
+     V1.5.4 이하는 `round(24·lv^1.42)` 라는 임의 곡선이었다. */
+const EXP_RATE = 65;                    /* lv²×65 */
+const LV_MAX = 99;                      /* Ball_stdEXP: 98 < lv 이면 더 올리지 않는다 */
+function expNeed(lv) { return (lv | 0) * (lv | 0) * EXP_RATE; }
+function expToNext(m) { return Math.max(0, expNeed(m.lv) - (m.exp || 0)); }
+/* 레벨업 처리 — 원작 `Ball_stdEXP` 0x429d7c / `Param_expSET` 0x436264 그대로
+   while (exp >= need) { exp -= need; lv++; Ball_stdBasic; HP·SP 100% 회복; need 재계산 }
+   Lv 99 상한(만렙이면 경험치는 0으로 남는다 — asm 0x29dc6~0x29dd2 클램프) */
+function applyExp(m, gain) {
+  if (!m) return false;
+  const g = Math.max(0, gain | 0);
+  m.exp = (m.exp || 0) + g;
+  m.lv = m.lv || 1;
+  let up = false;
+  while (m.lv < LV_MAX && m.exp >= expNeed(m.lv)) { m.exp -= expNeed(m.lv); m.lv++; up = true; }
+  if (up) { m.hp = maxHp(m); m.sp = maxSp(m); }   /* Ball_stdHP(m,0,100)·Ball_stdSP(m,0,100) */
+  if (m.lv >= LV_MAX) m.exp = 0;
+  return up;
+}
+function applyHeroExp(gain) {
+  S.exp += Math.max(0, gain | 0);
+  let up = false;
+  while (S.lv < LV_MAX && S.exp >= expNeed(S.lv)) { S.exp -= expNeed(S.lv); S.lv++; up = true; }
+  if (S.lv >= LV_MAX) S.exp = 0;
+  return up;
+}
+/* 전투 획득 경험치 — `Battle_Win_SetResult` 0x4694dc
+   Σ(적 lv×80, 특수변형 +0x2a==3 이면 lv×160) ÷ 3 (정수 나눗셈).
+   그 뒤 배율항 `exp = v39 + floor(v39×iter/100)` 의 iter 는 ParamData+0x24(경험치 부스터)일 때만 100,
+   BattleData+0x49==1 이면 −40 이다. 미니앱에는 두 상태가 없어 기본값 iter=0(=v39 그대로)이다. */
+function battleExpOf(enemies) {
+  let sum = 0;
+  (enemies || []).forEach((m) => { sum += (m.lv || 1) * (m.sv ? 160 : 80); });
+  return Math.floor(sum / 3);
+}
+/* 골드 — 적 1마리당 `rand()%100 <= 29` 이면 50+적lv (asm 0x469xxx·decomp field_f4 루프).
+   원작은 여기에 슬롯 패시브 +0x211(골드 %)를 더하지만 미니앱에는 그 필드가 없다. */
+function battleGoldOf(enemies) {
+  let g = 0;
+  (enemies || []).forEach((m) => { if (rnd(100) <= 29) g += 50 + (m.lv || 1); });
+  return g;
+}
 function mkWild(no, lv) {
   const mon = monOf(no);
   /* V1.4.9 — 야생 개체도 별명능력(지능)을 달고 나온다. 포획하면 이 값이 그대로 보관함으로 간다 */
@@ -957,6 +1003,23 @@ function monCanvas(no, back, size, slot, fi) {
      가운데 이음새가 더 도드라져 '반으로 잘린' 것처럼 보였다. 1:1 이하일 때는 그대로 둔다. */
   if (sc > 1.8) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; }
   c.drawImage(IMG.mon, r[0], r[1], r[2], r[3], (size - w) / 2, size - h - 2, w, h);
+  return cv;
+}
+
+/* 원작 전투결과 창의 주인공 행(수련생 루엔) 초상 — 필드 아틀라스의 주인공 정면 1프레임 */
+function heroFaceCanvas(size) {
+  const cv = document.createElement('canvas');
+  cv.width = size; cv.height = size;
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  const sl = (AT && AT.hero) ? (AT.hero['0'] || AT.hero['2'] || AT.hero['1']) : null;
+  const r0 = sl && sl.f && sl.f[0];
+  const src = sl && sl.sheet === 'obj' && IMG.obj ? IMG.obj : IMG.art;
+  if (!r0 || !src) { drawNoArt(c, size, 0, 0, size, size); return cv; }
+  const sc = Math.min((size - 4) / r0[2], (size - 4) / r0[3]);
+  const w = Math.round(r0[2] * sc), h = Math.round(r0[3] * sc);
+  if (sc > 1.8) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; }
+  try { c.drawImage(src, r0[0], r0[1], r0[2], r0[3], (size - w) / 2, size - h - 2, w, h); } catch (e) { drawNoArt(c, size, 0, 0, size, size); }
   return cv;
 }
 
@@ -4343,26 +4406,28 @@ const Battle = {
     this.ally = this.ally || [];
     this.enemy = this.enemy || [];
     if (win) {
-      const totalExp = this.enemy.reduce((a, m) => a + Math.round(monOf(m.no).hp * 0.24 + m.lv * 3.2), 0);
-      const gold = 12 + this.enemy.length * 8 + Math.round(totalExp * 0.4);
+      /* ⑩ 원작 `Battle_Win_SetResult` 0x4694dc — 획득 EXP = Σ(적 lv×80, 특수변형 ×160) ÷ 3, 골드는 적마다 30% 확률로 50+lv */
+      const totalExp = battleExpOf(this.enemy);
+      const gold = battleGoldOf(this.enemy);
       const rows = [];
+      /* 원작 결과 창은 주인공 행이 맨 위에 온다(주인공도 같은 EXP 를 받는다 — Param_expSET(6, …)) */
+      const heroUp = applyHeroExp(totalExp);
+      rows.push({ no: -1, hero: true, name: '수련생 ' + (S.name || '루엔'), gain: totalExp,
+        lv: S.lv, pct: Math.min(99, Math.round((S.exp || 0) / expNeed(S.lv) * 100)), up: heroUp });
       this.ally.forEach((a, ai) => {
         const real = S.party[ai] && S.party[ai].no === a.no ? S.party[ai] : S.party.find((p) => p.no === a.no);
-        const gain = Math.max(1, Math.round(totalExp * (a.hp > 0 ? 1 : 0.5)));
+        /* 원작은 살아있는 슬롯에만 같은 값을 준다(쓰러진 슬롯 field_1a==0 은 호출 자체가 없다) */
+        const gain = a.hp > 0 ? totalExp : 0;
         if (real) {
-          real.exp = (real.exp || 0) + gain;
-          let up = false;
-          while (real.exp >= expNeed(real.lv) && real.lv < 99) { real.exp -= expNeed(real.lv); real.lv++; up = true; real.sp = maxSp(real); }
-          if (a.hp > 0) real.hp = Math.max(1, Math.min(maxHp(real), a.hp));
+          const up = a.hp > 0 ? applyExp(real, gain) : false;
           if (up) Audio2.sfx('levelup');   /* 원작 Battle_Win_mRun → EFC_mdaPlayEFFECT(128) */
+          a.leveUp = up;
           rows.push({ no: real.no, name: monOf(real.no).name, gain, lv: real.lv, pct: Math.min(99, Math.round((real.exp || 0) / expNeed(real.lv) * 100)), up });
         } else {
           rows.push({ no: a.no, name: monOf(a.no).name, gain, lv: a.lv, pct: 0, up: false });
         }
       });
       S.gold += gold;
-      S.exp += totalExp;
-      while (S.exp >= expNeed(S.lv) && S.lv < 99) { S.exp -= expNeed(S.lv); S.lv++; }
       /* 드롭 — APK item_food.dat(소비형 38종)·item_basic.dat 재료 30종에서 고른다.
          잡은 몬스터의 속성 재료가 우선 나오고, 가끔 볼/포션이 섞인다. */
       const drops = [];
@@ -4383,10 +4448,15 @@ const Battle = {
         Acq.item(k, n, '전투 보상');
         drops.push({ k, name: ITEM[k].name, n });
       }
-      /* 아군 HP/SP/상태이상을 실제 파티 데이터에 반영 */
+      /* 아군 HP/SP/상태이상을 실제 파티 데이터에 반영 — 레벨업한 개체는 HP·SP 100% 그대로 둔다 */
       this.ally.forEach((a, ai) => {
         const real = S.party[ai] && S.party[ai].no === a.no ? S.party[ai] : S.party.find((p) => p.no === a.no);
-        if (real) { real.hp = Math.max(0, Math.min(maxHp(real), a.hp)); real.sp = a.sp == null ? maxSp(real) : a.sp; real.st = {}; }
+        if (real) {
+          const mx = maxHp(real);
+          real.hp = a.leveUp ? mx : Math.max(0, Math.min(mx, a.hp));
+          real.sp = a.leveUp ? maxSp(real) : (a.sp == null ? maxSp(real) : a.sp);
+          real.st = {};
+        }
       });
       /* 승리 포즈 — 남아 있는 아군이 한 번 크게 튄다 */
       document.querySelectorAll('.mon.ally').forEach((n, i) => {
@@ -4719,9 +4789,9 @@ const ResultWin = {
     const body = $('#rsBody');
     body.innerHTML = '';
     data.rows.forEach((r) => {
-      const row = el('<div class="rs-row" data-no="' + r.no + '"></div>');
+      const row = el('<div class="rs-row" data-no="' + r.no + '"' + (r.hero ? ' data-hero="1"' : '') + '></div>');
       const face = el('<div class="face"></div>');
-      face.appendChild(monCanvas(r.no, false, 40, 0, 0));
+      face.appendChild(r.hero ? heroFaceCanvas(40) : monCanvas(r.no, false, 40, 0, 0));
       row.appendChild(face);
       row.appendChild(el('<span class="nm">' + r.name + (r.up ? ' ▲' : '') + '</span>'));
       const bar = el('<div class="expbar"><i></i></div>');
@@ -4947,8 +5017,8 @@ const QS = {
     const q = this.get(id);
     if (!q || this.st(id) !== 2) return;
     this.set(id, 3);
-    S.gold += q.gold; S.exp += q.exp;
-    while (S.exp >= expNeed(S.lv)) { S.exp -= expNeed(S.lv); S.lv++; levelUpParty(); }
+    S.gold += q.gold;
+    if (applyHeroExp(q.exp)) levelUpParty();
     if (S.track === id) S.track = this.activeId();
     save(); UI.hud(); Audio2.sfx('levelup');
     UI.topToast('보상 획득 · ' + q.gold + 'G · EXP ' + q.exp);
@@ -6625,6 +6695,8 @@ window.MK_DEBUG = { get S() { return S; }, IMG, Stage, Dlg, Field, Battle, Panel
   BALL_SPEC, CAP_GRADE, CAP_BONUS,
   testBattleEx(n, lv, no) { const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild((no || 1) + i, lv || 5)); Battle.start({ enemy: arr }); },
   spriteIndex() { return SPR; }, sprFront, sprBat, migrateSave,
+  /* V1.5.5 — ⑩ 경험치·레벨업 곡선 검증용 */
+  expNeed, applyExp, applyHeroExp, battleExpOf, battleGoldOf, EXP_RATE, LV_MAX,
   testBattle(n, lv) { const pool = poolFor(S.ch); const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild(pool[i % pool.length], lv || 5)); Battle.start({ enemy: arr }); } };
 
 /* V1.3.3 — 5대 창(STATUS·ITEM·PARTY·몬스터 관리소·배틀) UI 모듈이 쓰는 내부 API.
@@ -6633,7 +6705,7 @@ window.MK130API = {
   get S() { return S; },
   MON, ITEM, MKD, MKI, AT, UAR, SPR, IMG, Stage, Audio2, UI, Field, Battle, Panels, Dlg, FX, Pop, Acq, QS,
   $, el, spCss, spDiv, itmDiv, itemOf, monCanvas, drawMonFrame, drawArt, sprFront, sprBat, monOf,
-  statOf, maxHp, maxSp, maxHpLegacy, hpPctOf, spPctOf, SP_MAX_SV, expNeed, expToNext, statPlus, passivesOf, psum, nickname, addToBox, save, markDex, cureSt, stText,
+  statOf, maxHp, maxSp, maxHpLegacy, hpPctOf, spPctOf, SP_MAX_SV, expNeed, expToNext, applyExp, applyHeroExp, battleExpOf, EXP_RATE, LV_MAX, statPlus, passivesOf, psum, nickname, addToBox, save, markDex, cureSt, stText,
   oStat, attrStrength, hitRate, critRate, hpUnitOf, calcDamage,
   EL_KR, EL_ICON, GRADE_ORDER, GRADE_COLOR, GRADE_WORD, ABIL_TXT, abilOf, monFullName, EMO, drawEmo, clamp, rnd, pick, josa, SP_MAX, SAVE_KEY,
   newState, load, switchScreen, levelUpParty, fieldActive, assetUrl, ASSET_V, bgmForArea, audioOptionRows,
