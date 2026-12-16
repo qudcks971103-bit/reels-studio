@@ -1998,7 +1998,7 @@ const Field = {
         name: src.name, t: src.t, w: src.w, h: src.h,
         objs: nums(src.o).map((p) => ({ x: p[0] - SX, y: p[1], fr: p[2] })),
         boxes: nums(src.b).map((p) => ({ x: p[0] - SX, y: p[1] })),
-        portals: nums(src.p).map((p) => ({ x: p[0] - SX, y: p[1], dest: p[2], flag: p[3], dx: Math.max(0, p[4] - SX), dy: p[5] })),
+        portals: nums(src.p).map((p) => ({ x: (p[0] - SX < 0 ? -1 : p[0] - SX), y: p[1], ox: p[0] - SX, dest: p[2], flag: p[3], dx: Math.max(0, p[4] - SX), dy: p[5] })),
         spawns: nums(src.s).map((p) => ({ x: p[0] - SX, y: p[1] })),
         mons: nums(src.m).map((p) => ({ no: p[0], w: p[1] })),
       };
@@ -2162,13 +2162,19 @@ const Field = {
   placeNpcs() {
     const defs = NPCS[S.area] || [];
     const m = this.area();
+    /* V1.6.0 — .mif 좌표(d.x)가 있으면 그 자리에 그대로 세운다(원작 Map_npcCREATE).
+       좌표가 없는 스토리 예외(촌장·수호자)만 예전처럼 fx/fy 비율로 놓는다. */
+    const SX = isRoomMap(m.w, m.h) ? 0 : MAP_XCROP;
     this.npcs = defs.map((d) => {
       const base = makeNpc(d);
       const VWn = vwOf(m);
-      const tx = clamp(Math.round((base.fx || 0.5) * VWn), 2, VWn - 3);
-      const ty = clamp(Math.round((base.fy || 0.5) * m.h), 2, m.h - 3);
+      const tx = (d.x != null) ? clamp(d.x - SX, 0, VWn - 1)
+        : clamp(Math.round((base.fx || 0.5) * VWn), 2, VWn - 3);
+      const ty = (d.y != null) ? clamp(d.y, 0, m.h - 1)
+        : clamp(Math.round((base.fy || 0.5) * m.h), 2, m.h - 3);
       let x = tx, y = ty;
-      if (this.blocked(x, y)) {
+      /* 원작 좌표는 옮기지 않는다 — 여관 카운터 뒤처럼 막힌 칸에 서 있는 NPC 가 실제로 있다 */
+      if (d.x == null && this.blocked(x, y)) {
         outer: for (let r = 1; r < 10; r++) {
           for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
             if (!this.blocked(tx + dx, ty + dy)) { x = tx + dx; y = ty + dy; break outer; }
@@ -2247,6 +2253,7 @@ const Field = {
         S.steps = (S.steps || 0) + 1;
         /* 원작 .mif 포털(783개) — 던전·지역 입구 타일을 밟으면 도착 좌표로 이동 */
         if (this.stepPortal()) { this.moving = false; return; }
+        this._arrive = null;          /* V1.6.0 — 한 칸 더 걸었으면 도착 가드는 무효 */
         this.stepCheck();
         if (!fieldActive()) { this.moving = false; return; }
       }
@@ -2267,6 +2274,11 @@ const Field = {
         // 맵 경계 → 이웃 화면으로 이동 (원작: 검은 화면으로 전환)
         const VWm = vwOf(m);
         if (nx < 0 || ny < 0 || nx >= VWm || ny >= m.h) {
+          /* V1.6.0 — .mif 포털 x 가 0~4(= 평면 왼쪽 밖)인 123개는 원작에서도 벽 속 표식이라
+             밟을 수 없다. 그중 출구가 그것뿐인 던전(바얀던전2 area 57 · 무크던전2 area 73)은
+             원작에서 왼쪽 벽으로 밀어 들어가면 전환된다 — 벽을 밀면 그 포털로 이동한다. */
+          const ep = this.portalAt(nx, ny);
+          if (ep && this.usePortal(ep)) { this.moving = false; return; }
           const k2 = nx < 0 ? 'w' : nx >= VWm ? 'e' : ny < 0 ? 'n' : 's';
           const dest = m[k2 === 'w' ? 'ww' : k2];
           if (dest && MK.maps[dest]) {
@@ -2439,7 +2451,8 @@ const Field = {
   usePortal(p) {
     if (!p) return false;
     const key = S.area + ':' + S.x + ',' + S.y;
-    if (key === this._arrive) return false;
+    /* V1.6.0 — 지도 밖(x<0) 포털은 '밟는' 것이 아니라 '벽을 미는' 것이라 도착 가드가 필요 없다 */
+    if (p.x >= 0 && key === this._arrive) return false;
     const dest = p.dest;
     if (dest == null || !MK.maps[dest]) return false;
     if (String(dest) === String(S.area)) {
@@ -2832,51 +2845,35 @@ function npcInfo(nid) {
     portrait: (AT.portrait && AT.portrait[nid] != null) ? nid : null,
   };
 }
-/* 지역별 배치 — 전부 원작 NPC 번호로만 적는다 (번호 → 이름·그림·초상화 자동).
-   role: chief(볼 지급) / shop(상점) / heal(회복) / hint(원작 잡담) / guardian(수호자 몬스터, chapters.guardian) */
-const NPCS = {
-  0: [
-    { nid: 11, role: 'chief', fx: 0.5, fy: 0.35 },       /* 촌장 */
-    { nid: 47, role: 'shop', fx: 0.31, fy: 0.55 },       /* 아이템상인 */
-    { nid: 49, role: 'heal', fx: 0.68, fy: 0.6 },        /* 여관주인 — 몬스터 치료 */
-    { nid: 32, role: 'hint', fx: 0.22, fy: 0.78 },       /* 빌리 */
-  ],
-  1: [
-    { nid: 38, role: 'hint', fx: 0.45, fy: 0.5 },        /* 로빈 */
-    { nid: 49, role: 'heal', fx: 0.7, fy: 0.4 },
-  ],
-  2: [
-    { nid: 0, role: 'guardian', fx: 0.5, fy: 0.28 },
-    { nid: 47, role: 'shop', fx: 0.66, fy: 0.66 },
-  ],
-  4: [{ nid: 41, role: 'hint', fx: 0.4, fy: 0.55 }],     /* 엠마 */
-  5: [
-    { nid: 0, role: 'guardian', fx: 0.5, fy: 0.3 },
-    { nid: 49, role: 'heal', fx: 0.7, fy: 0.6 },
-  ],
-  67: [{ nid: 43, role: 'hint', fx: 0.45, fy: 0.5 }],    /* 행크 — 여행자 */
-  68: [{ nid: 48, role: 'shop', fx: 0.6, fy: 0.45 }],    /* 장비상인 */
-  69: [
-    { nid: 0, role: 'guardian', fx: 0.5, fy: 0.3 },
-    { nid: 49, role: 'heal', fx: 0.72, fy: 0.55 },
-  ],
-  71: [{ nid: 35, role: 'hint', fx: 0.4, fy: 0.6 }],     /* 톰포드 */
-  74: [{ nid: 47, role: 'shop', fx: 0.5, fy: 0.5 }],
-  76: [
-    { nid: 0, role: 'guardian', fx: 0.5, fy: 0.28 },
-    { nid: 29, role: 'hint', fx: 0.35, fy: 0.65 },       /* 미나 */
-  ],
-  80: [{ nid: 48, role: 'shop', fx: 0.45, fy: 0.55 }],
-  81: [{ nid: 45, role: 'hint', fx: 0.55, fy: 0.5 }],    /* 루키 */
-  88: [{ nid: 49, role: 'heal', fx: 0.4, fy: 0.45 }],
-  89: [{ nid: 42, role: 'hint', fx: 0.6, fy: 0.5 }],     /* 민디 */
-  90: [{ nid: 0, role: 'guardian', fx: 0.5, fy: 0.3 }],
-  97: [{ nid: 33, role: 'hint', fx: 0.4, fy: 0.55 }],    /* 잭 */
-  110: [{ nid: 48, role: 'shop', fx: 0.55, fy: 0.45 }],
-  114: [{ nid: 26, role: 'hint', fx: 0.5, fy: 0.5 }],    /* 알렉스 */
-  115: [{ nid: 49, role: 'heal', fx: 0.45, fy: 0.5 }],
-  121: [{ nid: 0, role: 'guardian', fx: 0.5, fy: 0.28 }],
-};
+/* V1.6.0 — 지역별 배치를 **원작 .mif NPC 표**에서 그대로 가져온다.
+   근거: `Map_mifLOAD`(0x32259) 가 지역마다 nNpc 뒤에 5바이트 레코드 {x, y, u16 npcId, dir} 를 읽고
+   `Map_npcCREATE` 가 그 자리에 NPC 오브젝트를 세운다(전 149지역 36개·13지역).
+   역할은 `npc.nm` 52레코드의 [19] 기능코드다 — 1 길드마스터 · 2 몬스터관리인(관리소) ·
+   3 장비상인 · 4 포탈관리인 · 5 여관주인(회복) · 6 아이템상인 · 0 그 밖(대화).
+   이전(V1.5.9 까지)은 지역마다 fx/fy 비율로 손으로 23지역 29개를 흩어 놓아 좌표·번호가 원작과 달랐다. */
+const NPC_FN_ROLE = { 1: 'guild', 2: 'manage', 3: 'equip', 4: 'warp', 5: 'heal', 6: 'shop' };
+const NPC_FN = { 46: 1, 50: 2, 48: 3, 51: 4, 49: 5, 47: 6 };   /* npc.nm [19] 실측값 */
+const NPCS = {};
+(function buildNpcs() {
+  Object.keys(MKF.area || {}).forEach((k) => {
+    const raw = (MKF.area[k] || {}).npc || '';
+    if (!raw) return;
+    NPCS[k] = raw.split(';').filter(Boolean).map((t) => {
+      const v = t.split(',').map(Number);
+      return { nid: v[2], role: NPC_FN_ROLE[NPC_FN[v[2]]] || 'hint', x: v[0], y: v[1], dir: v[3] };
+    });
+  });
+  /* 스토리용 예외 2가지 — 원작 .mif NPC 표에 없는 배치라 좌표 근거가 없다.
+     ① 촌장(11): 새 게임 첫 대사가 "먼저 촌장님을 봐야겠어" 이고 시작 볼 5개를 준다.
+        원작에서 촌장은 이벤트(evt) 연출로만 등장한다.
+     ② 수호자: 원작 진행도 이벤트로 보스전이 열리지만, 우리 엔진은 필드 NPC → 대화 → 결투로 처리한다. */
+  NPCS[0] = (NPCS[0] || []).concat([{ nid: 11, role: 'chief', fx: 0.5, fy: 0.35 }]);
+  (MK.chapters || []).forEach((c) => {
+    if (!c.guardian || !MK.maps[c.guardian.area]) return;
+    const a = String(c.guardian.area);
+    NPCS[a] = (NPCS[a] || []).concat([{ nid: 0, role: 'guardian', fx: 0.5, fy: 0.28 }]);
+  });
+})();
 /* 배치된 NPC 하나를 완성한다 — 번호에서 이름·필드 그림·초상화를, 수호자면 그 지역 수호자 몬스터를 채운다 */
 function makeNpc(d) {
   if (d.role === 'guardian') {
@@ -3266,7 +3263,9 @@ const Dlg = {
     this.setPortrait(l.portrait, side);
     $('#dlgChoices').classList.add('hide');
     this.full = l.text;
-    this.typeText(l.text, () => { if (l.choices) this.choices(l.choices); });
+    /* V1.6.0 — 선택지는 '타이핑이 끝났을 때'가 아니라 그 줄이 완성되면(탭으로 건너뛰어도) 뜬다 */
+    this.curChoices = l.choices || null;
+    this.typeText(l.text, null);
   },
   setPortrait(idx, side) {
     const box = $('#dlgPortrait'), cv = $('#dlgCanvas');
@@ -3304,6 +3303,7 @@ const Dlg = {
     this.typing = false;
     $('#dlgText').textContent = this.full;
     $('#dlgMore').style.visibility = '';
+    if (this.curChoices) { const c = this.curChoices; this.curChoices = null; this.choices(c); }
   },
   choices(list) {
     const box = $('#dlgChoices');
@@ -3318,9 +3318,11 @@ const Dlg = {
   _hide() {
     clearInterval(this.timer);
     this.typing = false;
+    this.curChoices = null;
     $('#dialog').classList.add('hide');
     document.body.classList.remove('talking');
     $('#dlgPortrait').classList.add('hide');
+    const cb = $('#dlgChoices'); if (cb) { cb.innerHTML = ''; cb.classList.add('hide'); }
     this.side = '';
   },
   close() {
@@ -5234,21 +5236,28 @@ const EvoWin = {
     this.raf = requestAnimationFrame(tick);
   },
 };
+/* V1.6.0 — 야생 레벨의 원작 근거: `Map_worldLEVEL`(0x433241)
+     · 지역 97~121(미지의 섬)은 ParamData+0x60 = 섬 진행 레벨
+     · 그 밖은 mini.mmi 레코드 byte[1] (MKF.area[k].lv) — 고헨숲1=1 … 론도사막1=56 · 쿠레오숲3=61
+   마릿수·레벨: `Game_Ready_Battle_init`(0x45e605) → `Game_Ready_monSetData`(0x45e3a5)
+     · 마릿수 = (rand(레벨) & 1) + 1, 레벨 > 9 면 +1  → 1~2 / 2~3
+     · 마리별 레벨 = 레벨 − 2 + rand()%4  (1 미만은 1)
+     · 첫 마리는 부딪힌 필드 몬스터의 종족, 나머지는 지역 가중치 추첨(`Map_monKIND`)
+   이전 값(장 기준 3+ch*3, 18% 확률 2마리, 퀘스트 목표 55% 편향)은 원작에 없는 규칙이었다. */
+function wildLvOf(area) {
+  if (area >= 97 && area <= 121) return clamp((S.isl && S.isl.lv) || 1, 1, 99);
+  const rec = (MKF.area || {})[String(area)] || {};
+  return clamp(rec.lv || 0, 0, 99);
+}
 function startWild(forceNo) {
-  const ch = S.ch;
-  const pool = poolFor(ch);
-  /* 야생 레벨 — 장 기준(3+ch*3)을 쓰되 파티 선두 레벨을 넘지 않게 묶는다.
-     Lv.5 스타트에서 고헨숲 야생이 6~8레벨로 나와 일방적으로 밀리던 문제 해결. */
-  const lead0 = S.party[0];
-  const cap = lead0 && lead0.lv ? lead0.lv : 5;
-  const base = clamp(Math.min(3 + ch * 3, cap), 2, 99);
-  const n = forceNo ? 1 : (Math.random() < 0.18 ? 2 : 1);
+  const base = wildLvOf(S.area);
+  const fd = Field.fieldData(S.area);
+  const mons = (fd && fd.mons) || [];
+  const n = 1 + (rnd(Math.max(1, base)) & 1) + (base > 9 ? 1 : 0);
   const enemy = [];
-  const tq = S.track != null ? QS.get(S.track) : null;
-  const tno = tq && tq.restored === S.area ? QS.monNo(tq.monster) : 0;
   for (let i = 0; i < n; i++) {
-    const no = (tno && i === 0 && Math.random() < 0.55) ? tno : (i === 0 && forceNo ? forceNo : pick(pool));
-    const lv = clamp(base + rnd(3) - 1, 2, 99);
+    const no = (i === 0 && forceNo) ? forceNo : Field.pickSpawnNo(mons);
+    const lv = clamp(base - 2 + rnd(4), 1, 99);
     enemy.push(mkWild(no, lv));
     markDex(no, false);
   }
@@ -5311,8 +5320,30 @@ function talk(n) {
     });
     return;
   }
-  if (n.role === 'shop') {
-    Dlg.open([{ who: n.name, portrait: n.portrait, text: '볼에 물약. 싸게는 안 준다.' }], () => { openShop(); });
+  if (n.role === 'shop' || n.role === 'equip') {
+    Dlg.open([{ who: n.name, portrait: n.portrait, text: '볼에 물약. 싸게는 안 준다.' }], () => { openShop(n.role === 'equip' ? 'equip' : 'item'); });
+    return;
+  }
+  /* V1.6.0 — 원작 npc.nm 기능코드 2(몬스터관리인=관리소)·4(포탈관리인)·1(길드마스터) */
+  if (n.role === 'manage') {
+    const lines = npcScript(n) || [{ who: n.name, portrait: n.portrait, text: '이곳은 몬스터를 조합하거나 강화시키는 곳입니다.' }];
+    Dlg.open(lines, () => {
+      if (window.MKUI130 && window.MKUI130.openManage) window.MKUI130.openManage('enhance');
+    });
+    return;
+  }
+  if (n.role === 'warp') {
+    /* npc0051 「최신형 포탈로 … 빠르고 안전하게 원하는 마을로 이동시켜 드립니다」
+       원작은 비공정(area 148) 안에서 `Field_Warp2_mKeyPressed` 의 4항목 메뉴로 목적지를 고른다.
+       마을 목록 4곳은 .mif/문자열로 확정하지 못해 마을 3곳 + 미지의섬1 로 두었다(열린 항목). */
+    const lines = (npcScript(n) || [{ who: n.name, portrait: n.portrait, text: '최신형 포탈로 당신을 안전하게 이동시켜 드립니다.' }]).slice();
+    const towns = [[6, 9, 21, '레인타운'], [36, 25, 18, '에디스타운'], [66, 12, 9, '가리프타운'], [97, 12, 14, '미지의섬1']];
+    lines[lines.length - 1] = Object.assign({}, lines[lines.length - 1], {
+      choices: towns.filter((t) => MK.maps[t[0]]).map((t) => ({
+        label: t[3], act: () => { Dlg.close(); $('#panel').classList.add('hide'); Field.travel(t[0], t[1], t[2]); },
+      })),
+    });
+    Dlg.open(lines);
     return;
   }
   if (n.role === 'heal') {
@@ -5346,12 +5377,15 @@ const NPCS_LINES = {
   49: ['어서 오세요. 당신의 몬스터를 안전하게 치료해드립니다.'],
 };
 /* ---------------------------------------------------------- shop */
-function openShop() {
+/* V1.6.0 — npc.nm 기능코드 6(아이템상인)=볼·회복·먹이, 3(장비상인)=장비 72종 */
+function openShop(kind) {
   /* 원작 item_basic.dat / item_food.dat 가격을 그대로 쓴다 (가격 0인 항목은 기본값) */
-  const stock = ['normal', 'super', 'hyper', 'ball_fire', 'ball_water', 'ball_wood', 'ball_wind',
-    'c0', 'c1', 'c2', 'c3', 'c5', 'c6', 'c8', 'c9', 'c10', 'c11', 'c12', 'c13', 'c14', 'c15', 'c16', 'c17', 'c18'];
+  const stock = (kind === 'equip')
+    ? EQUIPS.map((e, i) => 'e' + i)
+    : ['normal', 'super', 'hyper', 'ball_fire', 'ball_water', 'ball_wood', 'ball_wind',
+      'c0', 'c1', 'c2', 'c3', 'c5', 'c6', 'c8', 'c9', 'c10', 'c11', 'c12', 'c13', 'c14', 'c15', 'c16', 'c17', 'c18'];
   const body = $('#pBody');
-  $('#pTitle').textContent = '상점';
+  $('#pTitle').textContent = kind === 'equip' ? '장비상점' : '상점';
   $('#pSub').textContent = '보유 골드 ' + S.gold + 'G';
   body.innerHTML = '';
   stock.forEach((k) => {
@@ -5366,7 +5400,7 @@ function openShop() {
       if (S.gold < price) return UI.topToast('골드가 부족합니다');
       S.gold -= price; S.items[k] = (S.items[k] || 0) + 1;
       Acq.item(k, 0, '상점에서 구입', { keep: true });
-      save(); openShop(); UI.hud(); Audio2.sfx('select');
+      save(); openShop(kind); UI.hud(); Audio2.sfx('select');
     };
     row.appendChild(b);
     body.appendChild(row);
