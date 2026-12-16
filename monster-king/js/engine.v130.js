@@ -5321,7 +5321,11 @@ function talk(n) {
     return;
   }
   if (n.role === 'shop' || n.role === 'equip') {
-    Dlg.open([{ who: n.name, portrait: n.portrait, text: '볼에 물약. 싸게는 안 준다.' }], () => { openShop(n.role === 'equip' ? 'equip' : 'item'); });
+    /* 원작 상점 창 = NET(상점) 탭 (`Menu_Item_*` + 가격·골드 표시). UI130 이 그 창이다 */
+    Dlg.open([{ who: n.name, portrait: n.portrait, text: '볼에 물약. 싸게는 안 준다.' }], () => {
+      if (window.MKUI130 && window.MKUI130.open) window.MKUI130.open('net');
+      else openShop(n.role === 'equip' ? 'equip' : 'item');
+    });
     return;
   }
   /* V1.6.0 — 원작 npc.nm 기능코드 2(몬스터관리인=관리소)·4(포탈관리인)·1(길드마스터) */
