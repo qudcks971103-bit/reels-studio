@@ -633,26 +633,118 @@ function stText(m) {
   return Object.keys(STATUS).filter((k) => m.st[k] > 0).map((k) => STATUS[k].kr).join(' ');
 }
 
-/* ---------------------------------------------------------- audio */
+/* ---------------------------------------------------------- audio
+   V1.5.0 — 원작 `EFC_mda*` 재생 규칙 그대로 (APK libjccvt.so)
+   · `EFC_mdaPlayBACK` 0x1d149 / `EFC_mdaSetBACK` 0x1d0d5 : BGM 1채널, 같은 곡이면 다시 걸지 않는다
+   · `EFC_mdaPlayEFFECT` 0x1d0b1 : 효과음은 겹쳐 재생(채널 4개)
+   · `EFC_mdaPlayEFFECT2` 0x1d6e5 : StopALL 뒤 하나만 — 전투 시작(124)·승리(115)·포획 시작(116)·진화(119)
+   · `Param_setupSET` 0x36579 : 사운드 모드(MdaData[232]) · 볼륨 0~5(MdaData[233], 0이면 StopALL) · 진동(MdaData[235])
+     setup.dat(44B)에 세이브와 따로 저장된다 → 여기서는 localStorage `mk_opt_v1` 로 같은 항목만 보관 */
+const AUDIO_OPT_KEY = 'mk_opt_v1';
 const Audio2 = {
-  bgm: null, on: true, cur: '',
-  init() { },
+  bgm: null, cur: '', last: 'field',
+  mode: 0,          /* 0 모두 · 1 효과음만 · 2 배경음만  (원작 MdaData[232]) */
+  vol: 5,           /* 0~5 6단계 (원작 MdaData[233]) — 0이면 모든 소리를 멈춘다 */
+  vib: 2,           /* 0 끔 · 1 약 · 2 강 (원작 MdaData[235]) */
+  playing: [],
+  get on() { return this.vol > 0; },          /* 하위 호환 */
+  get bgmOn() { return this.vol > 0 && this.mode !== 1; },
+  get sfxOn() { return this.vol > 0 && this.mode !== 2; },
+  get gain() { return this.vol / 5; },
+  load() {
+    try {
+      const o = JSON.parse(localStorage.getItem(AUDIO_OPT_KEY) || '{}') || {};
+      if (o.mode != null) this.mode = clamp(o.mode | 0, 0, 2);
+      if (o.vol != null) this.vol = clamp(o.vol | 0, 0, 5);
+      if (o.vib != null) this.vib = clamp(o.vib | 0, 0, 2);
+    } catch (e) { }
+  },
+  store() {
+    try { localStorage.setItem(AUDIO_OPT_KEY, JSON.stringify({ mode: this.mode, vol: this.vol, vib: this.vib })); } catch (e) { }
+  },
+  init() { this.load(); },
+  /* 설정을 바꾼 뒤 즉시 반영 — 원작은 Param_setupSET→EFC_mdaVOLUME(0) */
+  apply() {
+    if (!this.bgmOn) this.stop();
+    if (!this.sfxOn) this.stopSfx();
+    else if (this.bgm && this.bgm.volume != null) this.bgm.volume = 0.55 * this.gain;
+    if (this.bgmOn && !this.bgm && this.last) this.play(this.last);
+  },
   play(name, loop = true) {
-    if (!this.on) return;
+    this.last = name;
+    if (!this.bgmOn) { this.stop(); return; }
     if (this.cur === name) return;
     this.stop();
     const a = new Audio('assets/audio/' + name + '.mp3');
-    a.loop = loop; a.volume = 0.55;
+    a.loop = loop; a.volume = 0.55 * this.gain;
     const p = a.play();
     if (p && p.catch) p.catch(() => { });
     this.bgm = a; this.cur = name;
   },
   stop() { if (this.bgm) { try { this.bgm.pause(); } catch (e) { } this.bgm = null; this.cur = ''; } },
   sfx(name) {
-    if (!this.on) return;
-    try { const a = new Audio('assets/audio/' + name + '.mp3'); a.volume = 0.7; a.play().catch(() => { }); } catch (e) { }
+    if (!this.sfxOn) return;
+    try {
+      const a = new Audio('assets/audio/' + name + '.mp3');
+      a.volume = 0.7 * this.gain;
+      a.play().catch(() => { });
+      this.playing = this.playing.filter((x) => !x.paused);
+      this.playing.push(a);
+      a.addEventListener('ended', () => { this.playing = this.playing.filter((x) => x !== a); });
+    } catch (e) { }
+  },
+  /* 원작 EFC_mdaPlayEFFECT2 — 진행 중인 효과음을 모두 멈추고 하나만 재생 */
+  sfx2(name) { this.stopSfx(); this.sfx(name); },
+  stopSfx() { this.playing.forEach((a) => { try { a.pause(); } catch (e) { } }); this.playing = []; },
+  /* 원작 EFC_mdaVIBRATE — 진동은 화면 흔들림이 아니라 기기 진동 */
+  vibrate(ms) {
+    if (!this.vib || !navigator.vibrate) return;
+    try { navigator.vibrate(this.vib === 2 ? ms : Math.max(8, Math.round(ms / 2))); } catch (e) { }
   },
 };
+
+/* 원작 `GameCanvas_mdaPlay` 0x60a91 — 화면 상태(GameData.field_4)와 맵 속성으로 BGM을 고른다.
+   필드(1·15·17~20)는 `.mif` mapType(=MK.maps[a].g) 하나로 결정되고,
+   레인타운(6)·에디스타운(36)·가리프타운(66)만 따로 02_town, 나머지는 mapType 순서대로다.
+     0 → 04_forest · 1·4(사막·던전) → 06_cave · 2 → 07_temple · 3 → 05_beach · 5 → 03_inside · 6/기타 → 11_air2 */
+const BGM_TOWN_AREAS = [6, 36, 66];function bgmForArea(area) {
+  if (BGM_TOWN_AREAS.indexOf(area) >= 0) return 'town';
+  const g = ((MK.maps || {})[area] || {}).g;
+  if (g === 0) return 'field';
+  if (g === 1 || g === 4) return 'cave';
+  if (g === 2) return 'temple';
+  if (g === 3) return 'beach';
+  if (g === 5) return 'inside';
+  return 'air2';
+}
+
+/* 원작 환경설정(msg.fxt 203 사운드 · 204 볼륨 · 205 진동)의 세 줄 — 값은 오른쪽 버튼을 눌러 단계적으로 바뀐다 */
+function audioOptionRows(body) {
+  const MODE = ['모두', '효과음', '배경음'];
+  const VIB = ['끔', '약', '강'];
+  const cyc = (label, valFn, nextFn, sub) => {
+    const r = el('<div class="row"><div class="grow"><div class="t1">' + label + '</div>' + (sub ? '<div class="t2">' + sub + '</div>' : '') + '</div></div>');
+    const b = el('<button class="btn small">' + valFn() + '</button>');
+    b.onclick = () => {
+      nextFn();
+      Audio2.store(); Audio2.apply();
+      b.textContent = valFn();
+    };
+    r.appendChild(b); body.appendChild(r);
+  };
+  cyc('사운드', () => MODE[Audio2.mode], () => {
+    Audio2.mode = (Audio2.mode + 1) % 3;
+    UI.topToast('사운드 ' + MODE[Audio2.mode]);
+  }, '모두 · 효과음만 · 배경음만 (원작 사운드)');
+  cyc('볼륨', () => Audio2.vol + ' / 5', () => {
+    Audio2.vol = (Audio2.vol + 1) % 6;
+    if (Audio2.vol > 0) setTimeout(() => Audio2.sfx('select'), 40);   /* 원작은 볼륨 변경 때 123(23_effe9)을 들려준다 */
+  }, '0~5 단계 · 0이면 모든 소리를 멈춤 (원작 볼륨)');
+  cyc('진동', () => VIB[Audio2.vib], () => {
+    Audio2.vib = (Audio2.vib + 1) % 3;
+    Audio2.vibrate(30);
+  }, '기기 진동 (원작 진동 설정)');
+}
 
 /* ---------------------------------------------------------- sprite draw */
 function spriteRect(rec) { return rec; }
@@ -1429,10 +1521,8 @@ const Field = {
       this._plateT = setTimeout(() => plate.classList.remove('on'), hint ? 3200 : 2200);
     }
     const ch = MK.chapters.find((c) => c.id === S.ch);
-    const at = (MK.maps[area] || {}).t;
-    /* 원작 BGM 10곡 — 지역 성격별 */
-    Audio2.play(area >= 97 ? 'island' : at === 2 ? 'temple' : at === 4 ? 'cave' : at === 5 ? 'town'
-      : at === 3 ? 'beach' : at === 6 ? 'air1' : 'field');
+    /* V1.5.0 — 원작 GameCanvas_mdaPlay: 맵 속성(.mif mapType)으로 BGM 결정 */
+    Audio2.play(bgmForArea(area));
     save();
     /* V1.4.2 — 첫 필드 진입 때 한 번, 어디로 가고 무엇을 하는지 대사로 안내
        (프롤로그·이벤트 대사가 떠 있으면 건너뛰고 다음 진입에서 다시 시도한다) */
@@ -2899,7 +2989,10 @@ const Battle = {
     /* V1.4.7 — 이전 전투가 카메라 팬 도중 끝났어도 화면이 밀린 채로 시작하지 않게 초기화 */
     { const s0 = $('#battleScreen'); if (s0) { clearTimeout(this._panT); s0.style.transition = ''; s0.style.transform = ''; } }
     { const al = $('#acqLog'); if (al) al.innerHTML = ''; }   /* 필드에서 남은 획득 알림 정리 */
-    Audio2.play('battle');
+    Audio2.play(this.boss ? 'rank' : 'battle');   /* 원작 08_battle · 이벤트/보스 전투는 09_rank */
+    /* 원작 Game_Ready_Battle_mPaint → EFC_mdaPlayEFFECT2(124) : 진행 중 소리를 끊고 전투 시작음 */
+    Audio2.sfx2('bstart');
+    Audio2.vibrate(40);
     this.drawBg();
     this.render(true);
     $('#btnAuto').classList.remove('on');
@@ -3548,7 +3641,7 @@ const Battle = {
     const m = this.ally[i];
     if (!m || !applyItemToMon(it, k, m, this)) { UI.topToast('지금은 효과가 없다'); this.itemWin(); return; }
     S.items[k] -= 1;
-    Audio2.sfx('heal');
+    Audio2.sfx('levelup');   /* Ball_stdUseEx → EFC_mdaPlayEFFECT(128) — 회복·아이템 사용음 */
     this.log(itemName(k) + ' 사용! ' + monOf(m.no).name + ' · ' + itemEffectText(it));
     this.render(false);
     this.finish(560);
@@ -3591,7 +3684,7 @@ const Battle = {
     if (!S.items.potion) { UI.topToast('포션이 없다'); return this.openWheel(); }
     S.items.potion--;
     a.hp = Math.min(a.max, a.hp + 40);
-    Audio2.sfx('heal');
+    Audio2.sfx('levelup');   /* Ball_stdUseEx → EFC_mdaPlayEFFECT(128) — 회복·아이템 사용음 */
     this.popText('.mon.ally[data-i="' + this.lead + '"]', '+40', 'heal');
     this.log('포션을 사용했다. ' + monOf(a.no).name + '의 HP가 회복됐다!');
     this.render(false);
@@ -3783,7 +3876,7 @@ const Battle = {
     const skillName = (mon.skill || '').split('/')[0] || '스킬';
     setTimeout(() => {
       if (!this.on) return;
-      Audio2.sfx('hit');
+      Audio2.sfx(isSkill ? 'skill' : 'hit');   /* 원작 Battle_dmg1SKILL/dmg2SKILL → EFC_mdaPlayEFFECT(138). 물리는 종별 공격음(근사치) */
       /* 명중 판정 — SPD 차이로 회피한다. 빗나가면 원작 b_number 의 'M i S' 글리프를 띄운다. */
       const acc = 0.94 + clamp((this.spdOf(a) - this.spdOf(tgt)) * 0.012, -0.07, 0.07);
       if (Math.random() > acc) {
@@ -3933,7 +4026,7 @@ const Battle = {
 
     /* 2) Capture_Action_init — 대상 왼쪽 자리, 주인공 h_b_01 등장, 효과음 116 (16_effe2) */
     node.classList.add('cap-target');
-    Audio2.sfx('levelup');   // 116 = 16_effe2.ogg (= 기존 mini-app levelup.mp3 와 같은 음원)
+    Audio2.sfx2('capstart');   /* 원작 Battle_Capture_Action_init → EFC_mdaPlayEFFECT2(116) */
     const sr = scr.getBoundingClientRect();
     const hr = node.getBoundingClientRect();
     const tcx = hr.left - sr.left + hr.width / 2;
@@ -4094,6 +4187,7 @@ const Battle = {
     this.auto = false;
     const btnAuto = $('#btnAuto'); if (btnAuto) btnAuto.classList.remove('on');
     const win = result === true;
+    if (win) { Audio2.sfx2('victory'); Audio2.vibrate(30); }   /* 원작 Battle_Win_init → EFC_mdaPlayEFFECT2(115) */
     this.ally = this.ally || [];
     this.enemy = this.enemy || [];
     if (win) {
@@ -4108,6 +4202,7 @@ const Battle = {
           let up = false;
           while (real.exp >= expNeed(real.lv) && real.lv < 99) { real.exp -= expNeed(real.lv); real.lv++; up = true; real.sp = SP_MAX; }
           if (a.hp > 0) real.hp = Math.max(1, Math.min(maxHp(real), a.hp));
+          if (up) Audio2.sfx('levelup');   /* 원작 Battle_Win_mRun → EFC_mdaPlayEFFECT(128) */
           rows.push({ no: real.no, name: monOf(real.no).name, gain, lv: real.lv, pct: Math.min(99, Math.round((real.exp || 0) / expNeed(real.lv) * 100)), up });
         } else {
           rows.push({ no: a.no, name: monOf(a.no).name, gain, lv: a.lv, pct: 0, up: false });
@@ -4389,7 +4484,7 @@ const Acq = {
     body.appendChild(el('<small>' + (how || '아이템을 획득했습니다!') + '</small>'));
     row.appendChild(body);
     box.appendChild(row);
-    Audio2.sfx('ui');
+    Audio2.sfx('select');
     while (box.children.length > 5) this.drop(box.firstElementChild);
     row._t = setTimeout(() => this.drop(row), 4600);
   },
@@ -4540,7 +4635,6 @@ function startWild(forceNo) {
     enemy.push(mkWild(no, lv));
     markDex(no, false);
   }
-  Audio2.sfx('encounter');
   const fl = $('#encFlash');
   if (fl) { fl.style.opacity = '.9'; setTimeout(() => { fl.style.opacity = '0'; }, 110); }
   setTimeout(() => Battle.start({ enemy }), 180);
@@ -4608,7 +4702,7 @@ function talk(n) {
     Dlg.open([{ who: n.name, portrait: n.portrait, text: '다친 몬스터는 내게 맡겨. 잠깐이면 돼.' }], () => {
       S.party.forEach((m) => { m.hp = maxHp(m); });
       UI.hud(); save(); UI.topToast('파티를 회복했다');
-      Audio2.sfx('heal');
+      Audio2.sfx('levelup');   /* Ball_stdUseEx → EFC_mdaPlayEFFECT(128) — 회복·아이템 사용음 */
     });
     return;
   }
@@ -4967,7 +5061,7 @@ function usePotionOn(m) {
   const before = m.hp;
   if (!applyItemToMon(it, k, m, null)) return false;
   S.items[k] -= 1;
-  Audio2.sfx('heal');
+  Audio2.sfx('levelup');   /* Ball_stdUseEx → EFC_mdaPlayEFFECT(128) — 회복·아이템 사용음 */
   save(); UI.hud();
   Acq.item(k, 0, nm + ' HP +' + (m.hp - before), { keep: true });
   UI.topToast(josa(nm, '이') + ' HP +' + (m.hp - before) + ' · ' + it.name + ' ' + S.items[k] + '개 남음');
@@ -5064,7 +5158,7 @@ const Panels = {
   open(name) {
     $('#panel').classList.remove('hide');
     $('#pBody').innerHTML = '';
-    Audio2.sfx('ui');
+    Audio2.sfx('select');
     const alias = { bag: 'item', menu: 'option', net: 'net' };
     this.cur = alias[name] || name;
     this.tabbar();
@@ -5645,7 +5739,7 @@ const Panels = {
         if (!(S.items[k] > 0)) { UI.topToast('아이템이 없다'); return; }
         if (!applyItemToMon(it, k, m, null)) { UI.topToast('지금은 효과가 없다'); return; }
         S.items[k] -= 1;
-        Audio2.sfx('heal');
+        Audio2.sfx('levelup');   /* Ball_stdUseEx → EFC_mdaPlayEFFECT(128) — 회복·아이템 사용음 */
         UI.toast(it.name + ' 사용 · ' + monName(m) + ' ' + itemEffectText(it));
         save(); UI.hud();
         if ((S.items[k] || 0) > 0) this.usePick(k); else this.item();
@@ -5722,7 +5816,7 @@ const Panels = {
       b.onclick = fn; r.appendChild(b); body.appendChild(r);
     };
     mk('저장', () => { save(); UI.topToast('저장했다'); }, '진행 상황을 저장합니다');
-    mk('사운드', () => { Audio2.on = !Audio2.on; if (!Audio2.on) Audio2.stop(); else Audio2.play('field'); UI.topToast('사운드 ' + (Audio2.on ? '켜짐' : '꺼짐')); }, '배경음과 효과음');
+    audioOptionRows(body);
     mk('월드맵', () => this.open('world'), '지역과 퀘스트 위치');
     mk('원작 이벤트', () => this.events(), 'evtlist.fxt 62개 스토리 진행표');
     mk('미지의 섬', () => this.open('island'), 'CH.6 이후 해금');
@@ -5929,7 +6023,7 @@ const Panels = {
       r.appendChild(b); body.appendChild(r);
     };
     mk('저장', () => { save(); UI.topToast('저장했다'); }, '진행 상황을 저장합니다');
-    mk('사운드', () => { Audio2.on = !Audio2.on; if (!Audio2.on) Audio2.stop(); else Audio2.play('field'); UI.topToast('사운드 ' + (Audio2.on ? '켜짐' : '꺼짐')); }, '배경음과 효과음');
+    audioOptionRows(body);
     mk('타이틀로', () => { $('#panel').classList.add('hide'); Audio2.play('title'); switchScreen('title'); refreshTitle(); }, '저장 후 타이틀 화면으로');
     body.appendChild(el('<div class="t2" style="color:#5f7295;font-size:12px;margin-top:12px;line-height:1.7">원작 배틀몬스터 리부트 APK의 그래픽·사운드 리소스를 개인 감상용으로 복원한 팬게임입니다.</div>'));
   },
@@ -6190,7 +6284,7 @@ function startNewGame(el2, no) {
   S.dex = {}; markDex(starter.no, true);
   switchScreen('field');
   Field.enter(startArea, Math.floor(m.w / 2), Math.floor(m.h * 0.72));
-  Audio2.play('field');
+  Audio2.play(bgmForArea(S.area));
   save(); refreshTitle();
   UI.hud();
   const giftNew = grantLightGodGift();            /* V1.2.4 선물 — 새 게임에서도 1회 */
@@ -6320,7 +6414,7 @@ function boot() {
       if (!load()) { playPrologue(startAttrSelect); return; }
       switchScreen('field');
       Field.enter(S.area, S.x, S.y);
-      Audio2.play('field');
+      Audio2.play(bgmForArea(S.area));
       UI.hud();
       UI.toast('이어서 모험을 시작한다');
       /* V1.4.4 — 세이브가 벽 속/고립 주머니에 저장돼 있었으면 바로 알린다 */
@@ -6352,8 +6446,10 @@ function boot() {
     UI.hud();
     paintSprites(document);
   });
+  /* V1.5.0 — 원작 setup.dat 처럼 사운드 설정(모드·볼륨·진동)을 먼저 읽는다 */
+  Audio2.init();
   // first touch unlock audio
-  const unlock = () => { document.removeEventListener('pointerdown', unlock); if (Audio2.on) Audio2.play('title'); };
+  const unlock = () => { document.removeEventListener('pointerdown', unlock); if (Audio2.bgmOn) Audio2.play((S && S.area != null && $('#fieldScreen') && $('#fieldScreen').classList.contains('on')) ? bgmForArea(S.area) : 'title'); };
   document.addEventListener('pointerdown', unlock);
 }
 
@@ -6369,7 +6465,7 @@ window.MK130API = {
   $, el, spCss, spDiv, itmDiv, itemOf, monCanvas, drawMonFrame, drawArt, sprFront, sprBat, monOf,
   statOf, maxHp, expNeed, expToNext, statPlus, passivesOf, psum, nickname, addToBox, save, markDex, cureSt, stText,
   EL_KR, EL_ICON, GRADE_ORDER, GRADE_COLOR, GRADE_WORD, ABIL_TXT, abilOf, monFullName, EMO, drawEmo, clamp, rnd, pick, josa, SP_MAX, SAVE_KEY,
-  newState, load, switchScreen, levelUpParty, fieldActive, assetUrl, ASSET_V,
+  newState, load, switchScreen, levelUpParty, fieldActive, assetUrl, ASSET_V, bgmForArea, audioOptionRows,
   mixResultNo, mixChancePct, mixGradeOf, MIX_JEWEL, MIX_COST, MIX_BASE_PCT,
   applyItemToMon, itemEffectText, monName, ownedItems, itmCss, MKI, PTL: (typeof PTITLE !== 'undefined' ? PTITLE : null),
 };

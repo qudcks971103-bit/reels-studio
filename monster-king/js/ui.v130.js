@@ -541,7 +541,7 @@
           const ok = A.applyItemToMon(it, it.k, m, null);
           if (!ok) return narr('지금은 효과가 없습니다');
           s.items[it.k] -= 1;
-          A.Audio2.sfx('heal'); A.save(); A.UI.hud();
+          A.Audio2.sfx('levelup'); A.save(); A.UI.hud();
           narr(it.name + ' 사용 · ' + A.monName(m));
           this.render();
         };
@@ -735,7 +735,30 @@
         b.onclick = fn;
         return b;
       };
-      box.appendChild(row('사운드', A.Audio2.on ? '켜짐' : '꺼짐', () => { A.Audio2.on = !A.Audio2.on; try { localStorage.setItem('mk_audio', A.Audio2.on ? '1' : '0'); } catch (e) {} narr('사운드 ' + (A.Audio2.on ? '켜짐' : '꺼짐')); this.render(); }));
+      const MODEN = ['모두', '효과음', '배경음'];
+      box.appendChild(row('사운드', MODEN[A.Audio2.mode], () => {
+        /* V1.5.0 — 원작 환경설정: 모두 / 효과음만 / 배경음만 3단계 */
+        A.Audio2.mode = (A.Audio2.mode + 1) % 3;
+        A.Audio2.store(); A.Audio2.apply();
+        narr('사운드 ' + MODEN[A.Audio2.mode]);
+        this.render();
+      }));
+      box.appendChild(row('볼륨', A.Audio2.vol + ' / 5', () => {
+        /* 원작 볼륨은 0~5 6단계 — 0이면 모든 소리를 멈춘다 */
+        A.Audio2.vol = (A.Audio2.vol + 1) % 6;
+        A.Audio2.store(); A.Audio2.apply();
+        if (A.Audio2.vol > 0) A.Audio2.sfx('select');
+        narr('볼륨 ' + A.Audio2.vol + ' / 5');
+        this.render();
+      }));
+      const VIBN = ['끔', '약', '강'];
+      box.appendChild(row('진동', VIBN[A.Audio2.vib], () => {
+        /* 원작 진동 3단계(MdaData[235]) — 기기 진동은 지원 기기에서만 */
+        A.Audio2.vib = (A.Audio2.vib + 1) % 3;
+        A.Audio2.store(); A.Audio2.vibrate(30);
+        narr('진동 ' + VIBN[A.Audio2.vib]);
+        this.render();
+      }));
       box.appendChild(row('도감', 'BOOK', () => { this.close(); setTimeout(() => A.Panels.open('dex'), 160); }));
       box.appendChild(row('지도', 'MAP', () => { this.close(); setTimeout(() => A.Panels.open('world'), 160); }));
       box.appendChild(row('미지의 섬', 'WARP', () => { this.close(); setTimeout(() => A.Panels.open('island'), 160); }));
@@ -745,7 +768,7 @@
         setTimeout(() => { A.Audio2.play('title'); A.switchScreen('title'); }, 200);
       }));
       wrap.appendChild(box);
-      const info = el('<div class="it-desc" style="min-height:40px"><div class="t1">[ <b>몬스터 포획왕 V1.4.2</b> ]</div><div class="t2 off">APK 배틀몬스터 리부트 UI 복원 · 개인 감상용</div></div>');
+      const info = el('<div class="it-desc" style="min-height:40px"><div class="t1">[ <b>몬스터 포획왕 V1.5.0</b> ]</div><div class="t2 off">APK 배틀몬스터 리부트 UI 복원 · 개인 감상용</div></div>');
       wrap.appendChild(info);
       body.appendChild(wrap);
     },
