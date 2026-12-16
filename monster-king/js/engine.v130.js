@@ -609,6 +609,105 @@ function mkWild(no, lv) {
   return m;
 }
 
+/* ------------------------------------------------ ⑦ 원작 전투 데미지 공식 (V1.5.1)
+   근거 = libjccvt.so(배틀몬스터 리부트 v1.0.4, work/bm7/apk/lib/armeabi-v7a)
+   · 스탯 `Ball_stdBasic` 0x2985c — 종족 기본치 item_stts.dat[S0..S5] + 속성×등급 보정 item_attr.dat[A0..A5]
+       ATK  = 2×(S0/2 + 2×(A0 + 2×(na0+P) + lv + Q))
+       DEF  = 2×(S1/4 + A1 + lv + Q + 2×(na1+P))
+       MATK = 2×(S2/2 + 2×(A2 + 2×(na2+P) + lv + Q))
+       MDEF = 2×(S3/4 + A3 + lv + Q + 2×(na3+P))
+       HP성장 = ((na4+P+5×A4+lv+Q)×4 + S4/2)×3/2, 최대HP = HP성장 + 30 + na4×(HP성장/20)
+       SPD = na5×(na5+lv+(S5+A5)/2+Q+2P)/2 + ((S5+A5)/2+lv+Q+na5+2P)×10
+       (na = 별명능력 ±1 표 0x7c324 · P = 특수변형 +0x2a, 미구현=0 · Q = 강화단계 +0x2b)
+   · 명중 `Param_dmgIsRATE` 0x36e90 — 레벨차 d = 공격−수비: d>10 100%, −9≤d≤10 95%, −19≤d≤−10 90%, d<−19 85%
+       (SPD·회피 스탯은 쓰지 않는다. 대상이 특정 조건이면 무조건 명중)
+   · 물리 `Param_dmg1BASIC` 0x37e94 — 피해 = max(0, ⌊atk%×atkStat/100⌋ − max(0, ⌊def%×defStat/100⌋)) · 속성 상성 없음
+       `Param_atk1DAMAGE` 0x36fb4 — atkStat = (ATK%×ATK+99)/100 + ATK + ATK×(rand()%3)/100 + na0×ATK/20
+       `Param_def1DAMAGE` 0x36f80 — defStat = (DEF%×DEF+99)/100 + DEF + na1×DEF/20
+       atk%/def% = ACTIVE(기본 100 + 버프) + PASSIVE
+   · 마법 `Param_dmg2BASIC` 0x3764c — 같은 식을 MATK/MDEF 로(atk2/def2 DAMAGE 0x36f40·0x36f0c). 속성 상성만 배율:
+       `Param_attrStrength` 0x35d40 +1(유리) 이면 +40%(×1.4), −1(불리) 이면 −60%(×0.4)
+   · 크리 `Param_atk1CRITICAL` 0x37c3c · `Param_atk2CRITICAL` 0x373d4 — 확률% = 레벨차>5 ? 30 : (≥−2 ? 20 : (≥−8 ? 5 : 1))
+       + 유리상성 10 + 패시브, 피해 +50%. 원작은 이 판정을 스킬(dmg1/2SKILL) 경로에서만 부른다.
+   미니앱 HP 는 아직 원작 스케일이 아니라(원작 Lv1 커먼 HP 247 ↔ 미니앱 46) 원작 단위로 계산한 피해를
+   그 개체의 HP 비율(미니앱 최대HP ÷ 원작 최대HP)로 환산한다 — 처치까지 걸리는 타격 수는 원작과 같다.
+   (⑨ 스탯·성장 단계에서 HP 를 원작 값으로 옮기면 계수는 1이 된다) */
+const NICK_AB = [[0, 0, 0, 0, 0, 0], [1, -1, 0, 0, 0, 0], [-1, 1, 0, 0, 0, 0],
+  [0, 0, 1, -1, 0, 0], [0, 0, -1, 1, 0, 0], [0, 0, 0, 0, -1, 1], [0, 0, 0, 0, 1, -1]];
+const elIdx = (el) => { const i = ELCYCLE.indexOf(el); return i < 0 ? 0 : i; };
+const grIdx = (g) => { const i = GRADE_ORDER.indexOf(g); return i < 0 ? 0 : i; };
+function idiv(a, b) { return Math.trunc(a / b); }
+function naOf(ab, k) { const r = NICK_AB[clamp(ab | 0, 0, 6)] || NICK_AB[0]; return r[k] | 0; }
+function oStat(mon, lv, plus, ab) {
+  const S = (MK.spc && MK.spc[(mon.no || 1) - 1]) || [2, 6, 5, 4, 3, 3];
+  const g = MK.aga && MK.aga[elIdx(mon.element)];
+  const AT = (g && g[grIdx(mon.grade)]) || [0, 0, 0, 0, 0, 0];
+  const Q = plus | 0, P = 0, L = lv | 0;
+  const n = [0, 1, 2, 3, 4, 5].map((k) => naOf(ab, k));
+  const h = idiv(S[5] + AT[5], 2);
+  const hpb = idiv(((n[4] + P + 5 * AT[4] + L + Q) * 4 + idiv(S[4], 2)) * 3, 2);
+  return {
+    atk: 2 * (idiv(S[0], 2) + 2 * (AT[0] + 2 * (n[0] + P) + L + Q)),
+    def: 2 * (idiv(S[1], 4) + AT[1] + L + Q + 2 * (n[1] + P)),
+    matk: 2 * (idiv(S[2], 2) + 2 * (AT[2] + 2 * (n[2] + P) + L + Q)),
+    mdef: 2 * (idiv(S[3], 4) + AT[3] + L + Q + 2 * (n[3] + P)),
+    hpb,
+    hp: hpb + 30 + n[4] * idiv(hpb, 20),
+    spd: idiv(n[5] * (n[5] + L + h + Q + 2 * P), 2) + (h + L + Q + n[5] + 2 * P) * 10,
+  };
+}
+/* 원작 속성 상성 — 수(0)→화(1)→목(2)→풍(3)→광(4)→악(5)→수 로 한 바퀴 */
+function attrStrength(a, b) {
+  const i = elIdx(a), j = elIdx(b);
+  if ((i + 1) % 6 === j) return 1;
+  if ((i + 5) % 6 === j) return -1;
+  return 0;
+}
+/* 명중 — 레벨차만 쓴다(Param_dmgIsRATE 0x36e90: 1000/950/900/850 ‰) */
+function hitRate(aLv, dLv) {
+  const d = (aLv | 0) - (dLv | 0);
+  if (d > 10) return 1;
+  if (d >= -9) return 0.95;
+  if (d >= -19) return 0.9;
+  return 0.85;
+}
+/* 크리 확률% — Param_atk1/2CRITICAL */
+function critRate(att, def, lowHp) {
+  const d = (att.lv | 0) - (def.lv | 0);
+  const s = attrStrength(monOf(att.no).element, monOf(def.no).element);
+  let c = d > 5 ? 30 : (d >= -2 ? 20 : (d >= -8 ? 5 : 1));
+  if (s > 0) c += 10;
+  c += psum(att.no, ['critM', 'critH', 'critS']);
+  if (lowHp) c += psum(att.no, ['critLow']);
+  return clamp(c, 0, 100);
+}
+/* 미니앱 HP → 원작 HP 단위 환산 계수 */
+function hpUnitOf(m) {
+  const o = oStat(monOf(m.no), m.lv || 1, m.plus, m.ab);
+  return clamp((m.max || maxHp(m)) / Math.max(1, o.hp), 0.02, 1);
+}
+/* 원작 피해 계산 — magic=false 칼(물리·Param_dmg1BASIC) / true 결계(마법·Param_dmg2BASIC) */
+function calcDamage(att, def, magic, atkPct, defPct, lowHp) {
+  const am = monOf(att.no), dm = monOf(def.no);
+  const A = oStat(am, att.lv, att.plus, att.ab);
+  const D = oStat(dm, def.lv, def.plus, def.ab);
+  const r = rnd(3);
+  const aBase = magic ? A.matk : A.atk;
+  const dBase = magic ? D.mdef : D.def;
+  const aStat = aBase + idiv(aBase * r, 100) + idiv(aBase * naOf(att.ab, magic ? 2 : 0), 20);
+  const dStat = dBase + idiv(dBase * naOf(def.ab, magic ? 3 : 1), 20);
+  let raw = idiv(atkPct * aStat, 100) - Math.max(0, idiv(defPct * dStat, 100));
+  raw = Math.max(0, raw);
+  let em = 1;
+  if (magic) {
+    const s = attrStrength(am.element, dm.element);
+    if (s > 0) { raw += idiv(raw * 40, 100); em = 1.4; }
+    else if (s < 0) { raw -= idiv(raw * 60, 100); em = 0.4; }
+  }
+  const dmg = Math.max(0, Math.round(raw * hpUnitOf(def)));
+  return { dmg, em, crit: critRate(att, def, lowHp) };
+}
+
 /* ---------------------------------------------------------- 상태이상 (원작 스킬 설명 기반) */
 const STATUS = {
   poison: { kr: '독', color: '#b06cff', fx: 'poison' },
@@ -3811,8 +3910,8 @@ const Battle = {
     setTimeout(() => {
       if (!this.on) return;
       Audio2.sfx('hit');
-      const acc = 0.93 + clamp((this.spdOf(src) - this.spdOf(a)) * 0.012, -0.07, 0.07);
-      if (Math.random() > acc) {
+      /* V1.5.1 — 명중은 레벨차만(원작 `Param_dmgIsRATE` 0x36e90). SPD 차이 보정은 원작에 없다 */
+      if (Math.random() > hitRate(src.lv, a.lv)) {
         this.showMiss('.mon.ally[data-i="' + ai + '"]');
         this.log(tgtMon.name + '의 공격! 하지만 ' + tmon.name + '은(는) 피했다!');
         Audio2.sfx('flee');
@@ -3823,14 +3922,14 @@ const Battle = {
          (5프레임×50ms=250ms) 밀렸다 돌아온다. 흰 플래시·좌우 지터는 원작에 없다. */
       if (node) { node.classList.add('knockR'); setTimeout(() => node.classList.remove('knockR'), 260); }
       FX.play('.mon.ally[data-i="' + ai + '"]', this.elemFx(tgtMon.element), { size: 130 });
-      /* V1.1.0 밸런스 유지: 적 공격력 ×0.85, 아군 방어 계수 0.60 */
-      const atk = statOf(tgtMon, 'atk', src.lv) * 0.85 * (1 + psum(src.no, ['atkM', 'atkH']) / 100);
-      const def = statOf(tmon, 'defense', a.lv, a.plus) * 0.6 * (1 + psum(a.no, ['defM', 'defH', 'defS', 'defLow']) / 100);
-      const em = this.elemMult(tgtMon.element, tmon.element);
-      let dmg = Math.max(1, Math.round((atk - def) * em * (0.9 + Math.random() * 0.2)));
-      if (this.guards[ai]) dmg = Math.max(1, Math.round(dmg * 0.45));
+      /* V1.5.1 — 적의 칼 공격은 원작 물리식(Param_dmg1BASIC). 속성 상성 배율은 물리에 없다 */
+      const atkPct = 100 + psum(src.no, ['atkM', 'atkH']);
+      const defPct = 100 + psum(a.no, ['defM', 'defH', 'defS', 'defLow']);
+      const cd = calcDamage(src, a, false, atkPct, defPct, false);
+      let dmg = cd.dmg;
+      if (this.guards[ai]) dmg = Math.round(dmg * 0.45);
       a.hp = Math.max(0, a.hp - dmg);
-      this.popText('.mon.ally[data-i="' + ai + '"]', '-' + dmg, em > 1 ? 'crit' : '');
+      this.popText('.mon.ally[data-i="' + ai + '"]', '-' + dmg, '');
       let extra = '';
       const st = skillStatus(tgtMon);
       if (st && a.hp > 0) {
@@ -3846,12 +3945,6 @@ const Battle = {
       if (a.hp <= 0) this.log(josa(tmon.name, '이') + ' 쓰러졌다...');
       this.finish(460);
     }, 220);
-  },
-
-  elemMult(atkEl, defEl) {
-    if (STRONG[atkEl] === defEl) return 1.6;
-    if (STRONG[defEl] === atkEl) return 0.62;
-    return 1;
   },
 
   /* 아군 공격 — 칼(물리)은 상성 무시, 결계(스킬)는 상성 적용 (원작 조작법) */
@@ -3877,26 +3970,27 @@ const Battle = {
     setTimeout(() => {
       if (!this.on) return;
       Audio2.sfx(isSkill ? 'skill' : 'hit');   /* 원작 Battle_dmg1SKILL/dmg2SKILL → EFC_mdaPlayEFFECT(138). 물리는 종별 공격음(근사치) */
-      /* 명중 판정 — SPD 차이로 회피한다. 빗나가면 원작 b_number 의 'M i S' 글리프를 띄운다. */
-      const acc = 0.94 + clamp((this.spdOf(a) - this.spdOf(tgt)) * 0.012, -0.07, 0.07);
-      if (Math.random() > acc) {
+      /* 명중 판정 — V1.5.1 원작 `Param_dmgIsRATE`(0x36e90): 레벨차 100/95/90/85%. SPD 회피 보정은 원작에 없다.
+         빗나가면 원작 b_number 의 'M i S' 글리프를 띄운다. */
+      if (Math.random() > hitRate(a.lv, tgt.lv)) {
         this.showMiss('.mon.enemy[data-i="' + ti + '"]');
         this.log(mon.name + '의 ' + (isSkill ? skillName : '공격') + '! 하지만 ' + tm.name + '에게 맞지 않았다!');
         Audio2.sfx('flee');
         return this.finish(520);
       }
-      const pAtk = psum(a.no, ['atkM', 'atkH', 'atkLow', 'atkStack']);
+      /* V1.5.1 — 원작 데미지식. 칼 = 물리(Param_dmg1BASIC, 상성·크리 없음),
+         결계 = 마법(Param_dmg2BASIC, MATK/MDEF + 상성 ×1.4/×0.4 + 크리).
+         atk% = 액티브·패시브 버프(기본 100), 속성 강화(S.boost)는 결계에만 %p 로 더한다. */
       const lowHp = a.hp / (a.max || maxHp(a)) <= 0.3;
-      const boost = isSkill ? (1 + (S.boost[mon.element] || 0) * 0.05) : 1;
-      const atk = statOf(mon, 'atk', a.lv, a.plus) * 1.5 * mult * boost * (1 + pAtk / 100) * (lowHp ? 1 + psum(a.no, ['atkLow']) / 100 : 1);
-      const pDef = psum(tgt.no, ['defM', 'defH', 'defS']);
-      const def = statOf(tm, 'defense', tgt.lv) * 0.45 * (1 + pDef / 100);
-      /* 물리 공격은 상성 무시, 스킬만 상성 1.6 / 0.62 */
-      const em = isSkill ? this.elemMult(mon.element, tm.element) : 1;
-      let dmg = Math.max(1, Math.round((atk - def) * em * (0.9 + Math.random() * 0.2)));
-      const pCrit = (psum(a.no, ['critM', 'critH', 'critS']) / 100) * 0.5 + (lowHp ? psum(a.no, ['critLow']) / 200 : 0);
-      const crit = Math.random() < 0.08 + pCrit;
-      if (crit) dmg = Math.round(dmg * 1.6);
+      const atkPct = 100 + psum(a.no, ['atkM', 'atkH', 'atkStack']) + (lowHp ? psum(a.no, ['atkLow']) : 0)
+        + (isSkill ? 5 * (S.boost[mon.element] || 0) : 0);
+      const defPct = 100 + psum(tgt.no, ['defM', 'defH', 'defS']);
+      const cd = calcDamage(a, tgt, !!isSkill, atkPct, defPct, lowHp);
+      const em = cd.em;
+      let dmg = cd.dmg;
+      /* 크리 — 원작 Param_atk1/2CRITICAL 확률표 + 50% 증폭 */
+      const crit = isSkill && Math.random() * 100 < cd.crit;
+      if (crit) dmg += idiv(dmg * 50, 100);
       if (isSkill) { a.sp = Math.max(0, (a.sp === undefined ? SP_MAX : a.sp) - 1); }
       const pNull = psum(tgt.no, ['nullM', 'nullH']);
       if (pNull && Math.random() < pNull / 300) {
@@ -6454,6 +6548,9 @@ function boot() {
 }
 
 window.MK_DEBUG = { get S() { return S; }, IMG, Stage, Dlg, Field, Battle, Panels, FX, startWild, startBoss, save, load, newState, NPCS, Pop, Attr, ResultWin, WorldMap, TouchFx, Acq, STORY, QS, maxHp, monOf, statOf,
+  /* V1.5.1 — ⑦ 원작 데미지 공식 검증용 */
+  oStat, attrStrength, hitRate, critRate, hpUnitOf, calcDamage,
+  testBattleEx(n, lv, no) { const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild((no || 1) + i, lv || 5)); Battle.start({ enemy: arr }); },
   spriteIndex() { return SPR; }, sprFront, sprBat, migrateSave,
   testBattle(n, lv) { const pool = poolFor(S.ch); const arr = []; for (let i = 0; i < (n || 1); i++) arr.push(mkWild(pool[i % pool.length], lv || 5)); Battle.start({ enemy: arr }); } };
 
@@ -6464,6 +6561,7 @@ window.MK130API = {
   MON, ITEM, MKD, MKI, AT, UAR, SPR, IMG, Stage, Audio2, UI, Field, Battle, Panels, Dlg, FX, Pop, Acq, QS,
   $, el, spCss, spDiv, itmDiv, itemOf, monCanvas, drawMonFrame, drawArt, sprFront, sprBat, monOf,
   statOf, maxHp, expNeed, expToNext, statPlus, passivesOf, psum, nickname, addToBox, save, markDex, cureSt, stText,
+  oStat, attrStrength, hitRate, critRate, hpUnitOf, calcDamage,
   EL_KR, EL_ICON, GRADE_ORDER, GRADE_COLOR, GRADE_WORD, ABIL_TXT, abilOf, monFullName, EMO, drawEmo, clamp, rnd, pick, josa, SP_MAX, SAVE_KEY,
   newState, load, switchScreen, levelUpParty, fieldActive, assetUrl, ASSET_V, bgmForArea, audioOptionRows,
   mixResultNo, mixChancePct, mixGradeOf, MIX_JEWEL, MIX_COST, MIX_BASE_PCT,
