@@ -303,8 +303,8 @@ function itmDiv(k, cls) {
 function itemEffectText(it) {
   if (!it) return '';
   const e = it.eff;
-  if (it.cat === 'hp') return e >= 999 ? 'HP 가득 회복' : 'HP ' + e + ' 회복';
-  if (it.cat === 'sp') return e >= 5 ? 'SP 가득 회복' : 'SP ' + e + ' 회복';
+  if (it.cat === 'hp') return e >= 100 ? 'HP 가득 회복' : '최대 HP의 ' + e + '% 회복';
+  if (it.cat === 'sp') return e >= 10 ? 'SP 가득 회복' : 'SP ' + e + ' 회복';
   if (it.cat === 'full') return 'HP·SP 가득 회복';
   if (it.cat === 'fullcure') return 'HP 가득 · 상태이상 치료';
   if (it.cat === 'cure') return e === 'all' ? '모든 상태이상 치료' : ({ poison: '독', sleep: '잠', curse: '저주', confuse: '혼란', freeze: '동결', silence: '침묵' }[e] || e) + ' 치료';
@@ -5161,12 +5161,16 @@ function applyItemToMon(it, k, m, battle) {
   const pop = (txt, cls) => { if (battle) battle.popText('.mon.' + (battle.ally.indexOf(m) >= 0 ? 'ally' : 'enemy') + '[data-i="' + (battle.ally.indexOf(m) >= 0 ? battle.ally.indexOf(m) : battle.enemy.indexOf(m)) + '"]', txt, cls); };
   switch (it.cat) {
     case 'hp':
+      /* V1.5.4 — 원작 item_basic 그룹1 의 detail[8] 은 **최대HP 대비 %** 다(포션 30·라이트 50·하이 70·엑스 90·메가 100).
+         `Ball_stdHP(ball, add, pct)` 의 pct 경로. 이전에는 20·40·70·120 을 절대값으로 썼다. */
       if (m.hp <= 0 || m.hp >= mx) return false;
-      { const before = m.hp; m.hp = Math.min(mx, m.hp + (it.eff >= 999 ? mx : it.eff)); pop('+' + (m.hp - before), 'heal'); }
+      { const before = m.hp; const heal = it.eff >= 100 ? mx : Math.max(1, Math.round(mx * it.eff / 100));
+        m.hp = Math.min(mx, m.hp + heal); pop('+' + (m.hp - before), 'heal'); }
       break;
     case 'sp':
       if (m.hp <= 0) return false;
-      { const spm = maxSp(m); const before = m.sp == null ? spm : m.sp; m.sp = Math.min(spm, before + (it.eff >= 5 ? spm : it.eff)); pop('+' + (m.sp - before), 'heal'); if (m.sp === before) return false; }
+      /* V1.5.4 — 원작 item_basic 그룹1 detail[7] = SP 절대 회복(에텔 5 · 에텔터보 10) */
+      { const spm = maxSp(m); const before = m.sp == null ? spm : m.sp; m.sp = Math.min(spm, before + it.eff); pop('+' + (m.sp - before), 'heal'); if (m.sp === before) return false; }
       break;
     case 'full':
       if (m.hp <= 0) return false;
