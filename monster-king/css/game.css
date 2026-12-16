@@ -899,6 +899,10 @@ body.talking .f-hud,body.talking .f-mini,body.talking .fkeys,body.talking .pad,b
 .cb-slot.empty{border-color:#3d5f86;box-shadow:none}
 .cb-slot.empty::after{content:'+';color:#3d5f86;font-size:24px}
 .cb-plus{font-size:12px;color:#8fd6ff}
+.cb-jew{display:flex;align-items:center;gap:4px;font-size:12px;color:#9fd0ff}
+.cb-jew .lb{flex:none;color:#9fd0ff}
+.cb-jew .mini-btn{flex:1;height:22px;font-size:12px;padding:0 4px}
+.cb-jew .mini-btn[disabled]{opacity:.45}
 .cb-info{display:flex;justify-content:space-between;font-size:12px;color:#dbe9f8;background:#0b1a2e;border:1px solid #23405e;padding:3px 6px}
 .cb-info b{color:#ffe08a;font-weight:400}
 .cb-list{max-height:26vh;overflow:auto;border:1px solid #23405e;background:#081422}

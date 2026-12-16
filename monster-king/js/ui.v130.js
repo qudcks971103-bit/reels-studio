@@ -1249,8 +1249,10 @@
       if (s.gold < A.MIX_COST) { narr('골드가 부족합니다 · G ' + fmt(A.MIX_COST) + ' 필요'); return; }
       const jewel = this.jewel;
       const pct = A.mixChancePct(gram, jewel);
+      /* Mix_Proc 0x5F4F4~0x5F57C: 판정 직전에 숨은 가산(ParamData+0xB0 블록)이 붙는다 — 표시 확률은 그대로 */
+      const bonus = A.mixBonusPct(gram);
       s.gold -= A.MIX_COST;
-      if (jewel && (s.items[jewel] || 0) > 0) s.items[jewel] = (s.items[jewel] || 0) - 1;
+      if (jewel && (s.items[jewel] || 0) > 0) s.items[jewel] = (s.items[jewel] || 0) - 1;   /* 조합석은 판정 전에 소모 */
       this.jewel = null;
       const resNo = A.mixResultNo(A1.no, B1.no, true);
       const failNo = A.mixResultNo(A1.no, B1.no, false);
@@ -1260,7 +1262,7 @@
       if (banner) { banner.className = 'mng-banner'; banner.textContent = '몬스터 조합중...'; }
       if (circle) { circle.classList.remove('burst'); void circle.offsetWidth; circle.classList.add('burst'); }
       A.Audio2.sfx('catch');
-      const ok = Math.random() * 100 < pct;
+      const ok = Math.random() * 100 < (pct + bonus);
       const rm = (mm) => {
         const pi = s.party.indexOf(mm);
         if (pi >= 0) s.party.splice(pi, 1);
@@ -1272,9 +1274,8 @@
         if (!s.party.length) s.party.push({ no: 1, lv: 1, hp: A.maxHp({ no: 1, lv: 1 }), exp: 0 });
         /* 성공·실패 모두 결과 몬스터가 나온다 (실패 = 한 등급 아래) */
         const res = A.monOf((ok ? resNo : failNo) || A1.no);
-        const lv = Math.max(1, Math.floor((A1.lv + B1.lv) / 2));
-        const nm = { no: res.no, lv, hp: 0, exp: 0, plus: Math.max(A1.plus || 0, B1.plus || 0), nick: A.nickname(res.no) };
-        nm.hp = A.maxHp(nm);
+        const nm = A.mixMakeResult(A1, B1, ok ? resNo : failNo);   /* 강화/교감도 평균·특수변형·지능 계승 */
+        const lv = nm.lv;
         s.box.push(nm);
         A.markDex(res.no, true);
         const stt = stat(); stt.combine = (stt.combine || 0) + 1;
@@ -1282,7 +1283,8 @@
         this.banner = { mode: 'combine', txt: txt, cls: ok ? 'ok' : 'fail' };
         if (banner) { banner.className = 'mng-banner ' + (ok ? 'ok' : 'fail'); banner.textContent = txt; }
         if (ok) A.Audio2.sfx('levelup'); else A.Audio2.sfx('flee');
-        narr(txt + ' · ' + res.name + ' Lv.' + lv + ' · ' + (A.GRADE_WORD[res.grade] || res.gradeKr) + ' · ' + K[res.element]);
+        narr(txt + ' · ' + res.name + ' Lv.' + lv + ' · ' + (A.GRADE_WORD[res.grade] || res.gradeKr) + ' · ' + K[res.element] +
+          (bonus ? ' · 조합 확률 ' + bonus + '% 증가' : ''));
         this.busy = false;
         this.a = null; this.b = null; this.sel = 0;
         A.save(); A.UI.hud();

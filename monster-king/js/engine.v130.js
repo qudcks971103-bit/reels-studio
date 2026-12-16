@@ -248,7 +248,7 @@ const Stage = {
 const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null, obj: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.5.6';
+const ASSET_V = '1.5.7';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -5467,6 +5467,16 @@ const MIX_TYPE_SUM = [3, 3, 4, 1, 5, 2, 0, 3, 4, 5, 1];
 const MIX_BASE_PCT = [100, 90, 80, 15, 10, 0];
 const MIX_JEWEL = { j0: { name: '행운의보석', mul: 170 }, j1: { name: '신의보석', mul: 220 } };
 const MIX_COST = 200;
+/* V1.5.7 — Mix_Proc 의 숨은 가산 블록(0x5F4F4~0x5F57C). `ParamData+0xB0`(1바이트) = C 일 때
+   tier = (C==0) ? 1 : (C-1)/30+1, 먼저 `rand()%100 < tier*10` 이면 표 0x7F074(8행×6열, 등급 열)에서
+   `bonus = table[(tier-1)*6 + A등급]` 을 조합 확률에 **더하고** msg.fxt 557(`조합 확률 %d%% 증가`) 창을 띄운다.
+   Param_stdInit(0x394a4)이 +0xb0(u16)=0 으로 시작하고 이 값을 올리는 코드는 바이너리에 없다 → 실제로는 tier1·10%.
+   그래서 표시 확률(=`Game_Monster_Mix_Percent`, 가산 없음)과 실제 판정 확률이 10% 확률로 이만큼 달라진다. */
+const MIX_BONUS = [
+  [5, 4, 3, 2, 1, 1], [6, 5, 4, 3, 1, 1], [7, 6, 5, 4, 2, 2], [8, 7, 6, 5, 2, 2],
+  [9, 8, 7, 6, 3, 3], [10, 9, 8, 7, 3, 3], [11, 10, 9, 8, 4, 4], [12, 11, 10, 9, 4, 4],
+];
+const MIX_BONUS_C = 0;          /* ParamData+0xB0 — set 하는 코드 없음(새 게임 0) */
 
 const MIX_GROUPS = (() => {
   const g = {};
@@ -5486,7 +5496,9 @@ const MIX_T = {
   c4g4: [3, 0, 0, 1, 2, 3, 3],
   c5g4: [0, 0, 1, 2, 3, 4, 4],
   c4g5: [0, 0, 0, 1, 2, 1, 3, 3, 3],
-  c5g5: [0, 1, 0, 1, 2, 3, 3, 3, 3],
+  /* 0x7EDF8 점프테이블 실측 = [0,1,0,1,2,3,4,4,3] (V1.5.7 에서 정정 — 아래 세 칸이 3,3,3 이었다).
+     이 칸은 후보 5·재료 그룹 5, 즉 (등급5=갓) 재료라 실제 조합에서는 닿지 않는다(갓은 조합 불가). */
+  c5g5: [0, 1, 0, 1, 2, 3, 4, 4, 3],
 };
 function mixPick(cand, gsz, s) {
   if (cand === 3) {
@@ -5532,11 +5544,46 @@ function mixResultNo(noA, noB, success) {
   return cand[k];
 }
 
-/* 표시·판정 확률 (%) — 등급별 기본 × 조합석 배율, 최대 100 */
+/* 표시 확률 (%) — `Game_Monster_Mix_Percent` 0x45a680: 등급별 기본 × 조합석 배율(정수 나눗셈), 100 클램프.
+   조합석은 아이템 type 7 · sub 4(행운의보석)=×170/100, sub 5(신의보석)=×220/100 일 때만 붙는다(asm 0x5a6xx). */
 function mixChancePct(gradeIdx, jewelKey) {
   const base = MIX_BASE_PCT[gradeIdx] || 0;
-  const mul = (jewelKey && MIX_JEWEL[jewelKey]) ? MIX_JEWEL[jewelKey].mul / 100 : 1;
-  return Math.min(100, Math.round(base * mul));
+  const mul = (jewelKey && MIX_JEWEL[jewelKey]) ? MIX_JEWEL[jewelKey].mul : 100;
+  return Math.min(100, Math.trunc((base * mul) / 100));
+}
+/* 판정용 확률 — Mix_Percent() + 숨은 가산(위 MIX_BONUS). 가산이 붙으면 msg.fxt 557 문구를 돌려준다. */
+function mixBonusPct(gradeIdx) {
+  const C = MIX_BONUS_C | 0;
+  const tier = C ? Math.trunc((C - 1) / 30) + 1 : 1;
+  if (Math.floor(Math.random() * 100) < tier * 10) {
+    const row = MIX_BONUS[Math.min(tier, 8) - 1] || MIX_BONUS[0];
+    return row[clamp(gradeIdx | 0, 0, 5)] | 0;
+  }
+  return 0;
+}
+/* `Ball_stdSet` 로 넘기는 지능(+0x2e) — asm 0x5f464~0x5f6d6:
+   두 재료 모두 0 보다 크면 **둘 중 하나를 무작위로**, 한쪽만 크면 **큰 쪽**, 둘 다 0 이면 0(넘기지 않음). */
+function mixAbOf(a, b) {
+  const x = (a && a.ab > 0) ? (a.ab | 0) : 0;
+  const y = (b && b.ab > 0) ? (b.ab | 0) : 0;
+  if (x > 0 && y > 0) return Math.random() < 0.5 ? x : y;
+  return Math.max(x, y);
+}
+/* 조합 결과 개체 — `Ball_stdSet`(0x2a0f0) 스택인자로 재료의 +0x2b(강화)·+0x28(교감도)·+0x2a(특수변형)·+0x2e(지능)를
+   물려받고, 이어지는 `Ball_stdInit(-1,100,100,100,100)` 이 허기 100·HP·SP 100% 로 채운다(asm 0x5f77c~0x5f7d2).
+   · 강화 = 두 재료 평균(내림, 0x2b)             · 교감도 = 두 재료 평균(내림, 0x28)
+   · 특수변형 = **A(첫 칸)** 가 각성이면 3(0x2a)   · 지능 = mixAbOf()
+   이전 구현은 강화 max·지능 무작위·feel 0 이었다. */
+function mixMakeResult(A1, B1, resNo) {
+  const resMon = monOf(resNo || A1.no);
+  const lv = Math.max(1, Math.floor(((A1.lv || 1) + (B1.lv || 1)) / 2));
+  const plus = Math.floor(((A1.plus | 0) + (B1.plus | 0)) / 2);
+  const feel = Math.floor(((A1.feel | 0) + (B1.feel | 0)) / 2);
+  const sv = A1.sv ? 3 : 0;
+  const ab = mixAbOf(A1, B1);
+  const nm = { no: resMon.no, lv, hp: 0, exp: 0, plus, nick: nickname(resMon.no), ab, feel, sv, sp: null, st: {} };
+  nm.hp = maxHp(nm); nm.sp = maxSp(nm);
+  return nm;
 }
 
 const Panels = {
@@ -6239,6 +6286,21 @@ const Panels = {
     const gA = cs.a != null && list[cs.a] ? GRADE_ORDER.indexOf(monOf(list[cs.a].no).grade) : -1;
     const gB = cs.b != null && list[cs.b] ? GRADE_ORDER.indexOf(monOf(list[cs.b].no).grade) : -1;
     const rate = (same && gA >= 0 && gA < 5) ? mixChancePct(gA, this._jewel) : 0;
+    /* 조합석 슬롯 — 원작 `Game_Monster_Mix_SetJewel` 은 가방의 조합석(행운의보석·신의보석)만 목록에 올리고,
+       시도할 때 슬롯의 조합석을 소모한다(Mix_Proc 0x5F586~). ×1.7 / ×2.2 는 `Mix_Percent` 0x5a6xx. */
+    const jl = el('<div class="cb-jew"></div>');
+    const mkJ = (key, label) => {
+      const n = key ? (S.items[key] || 0) : 0;
+      const b = el('<button class="mini-btn' + (this._jewel === key ? ' dark' : '') + '">' + label + (key ? ' ×' + n : '') + '</button>');
+      if (key && !n) b.setAttribute('disabled', 'disabled');
+      b.onclick = () => { this._jewel = key; Audio2.sfx('select'); this.combine(); };
+      return b;
+    };
+    jl.appendChild(el('<span class="lb">조합석</span>'));
+    jl.appendChild(mkJ(null, '없음'));
+    jl.appendChild(mkJ('j0', '행운의보석'));
+    jl.appendChild(mkJ('j1', '신의보석'));
+    wrap.appendChild(jl);
     wrap.appendChild(el('<div class="cb-info"><span>조합률 <b>' + (rate ? rate + '%' : '-') + '</b></span><span>조합비용 <b>' + MIX_COST + ' G</b></span></div>'));
     if (cs.a != null && cs.b != null && !same) wrap.appendChild(el('<div class="t2" style="color:#ff9b8a">동일한 등급만 조합 가능합니다</div>'));
     if (cs.a != null && cs.b != null && same && gA === 5) wrap.appendChild(el('<div class="t2" style="color:#ff9b8a">갓 등급은 조합할 수 없습니다</div>'));
@@ -6308,10 +6370,11 @@ const Panels = {
     if (gA !== gB) { UI.topToast('동일한 등급만 조합 가능합니다'); return; }
     if (gA === 5) { UI.topToast('갓 등급은 조합할 수 없습니다'); return; }
     if (S.gold < MIX_COST) { UI.topToast('골드가 부족합니다 (200 G)'); return; }
-    const jewel = jewelKey || this._jewel || null;
-    const pct = mixChancePct(gA, jewel);
-    S.gold -= MIX_COST;
-    if (jewel && (S.items[jewel] || 0) > 0) S.items[jewel] = S.items[jewel] - 1;
+    const want = jewelKey || this._jewel || null;
+    const jewel = (want && (S.items[want] || 0) > 0) ? want : null;   /* 원작도 가방에 있는 조합석만 슬롯에 올린다 */
+    const pctBase = mixChancePct(gA, jewel);      /* 표시 확률 — Game_Monster_Mix_Percent (숨은 가산 없음) */
+    S.gold -= MIX_COST;                            /* 원작은 성공·실패 모두 200 G 를 먼저 깎는다(asm 0x5f770) */
+    if (jewel) S.items[jewel] = S.items[jewel] - 1;   /* 조합석도 판정 전에 소모(0x5f586) */
     this._jewel = null;
     const rem = (m) => {
       const pi = S.party.indexOf(m);
@@ -6320,24 +6383,27 @@ const Panels = {
     rem(A1); rem(B1);
     if (!S.party.length && S.box.length) S.party.push(S.box.shift());
     if (!S.party.length) S.party.push({ no: 1, lv: 1, hp: maxHp({ no: 1, lv: 1 }), exp: 0 });
-    const ok = Math.random() * 100 < pct;
+    /* Mix_Proc 0x5F4F4~0x5F57C: 숨은 가산(ParamData+0xB0) → 성공 판정 `rand()%100 < 확률` */
+    const bonus = mixBonusPct(gA);
+    const pct = pctBase + bonus;
+    const ok = Math.floor(Math.random() * 100) < pct;
     const resNo = mixResultNo(A1.no, B1.no, ok);
     const resMon = monOf(resNo || A1.no);
-    const lv = Math.max(1, Math.floor((A1.lv + B1.lv) / 2));
-    const nm = { no: resMon.no, lv, hp: 0, exp: 0, plus: Math.max(A1.plus || 0, B1.plus || 0), nick: nickname(resMon.no), ab: 1 + rnd(6) };
-    nm.hp = maxHp(nm);
+    const nm = mixMakeResult(A1, B1, resNo);
+    const lv = nm.lv, plus = nm.plus, sv = nm.sv;
     addToBox(nm);
     markDex(resMon.no, true);
     save(); UI.hud();
     this._cs = { a: null, b: null, pick: 'a' };
+    const tail = (bonus ? '<div style="text-align:center;font-size:11px;color:#ffd76a">조합 확률 ' + bonus + '% 증가</div>' : '') +
+      '<div style="text-align:center;font-size:12px;color:#8fd6ff">' + resMon.gradeKr + ' · ' + EL_KR[resMon.element] + ' · Lv.' + lv +
+      (plus ? ' · +' + plus : '') + (sv ? ' · 각성' : '') + '</div>';
     if (ok) {
       Audio2.sfx('levelup');
-      Pop.open('상급 몬스터 조합 완료', '<div style="text-align:center;color:#ffe6a8;font-size:12px">' + resMon.name + ' 탄생!</div>' +
-        '<div style="text-align:center;font-size:12px;color:#8fd6ff">' + resMon.gradeKr + ' · ' + EL_KR[resMon.element] + ' · Lv.' + lv + '</div>', () => this.combine());
+      Pop.open('상급 몬스터 조합 완료', '<div style="text-align:center;color:#ffe6a8;font-size:12px">' + resMon.name + ' 탄생!</div>' + tail, () => this.combine());
     } else {
       Audio2.sfx('flee');
-      Pop.open('하급 몬스터 조합 완료', '<div style="text-align:center;color:#ffd0a0;font-size:12px">조합은 실패했지만 ' + resMon.name + '이(가) 탄생했다</div>' +
-        '<div style="text-align:center;font-size:12px;color:#8fd6ff">' + resMon.gradeKr + ' · ' + EL_KR[resMon.element] + ' · Lv.' + lv + '</div>', () => this.combine());
+      Pop.open('하급 몬스터 조합 완료', '<div style="text-align:center;color:#ffd0a0;font-size:12px">조합은 실패했지만 ' + resMon.name + '이(가) 탄생했다</div>' + tail, () => this.combine());
     }
   },
 
@@ -6849,7 +6915,7 @@ window.MK130API = {
   oStat, attrStrength, hitRate, critRate, hpUnitOf, calcDamage,
   EL_KR, EL_ICON, GRADE_ORDER, GRADE_COLOR, GRADE_WORD, ABIL_TXT, abilOf, monFullName, EMO, drawEmo, clamp, rnd, pick, josa, SP_MAX, SAVE_KEY,
   newState, load, switchScreen, levelUpParty, fieldActive, assetUrl, ASSET_V, bgmForArea, audioOptionRows,
-  mixResultNo, mixChancePct, mixGradeOf, MIX_JEWEL, MIX_COST, MIX_BASE_PCT,
+  mixResultNo, mixChancePct, mixGradeOf, MIX_JEWEL, MIX_COST, MIX_BASE_PCT, mixBonusPct, mixAbOf, mixMakeResult, MIX_BONUS, MIX_T,
   applyItemToMon, itemEffectText, monName, ownedItems, itmCss, MKI, PTL: (typeof PTITLE !== 'undefined' ? PTITLE : null),
   FEEL_MAX, heroAttr, applyFeel, battleFeelOf, EvoWin,
 };
