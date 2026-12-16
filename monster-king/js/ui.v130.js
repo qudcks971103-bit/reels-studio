@@ -559,7 +559,7 @@
         const idx = start + i;
         if (!m) { balls.appendChild(el('<div class="pt-ball empty"></div>')); continue; }
         const mon = A.monOf(m.no);
-        const b = el('<div class="pt-ball' + (idx === this.sel ? ' on' : '') + (i < s.party.length ? ' used' : '') + '"><span class="e">E</span></div>');
+        const b = el('<div class="pt-ball' + (idx === this.sel ? ' on' : '') + (i < s.party.length ? ' used' : '') + '"></div>');
         b.style.setProperty('--fc', ELTINT[mon.element] || '#3c5166');
         b.appendChild(monsterBall(mon.element, 30));
         b.onclick = () => {

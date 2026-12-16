@@ -6157,7 +6157,7 @@ function boot() {
     ask: () => { $('#panel').classList.remove('hide'); Panels.tabbar(); Panels.info('게임문의',
       '이 게임은 원작 <b>배틀몬스터 리부트</b>(2011, Ensony)의 리소스를 개인 감상용으로 복원한 팬게임입니다.<br><br>' +
       '문의·버그 신고는 맹고에게 말씀해 주세요.<br>원작 이미지·사운드의 권리는 원저작자에게 있습니다.'); },
-    data: () => { $('#panel').classList.remove('hide'); Panels.tabbar(); Panels.info('데이터워크',
+    data: () => { $('#panel').classList.remove('hide'); Panels.tabbar(); Panels.info('네트워크',
       '진행 상황은 이 기기 브라우저에 자동 저장됩니다.<br><br>' +
       '<button class="mini-btn dark" id="dataDel" style="height:26px">저장 데이터 삭제</button>');
       const d = $('#dataDel');

@@ -417,3 +417,74 @@
 .q-guide .qg-b{font-size:13px;color:#eaf3ff;margin-top:2px;line-height:1.4}
 .q-guide .qg-s{font-size:12px;color:#9fe0ff;margin-top:3px;line-height:1.5}
 .q-guide .route{margin-top:4px}
+
+/* =========================================================================
+   몬스터 포획왕 V1.4.5 — UI·HUD 원작 대조 1차 (2026-12-16)
+   근거: 원작 854×414 프레임(프롤로그 영상 p_86·m_108.7·b_45.0), 6번째 동영상 f_085,
+         사용자 원작 캡처 IMG_9911~9915, APK ui_*.fbm·msg.fxt.
+   · 필드 HUD: 원작 배치대로 — SAVE·BOOK 가로 두 칸(초상화 아래),
+     MAP·WARP·MENU·OK 세로 한 줄(오른쪽 가장자리), 미니맵은 머리글 없는 흰 테두리 창.
+   · 초상화 HUD: 원작처럼 LV·EXP만 표시(이름·HP/SP 줄 숨김).
+   · 대화: 이름판 흰 바탕 검은 글씨, 초상화는 화면 아래 끝까지 붙는다.
+   · ITEM: 원작 아이템 칸의 흰 테두리 둥근 사각형.
+   · PARTY: 원작처럼 볼 슬롯에 E 배지 없음(관리소에만 유지).
+   ========================================================================= */
+
+/* ---------------- 필드 좌상단 초상화 HUD ---------------- */
+.f-hud{left:6px;top:4px;align-items:flex-start}
+.f-portrait{position:relative;width:68px;height:78px;background:transparent!important;border:none!important;
+  box-shadow:none!important;overflow:visible!important;display:block}
+.f-portrait .sp{position:absolute;left:0;bottom:0;transform:scale(1.48);transform-origin:left bottom;
+  filter:drop-shadow(1px 2px 0 #000)}
+.f-stat{margin-left:-4px;margin-top:40px;min-width:126px;padding:2px 8px 3px 11px;
+  background:linear-gradient(rgba(8,12,20,.86),rgba(8,12,20,.72));
+  border:1px solid #cfd8e4;box-shadow:0 0 0 1px #05080c;border-radius:2px}
+.f-row{justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:1px}
+.f-name{display:none}
+.f-lv{font-size:12px;color:#ffe6a8;text-shadow:1px 1px 0 #000}
+.f-bar.hp,.f-bar.sp{display:none}
+.f-exp{margin-top:0;font-size:12px;color:#f2eaff;text-shadow:1px 1px 0 #000}
+
+/* 미니맵 — 원작: 흰 테두리 창 하나, 위쪽 파란 머리글 탭 없음 */
+.f-mini{right:92px;top:6px;width:154px;border:2px solid #f2f6ff;border-radius:3px}
+.mini-tab{display:none!important}
+.mini-body canvas{height:148px}
+
+/* 좌측 원형 키: SAVE · BOOK 가로 두 칸 (초상화 아래, D-pad 위) */
+.fkeys.left{left:8px;top:92px;bottom:auto;flex-direction:row;align-items:center;gap:6px}
+.fkeys.left .circ{width:58px;height:58px}
+.fkeys.left .circ .sp{transform:scale(1.35)}
+
+/* 우측 원형 키: MAP · WARP · MENU · OK 세로 한 줄 (오른쪽 가장자리) */
+.fkeys.right{right:8px;top:26px;bottom:auto;flex-direction:column;align-items:center;gap:16px}
+.fkeys.right .circ{width:60px;height:60px}
+.fkeys.right .circ .sp{transform:scale(1.45)}
+.fkeys.right .circ.ok{width:66px;height:66px;margin-top:2px}
+.fkeys.right .circ.ok .sp{transform:scale(1.7)}
+
+/* 퀘스트 안내(원작에 없는 연출 안내) — SAVE·BOOK 아래, D-pad 위 */
+.f-quest{left:8px;top:160px;max-width:196px}
+
+/* ---------------- 대화창 ---------------- */
+#dialog .dlg-portrait{right:0;bottom:0;width:auto;height:352px;z-index:34}
+#dialog .dlg-portrait.left{left:0;right:auto}
+#dialog .dlg-portrait canvas{width:auto;height:100%}
+#dialog .dlg-wrap{left:56px;right:56px;bottom:4px;z-index:33}
+/* 초상화가 있는 쪽은 대화 상자가 그 앞에서 끝난다(원작: 상자 폭이 초상화 자리만큼 줄어든다) */
+#dialog .dlg-portrait:not(.hide) ~ .dlg-wrap{right:250px}
+#dialog .dlg-portrait.left:not(.hide) ~ .dlg-wrap{left:236px;right:56px}
+#dialog .dlg-portrait.hide ~ .dlg-wrap{left:56px;right:56px}
+#dialog .dlg-name{bottom:100%;left:0;background:#f3f4ec;color:#11161d;border:2px solid #f3f4ec;border-bottom:none;
+  padding:1px 14px 0;font-size:14px;line-height:19px;border-radius:2px 2px 0 0;text-shadow:none}
+#dialog .dlg-box{min-height:68px;padding:7px 14px 10px;background:rgba(4,8,14,.86);border:2px solid #f3f4ec}
+#dialog .dlg-text{font-size:20px;line-height:1.38;min-height:26px}
+#dialog .dlg-choices{bottom:100%;margin-bottom:24px}
+
+/* ---------------- ITEM / NET 칸 — 흰 테두리 둥근 사각형 ---------------- */
+.it-slot{border-radius:6px;background:#05090f;
+  box-shadow:inset 0 0 0 2px #f1f4f8,0 0 0 1px #0c1118,inset 0 0 0 4px #0a1119}
+.it-slot.sel{box-shadow:inset 0 0 0 2px #6fd0ff,0 0 0 1px #0c1118,0 0 6px rgba(90,190,255,.8)}
+.it-slot.empty{box-shadow:inset 0 0 0 2px #cbd3dd,0 0 0 1px #0c1118,inset 0 0 0 4px #0a1119}
+
+/* ---------------- PARTY 볼 슬롯: E 배지 없음 ---------------- */
+.pt-ball.used .e{display:none}
