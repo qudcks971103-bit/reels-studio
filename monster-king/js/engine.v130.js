@@ -4632,7 +4632,9 @@ const Battle = {
        #app 은 화면에 맞춰 CSS transform 으로 축소되므로(예: 0.94) devicePixelRatio 만으로는
        실제 기기 픽셀 비율이 나오지 않는다 — appScale 을 곱한 eff 로 계산한다. */
     const appEl = document.getElementById('app');
-    const appScale = (appEl && appEl.offsetWidth) ? (appEl.getBoundingClientRect().width / appEl.offsetWidth) : 1;
+    /* V1.6.3 — 세로(회전) 화면에서는 rect.width/offsetWidth 가 0.46 으로 나와 배율이 틀렸다. Stage.scale 을 우선한다 */
+    const appScale = (Stage && Stage.scale) ? Stage.scale
+      : ((appEl && appEl.offsetWidth) ? (appEl.getBoundingClientRect().width / appEl.offsetWidth) : 1);
     const eff = Math.max(1, (window.devicePixelRatio || 1) * (appScale || 1));
     const SS0 = Math.max(1.12, Math.min(2.2, (hr.height * 1.26) / 63));
     const K = Math.max(1, Math.round(SS0 * eff));
@@ -6087,6 +6089,56 @@ function mixPassive(A1, B1, no) {
   return out;
 }
 
+/* ================================================= 도감 칸 등급 배지 (V1.6.3)
+   제보: "또 갓은 반이 잘려있네" — 실기기(iPhone) 스크린샷 픽셀 측정으로 원인을 확정했다.
+     · 배지는 `<span class="g">갓</span>` 한 글자였고, 상자 크기를 CSS `line-height:normal` 에 맡겼다.
+     · 이 픽셀폰트(Gul08)의 세로 메트릭은 브라우저마다 다르다 — 크롬은 줄높이 16.9px 라 상자 안에
+       글자가 다 들어갔지만, **사파리는 줄높이 11px** 로 잡혔다(제보 스크린샷: 검은 배지 상자 높이 20px,
+       글자 잉크는 302~319px = 17px). 그래서 받침(갓의 ㅅ·언의 ㄴ·스의 ㅡ)이 상자 **아래로 삐져나왔고**,
+       상자 밖으로 나간 아래쪽 획은 칸 배경(어두운 남색)과 겹쳐 사라져 글자가 반쯤 잘린 것처럼 보였다.
+       → 등급 중 '갓'만 유난히 심했던 이유: 받침 ㅅ 이 글자 격자의 맨 아래 3줄을 차지한다.
+     · 겹쳐서, 앱이 0.94 같은 **소수 배율**로 축소되므로 12px 글자의 1px 획이 기기 픽셀 사이로 떨어져
+       얇은 획(ㅅ 오른쪽)이 더 흐려졌다(V1.6.2 포획 스프라이트와 같은 문제).
+   수정: 상자 크기와 글자 위치를 폰트 메트릭에서 떼어낸다.
+     ① 배지 상자는 CSS 로 14×16 고정(칸 테두리에서 3px 안쪽) — 브라우저가 줄높이를 어떻게 잡든 변하지 않는다.
+     ② 글자는 **10×13 픽셀 격자에 캔버스로 직접** 그린다. 기준선을 격자 y=11 로 고정하므로 잉크는 항상
+        상자 안(위 1px·아래 2px 여유)에 들어온다. 기기 픽셀 정수 배율(K = round(dpr×appScale))로 그려
+        1px 획이 사라지지 않는다(monCrisp 과 같은 방식).
+   ============================================================================ */
+function gradeChip(mon) {
+  const GW = 10, GH = 13, BASE = 11;          /* Gul08 12px 한글: 잉크 10×10, 기준선 y=11 */
+  /* 앱 배율은 Stage.scale 을 쓴다. 세로(회전) 화면에서는 #app 의 getBoundingClientRect().width 가
+     회전한 바깥 사각형(414s)이라 offsetWidth(854) 로 나누면 0.46 같은 엉뚝한 값이 나온다(→ 배지가 0.7배로 줄어듦). */
+  const appEl = document.getElementById('app');
+  const appScale = (Stage && Stage.scale) ? Stage.scale
+    : ((appEl && appEl.offsetWidth) ? (appEl.getBoundingClientRect().width / appEl.offsetWidth) : 1);
+  const eff = Math.max(1, (window.devicePixelRatio || 1) * (appScale || 1));
+  const K = Math.max(1, Math.round(eff));
+  const box = el('<span class="g"></span>');
+  box.setAttribute('data-grade', mon.grade || 'common');
+  const cv = document.createElement('canvas');
+  cv.className = 'gcv';
+  cv.width = GW * K; cv.height = GH * K;
+  cv.style.width = (GW * K / eff) + 'px';
+  cv.style.height = (GH * K / eff) + 'px';
+  box.appendChild(cv);
+  const draw = () => {
+    const g = cv.getContext('2d');
+    if (!g) return;
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.font = (12 * K) + 'px Gul08, ui-monospace, monospace';
+    g.textBaseline = 'alphabetic';
+    g.textAlign = 'left';
+    g.fillStyle = GRADE_COLOR[mon.grade] || '#cfe6ff';
+    g.fillText(String(mon.gradeKr || '?').charAt(0), 0, BASE * K);
+  };
+  draw();
+  /* 웹폰트가 아직 안 붙었으면 자리표시 글꼴로 그려지므로, 폰트 준비 뒤 한 번 더 그린다 */
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  return box;
+}
+
 const Panels = {
   open(name) {
     $('#panel').classList.remove('hide');
@@ -6139,7 +6191,7 @@ const Panels = {
         cell.appendChild(monCanvas(mon.no, false, 52, 0, 0));
         cell.appendChild(el('<span>No.' + String(mon.no).padStart(3, '0') + '</span>'));
         cell.appendChild(el('<b>' + (d.seen ? mon.name : '???') + '</b>'));
-        cell.appendChild(el('<span class="g" style="color:' + GRADE_COLOR[mon.grade] + '">' + mon.gradeKr[0] + '</span>'));
+        cell.appendChild(gradeChip(mon));   /* V1.6.3 — 글자 대신 캔버스(폰트 메트릭과 무관) */
         cell.onclick = () => { if (d.seen) this.detail(mon.no); };
         grid.appendChild(cell);
       });
