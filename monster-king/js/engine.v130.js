@@ -608,7 +608,8 @@ function fillParty(party, el) {
     if (party.length >= 3) break;
     if (have.has(sp.no)) continue;
     have.add(sp.no);
-    const m = { no: sp.no, lv: 5, hp: 0, exp: 0 };
+    /* 장비·패시브까지 확정한 뒤 최대HP 를 계산한다(패시브 HP% 가 반영되게) */
+    const m = { no: sp.no, lv: 5, hp: 0, exp: 0, ab: 1 + Math.floor(Math.random() * 6), eq: 0, ps: psDefault(sp.no) };
     m.hp = maxHp(m);
     party.push(m);
   }
