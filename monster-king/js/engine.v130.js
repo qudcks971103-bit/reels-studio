@@ -4628,11 +4628,15 @@ const Battle = {
     const HC = MK.hero || {};
     const idleF = ((HC.idle && HC.idle.frames) || []);
     const throwF = ((HC.throw && HC.throw.frames) || []);
-    /* (c) 정수 배율 — K = 백킹 캔버스 배율, SS = 화면 배율(K/dpr) → 기기 픽셀 1:1 로 또렷하게 */
-    const dpr = Math.max(1, Math.min(3, Math.round(window.devicePixelRatio || 1)));
+    /* (c) 정수 배율 — 백킹 캔버스를 '기기 픽셀 ÷ 원본 픽셀' 이 정수가 되게 그린다.
+       #app 은 화면에 맞춰 CSS transform 으로 축소되므로(예: 0.94) devicePixelRatio 만으로는
+       실제 기기 픽셀 비율이 나오지 않는다 — appScale 을 곱한 eff 로 계산한다. */
+    const appEl = document.getElementById('app');
+    const appScale = (appEl && appEl.offsetWidth) ? (appEl.getBoundingClientRect().width / appEl.offsetWidth) : 1;
+    const eff = Math.max(1, (window.devicePixelRatio || 1) * (appScale || 1));
     const SS0 = Math.max(1.12, Math.min(2.2, (hr.height * 1.26) / 63));
-    const K = Math.max(dpr, Math.round(SS0 * dpr));
-    const SS = K / dpr;
+    const K = Math.max(1, Math.round(SS0 * eff));
+    const SS = K / eff;
     /* (a) 주인공 자리 = 아군 열(오른쪽). 발끝은 아군 맨 앞 몬스터의 바닥선에 맞춘다 */
     const hcx = ar ? (ar.left + ar.width / 2) : (sr.width * 0.69);
     const hby = ar ? ar.bottom : hr.bottom;
@@ -4642,7 +4646,7 @@ const Battle = {
     const hero = document.createElement('canvas');
     hero.className = 'caphero';
     hero.width = 204 * K; hero.height = 63 * K;
-    hero.style.width = (204 * K / dpr) + 'px'; hero.style.height = (63 * K / dpr) + 'px';
+    hero.style.width = (204 * K / eff) + 'px'; hero.style.height = (63 * K / eff) + 'px';
     hero.style.left = heroLeft + 'px';
     hero.style.top = heroTop + 'px';
     scr.appendChild(hero);
@@ -4661,8 +4665,8 @@ const Battle = {
     };
     /* (b) 볼 — 투척 프레임 6 의 볼(ui.webp 702,3402,15×15)을 떼어 따로 날린다 */
     const BR = [702, 3402, 15, 15];
-    const BK = Math.max(dpr, Math.round(SS0 * dpr * 1.2));
-    const bw = 15 * BK / dpr, bh = 15 * BK / dpr;
+    const BK = Math.max(1, Math.round(SS0 * eff * 1.2));
+    const bw = 15 * BK / eff, bh = 15 * BK / eff;
     const ball = document.createElement('canvas');
     ball.className = 'capball';
     ball.width = 15 * BK; ball.height = 15 * BK;
