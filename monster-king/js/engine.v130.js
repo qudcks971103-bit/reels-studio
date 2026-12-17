@@ -259,7 +259,7 @@ const Stage = {
 const IMG = { mon: null, art: null, maps: {}, tiles: {}, bt: {}, bx: {}, bg: {}, fg: {}, emo: null, touch: null, itm: null, obj: null };
 /* 이미지 캐시 버스팅 — V1.2.6. 아이폰 사파리·미니앱 웹뷰는 같은 이름의 webp 를 오래 물고 있으므로
    모든 에셋 URL 에 버전 쿼리를 붙인다. (이미 쿼리가 있으면 &v=) */
-const ASSET_V = '1.5.8';
+const ASSET_V = '1.6.1';
 function assetUrl(u) {
   if (!u) return u;
   if (u.indexOf('?v=') >= 0) return u;
@@ -497,6 +497,8 @@ function newState() {
 }
 let S = newState();
 let dirty = false;
+/* V1.6.1 — 이번 로드에서 파티에 동료를 채웠는지(토스트 안내용) */
+let MIG_PARTY_ADDED = 0;
 
 function save() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { }
@@ -572,8 +574,45 @@ function migrateSave(d) {
     });
     out.hps = 1;
   }
+  /* V1.6.1 — 파티가 3마리보다 적은 세이브는 **한 번만** 동료를 채운다.
+     원작은 필드(3마리 따라오기)·전투(아군 카드 3칸, 적 1~3마리) 모두 3마리 파티를 전제로 한다.
+     1마리로는 같은 레벨 야생 1마리와도 승률이 반반이고 첫 수호자는 이길 수 없었다(엔진 전투 20회 시뮬 0/20).
+     세이브의 다른 값·보관함·아이템은 건드리지 않고 비어 있는 파티 칸만 채운다. */
+  if (!out.pfix) {
+    out.pfix = 1;
+    if (Array.isArray(out.party) && out.party.length && out.party.length < 3) {
+      const before = out.party.length;
+      const added = fillParty(out.party, out.el || monOf(out.party[0].no).element);
+      MIG_PARTY_ADDED = Math.max(0, out.party.length - before) || added;
+      out.party.slice(before).forEach((m) => {
+        if (m.ab == null) m.ab = 1 + Math.floor(Math.random() * 6);
+        if (!Array.isArray(m.ps) || m.ps.length !== PS_SLOTS) m.ps = psDefault(m.no);
+        m.st = {}; m.pz = null; m.feel = 0; m.sv = 0; m.eq = 0; m.plus = 0; m.exp = 0; m.sp = maxSp(m);
+        if (m.hp == null || m.hp <= 0) m.hp = maxHp(m);
+      });
+    }
+  }
   out.v = 3;
   return out;
+}
+/* V1.6.1 — 빈 파티 칸을 같은 속성 커먼 → 다른 커먼 → 아무 종족 순으로 채운다.
+   (원작도 야생을 잡아 3마리 파티를 만든다. 여기서는 시작·복구 시점에 같은 역할을 해 준다.) */
+function fillParty(party, el) {
+  if (!Array.isArray(party)) return 0;
+  const before = party.length;
+  const have = new Set(party.map((m) => m.no));
+  const pool = MON.filter((m) => m.grade === 'common' && m.element === el)
+    .concat(MON.filter((m) => m.grade === 'common'))
+    .concat(MON);
+  for (const sp of pool) {
+    if (party.length >= 3) break;
+    if (have.has(sp.no)) continue;
+    have.add(sp.no);
+    const m = { no: sp.no, lv: 5, hp: 0, exp: 0 };
+    m.hp = maxHp(m);
+    party.push(m);
+  }
+  return party.length - before;
 }
 function load() {
   let raw = null;
@@ -1587,11 +1626,14 @@ const Field = {
     /* V1.5.2 — 그리는 가로 칸 수는 VW(= w - MAP_XCROP) 그대로. */
     const NX = VW;
     const W = NX * 16, H = a.h * 16;
-    /* V1.5.2 — V1.4.2/V1.4.3 의 '가장자리 여백(EX/EY)에 맵 가장자리 타일 미러 복사 + 그라데이션'을 없앤다.
-       그 여백은 맵 밖이고, 원작도 맵 밖은 배경색(Map_Proc)으로 비워 둔다(맵이 화면보다 좁으면 Map_posCENTER 가운데 정렬).
-       여백에 전이 타일을 좌우 3칸씩 복사한 탓에 고헨숲2 왼쪽에 같은 열이 반복되는 빗살 줄무늬가 생겼다(실기기 제보).
-       바깥으로 솟는 나무·던전 입구는 베이크 캔버스에 구워지지 않고 매 프레임 오브젝트로 그려지므로 여백이 없어도 잘리지 않는다. */
-    const EX = 0, EY = 0;
+    /* V1.6.1 — 맵이 화면보다 좁은 135개 화면에서 좌우(위아래)에 검은 띠가 남았다(실기기 제보 "화면은 왼쪽까지 다 채워저").
+       V1.5.2 는 그 띠를 지형으로 덮던 '여백 미러 복사'를 없앴는데(맵 가장자리 3칸을 되풀이해 고헨숲2 왼쪽에 빗살 줄무늬가 생겼다),
+       그 결과 띠가 그대로 드러났다. 이번에는 **띠 폭만큼만 맵 안쪽을 한 번 접어(반사)** 채운다:
+         · 같은 열을 되풀이하지 않으므로 빗살 줄무늬가 생기지 않는다
+         · 여백에는 그 지역의 바닥·오브젝트 타일이 이어져 화면이 지형으로 가득 찬다(원작 화면도 가장자리까지 지형이다)
+         · 11×10 실내 방은 원작도 주변을 어둡게 두므로 채우지 않는다(apronOf). */
+    const ap0 = this.apronOf(a);
+    const EX = ap0.ex, EY = ap0.ey;
     const CW = (NX + EX * 2) * 16, CH = (a.h + EY * 2) * 16;
     const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
     const ov = document.createElement('canvas'); ov.width = CW; ov.height = CH;
@@ -1622,6 +1664,10 @@ const Field = {
       const t = at(v);
       g.drawImage(img, (t % cols) * 16, ((t / cols) | 0) * 16, 16, 16, (x + EX) * 16, (y + EY) * 16, 16, 16);
     };
+    /* V1.6.1 — 여백은 맵 안쪽을 한 번 접은 반사다: x=-1 은 맵 x=0, x=-2 는 x=1 … */
+    const mirX = (x) => (x < 0 ? Math.min(NX - 1, -x - 1) : x >= NX ? Math.max(0, 2 * NX - 1 - x) : x);
+    const mirY = (y) => (y < 0 ? Math.min(a.h - 1, -y - 1) : y >= a.h ? Math.max(0, 2 * a.h - 1 - y) : y);
+
     /* 1) 바탕(plane3 은 데이터에 없으므로 대표 바닥 타일로 깐다) */
     if (skyMode) {
       const sk = c.createLinearGradient(0, 0, 0, CH);
@@ -1631,7 +1677,8 @@ const Field = {
       /* V1.5.2 — 맵 바깥과 같은 배경색(원작 Map_Proc)을 깐 뒤 바탕 타일을 채운다.
          V1.4.3 의 '여백에 가장자리 타일 미러 복사 + 그라데이션'은 맵 밖을 지형으로 채우려던 것이라 없앴다. */
       c.fillStyle = mapBgOf(a); c.fillRect(0, 0, CW, CH);
-      for (let y = 0; y < a.h; y++) for (let x = 0; x < NX; x++) blit(c, base, x, y);
+      /* V1.6.1 — 여백(EX/EY)까지 대표 바닥 타일로 깐다 */
+      for (let y = -EY; y < a.h + EY; y++) for (let x = -EX; x < NX + EX; x++) blit(c, base, x, y);
     }
     /* 2) 오브젝트(plane1) — 야외는 지형 디테일 아래, 실내·마을은 위 */
     const ob = atob(a.o || '');
@@ -1655,10 +1702,10 @@ const Field = {
       }
     };
     if (outdoor) drawObjs(c, null);
-    /* 3) 지형 디테일(plane0) — 맵 안쪽(VW×h)만. 맵 밖은 배경색이다. */
-    for (let y = 0; y < a.h; y++) {
-      for (let x = 0; x < NX; x++) {
-        const v = floor.charCodeAt(y * a.w + x);
+    /* 3) 지형 디테일(plane0) — 맵 안쪽과 여백(반사) 모두 */
+    for (let y = -EY; y < a.h + EY; y++) {
+      for (let x = -EX; x < NX + EX; x++) {
+        const v = floor.charCodeAt(mirY(y) * a.w + mirX(x));
         if (isHole(v)) continue;
         blit(c, v, x, y);
       }
@@ -1666,6 +1713,29 @@ const Field = {
     if (!outdoor) drawObjs(c, null);
     /* 4) 플레이어 위로 그리는 오브젝트(plane2 == 1) */
     drawObjs(oc, 1);
+    /* V1.6.1 — 여백 끝은 살짝 어둡게(비네트). 반사로 이어 붙인 지형이 끝나는 경계선을 부드럽게 만든다 */
+    if (EX || EY) {
+      const W3 = Math.max(1, Math.min(EX, 3) * 16), H3 = Math.max(1, Math.min(EY, 3) * 16);
+      [c, oc].forEach((g) => {
+        let lg;
+        if (EX) {
+          lg = g.createLinearGradient(0, 0, W3, 0);
+          lg.addColorStop(0, 'rgba(0,0,0,.40)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = lg; g.fillRect(0, 0, W3, CH);
+          lg = g.createLinearGradient(CW, 0, CW - W3, 0);
+          lg.addColorStop(0, 'rgba(0,0,0,.40)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = lg; g.fillRect(CW - W3, 0, W3, CH);
+        }
+        if (EY) {
+          lg = g.createLinearGradient(0, 0, 0, H3);
+          lg.addColorStop(0, 'rgba(0,0,0,.40)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = lg; g.fillRect(0, 0, CW, H3);
+          lg = g.createLinearGradient(0, CH, 0, CH - H3);
+          lg.addColorStop(0, 'rgba(0,0,0,.40)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = lg; g.fillRect(0, CH - H3, CW, H3);
+        }
+      });
+    }
     /* 5) 통행 판정 — 바닥·오브젝트 타일 그림으로 물/절벽/암벽을 막는다 */    const walk = new Uint8Array(NX * a.h);
     const colBit = this.colBits(a);
     /* 야외 타일셋(0·1·3·6)은 타일 그림으로 통행을 판정하고,
@@ -1724,7 +1794,7 @@ const Field = {
         walk[i2] = 1;
       }
     }
-    const out = { cv, ov, walk, vw: NX, ex: EX * 16, ey: EY * 16, bg: mapBgOf(a) };
+    const out = { cv, ov, walk, vw: NX, ex: EX * 16, ey: EY * 16, exT: EX, eyT: EY, bg: mapBgOf(a) };
     return out;
   },
   /* V1.4.3 — 맵 밖으로 삐져나오는 오브젝트(나무·던전 입구·바위)의 여백 필요량(px).
@@ -1865,11 +1935,28 @@ const Field = {
   },
   baked(area) {
     this._bk = this._bk || {};
+    /* V1.6.1 — 여백(반사) 폭은 화면 크기에 따라 달라진다. 지금 화면에 모자라면 다시 급는다 */
+    const r0 = this._bk[area];
+    const ne = this.apronOf(MK.maps[area]);
+    if (r0 && ((r0.exT | 0) < ne.ex || (r0.eyT | 0) < ne.ey)) delete this._bk[area];
     if (!this._bk[area]) {
       const r = this.bake(area);
       if (r) this._bk[area] = r;        // 아틀라스 로드 전 실패는 캐시하지 않는다
     }
     return this._bk[area] || null;
+  },
+
+  /* V1.6.1 — 맵 밖 여백(검은 띠)을 지형으로 채우는 데 필요한 칸 수.
+     맵이 화면(뷰)보다 좁을 때만 생기고, 카메라가 맵을 가운데 두므로 좌우 각 (뷰-맵)/2 만큼 필요하다.
+     11×10 실내 방은 원작도 주변을 어둡게 두므로(어두운 배경) 채우지 않는다. */
+  apronOf(m) {
+    if (!m || !m.f || isRoomMap(m.w, m.h)) return { ex: 0, ey: 0 };
+    const sc = this.scale || 1.2;
+    const vwPx = (this.W || Stage.W) / sc, vhPx = (this.H || Stage.H) / sc;
+    const mwPx = vwOf(m) * 16, mhPx = m.h * 16;
+    const ex = mwPx < vwPx ? Math.min(24, Math.ceil((vwPx - mwPx) / 32) + 1) : 0;
+    const ey = mhPx < vhPx ? Math.min(24, Math.ceil((vhPx - mhPx) / 32) + 1) : 0;
+    return { ex, ey };
   },
 
   blocked(tx, ty) {
@@ -5253,7 +5340,11 @@ function startWild(forceNo) {
   const base = wildLvOf(S.area);
   const fd = Field.fieldData(S.area);
   const mons = (fd && fd.mons) || [];
-  const n = 1 + (rnd(Math.max(1, base)) & 1) + (base > 9 ? 1 : 0);
+  /* V1.6.1 — 원작 `Game_Ready_Battle_init` 의 마릿수(1~2, 레벨>9면 2~3)는 **3마리 파티**를 전제로 한 값이다.
+     파티가 1~2마리일 때 그대로 2~3마리를 붙이면 무조건 지는 전투가 된다(시뮬: 1마리 Lv.5 vs 야생 2마리 0/20).
+     살아있는 파티 수를 넘지 않게 제한한다(1마리면 1:1, 3마리면 원작 그대로 1~3). */
+  const alive = (S.party || []).filter((m) => m && (m.hp | 0) > 0).length || 1;
+  const n = clamp(1 + (rnd(Math.max(1, base)) & 1) + (base > 9 ? 1 : 0), 1, Math.max(1, alive));
   const enemy = [];
   for (let i = 0; i < n; i++) {
     const no = (i === 0 && forceNo) ? forceNo : Field.pickSpawnNo(mons);
@@ -5265,9 +5356,17 @@ function startWild(forceNo) {
   if (fl) { fl.style.opacity = '.9'; setTimeout(() => { fl.style.opacity = '0'; }, 110); }
   setTimeout(() => Battle.start({ enemy }), 180);
 }
+/* V1.6.1 — 수호자 전투
+   ⓐ 원작의 수호자는 진행 이벤트 보스전이고, V1.4~V1.6.0 이 끼워 넣은 두 번째 몬스터(같은 지역 종 · g.level-2)는
+      근거 없는 창작이었다. 그 한 마리 때문에 CH.1 수호자 승률이 100% → 35% 로 떨어졌다(엔진 자체 전투로 20회).
+   ⓑ 수호자 레벨(8·14·20·26·32·40)도 APK 에 근거가 없는 우리 값이므로, 파티 최고 레벨+2 를 넘지 않게 한다
+     (레벌이 3~4 높아도 스탯 차이가 작아 전투가 불가능해지는 일은 없지만, 얕은 진행에서 보스가 너무 앞서지 않게 한다). */
 function startBoss(ch) {
   const g = ch.guardian;
-  const enemy = [mkWild(g.no, g.level), mkWild(pick(poolFor(ch.id).filter((n) => n !== g.no) || [g.no]), g.level - 2)];
+  const top = (S.party || []).reduce((v, m) => Math.max(v, (m && m.lv) | 0), 1);
+  const lv = clamp(Math.min(g.level | 0, top + 2), 1, LV_MAX);
+  const enemy = [mkWild(g.no, lv)];
+  markDex(g.no, false);
   Battle.start({ enemy, boss: true, guardian: true, bossName: g.name });
 }
 
@@ -7047,9 +7146,14 @@ function startNewGame(el2, no) {
   const startArea = MK.maps[ch.start] ? ch.start : Number(Object.keys(MK.maps)[0] || 0);
   S.el = el2 || 'water';
   const starter = monOf(no || starterOf(S.el).no);
-  S.party = [{ no: starter.no, lv: 5, hp: 0, exp: 0 }];
-  S.party[0].hp = maxHp(S.party[0]);
-  S.dex = {}; markDex(starter.no, true);
+  /* V1.6.1 — 원작처럼 3마리 파티로 시작한다(필드 3마리 따라오기·전투 아군 카드 3칸,
+     적은 1~3마리). 한 마리로는 같은 레벨 야생 1마리와도 승률이 반반이고 첫 수호자는 0/20 이었다. */
+  const lead0 = { no: starter.no, lv: 5, hp: 0, exp: 0 };
+  lead0.hp = maxHp(lead0);
+  S.party = [lead0];
+  fillParty(S.party, S.el);
+  S.dex = {};
+  S.party.forEach((m) => markDex(m.no, true));
   switchScreen('field');
   Field.enter(startArea, Math.floor(m.w / 2), Math.floor(m.h * 0.72));
   Audio2.play(bgmForArea(S.area));
@@ -7063,6 +7167,7 @@ function startNewGame(el2, no) {
       { who: '루엔', portrait: 0, side: 'left', text: '사일러!! 그 녀석을 반드시 찾아야 해.' },
       { who: '루엔', portrait: 0, side: 'left', text: '형은 쓰러졌다. 레아는 사라졌다. 삐에로 짓이 틀림없어.' },
       { who: '', text: josa(starter.name, '이') + ' 손 안에 들어왔다. ' + EL_KR[starter.element] + ' 속성의 힘이 느껴진다.' },
+      { who: '', text: '함께 길을 나설 동료 ' + Math.max(0, S.party.length - 1) + '마리도 파티에 합류했다. 몬스터 리스트에서 바꿀 수 있다.' },
       { who: '루엔', portrait: 0, side: 'left', text: '먼저 촌장님을 봐야겠어. 고헨숲 수호자가 길을 막고 있대.' },
     ], () => {
       Acq.add('it_ball_normal', '모험의 시작 · ' + starter.name, '');
@@ -7196,6 +7301,12 @@ function boot() {
       const gift = grantLightGodGift();            /* V1.2.4 선물 — 계정(기기)당 1회 */
       grantJewelGift();                            /* V1.3.3 선물 — 조합석 체험분 */
       if (gift) setTimeout(() => UI.topToast('신급 「' + gift.name + '」를 보관함에 받았습니다'), 900);
+      /* V1.6.1 — 파티가 1~2마리였던 세이브에 동료를 채웠다면 한 번 안내한다 */
+      if (MIG_PARTY_ADDED > 0) {
+        const nAdd = MIG_PARTY_ADDED;
+        MIG_PARTY_ADDED = 0;
+        setTimeout(() => UI.topToast('동료 ' + nAdd + '마리가 파티에 합류했습니다 · 이제 ' + S.party.length + '마리'), 1200);
+      }
     } else {
       playPrologue(startAttrSelect);
     }
