@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build v1.6.1 — 실기기 제보 2건: ① 파티 3마리(원작 전제)+야생 마릿수≤파티 수+수호자 단독 전투 ② 맵이 좁은 135개 화면의 좌우 검은 띠를 반사 지형+비네트로 채움 (V1.6.0 ⑮ 맵·포탈·스폰·NPC — 149개 .mdt 크기·바닥면·통행격자 142,670칸 불일치 0 · 포털 783개 전수 통과(783/783, 갇힘 0, 지도 밖 x<0 포털은 왼쪽 벽 밀기로 이동) · 스폰 종족·가중치 149/149, 스폰 좌표 4지역 정정(56·61·62·72) · 야생 레벨 = mini.mmi byte[1](Map_worldLEVEL 0x433241), 마릿수·레벨 = Game_Ready_Battle_init/ monSetData · NPC = .mif 표 13지역 36개(좌표·번호·방향) + npc.nm 기능코드 역할 -->
+<!-- build v1.6.2 — 실기기 제보: "포획 던질 때 상대편쪽에서 던지고 모션·그래픽이 이상하다" → 주인공을 아군 진영(오른쪽)에 세우고, 프레임에 박힌 볼을 떼어내 손에서 적 몸통까지 날리며, 스프라이트를 기기 픽셀 1:1 정수 배율로 그려 또렷하게. 포획 효과는 대상 몸통 중심·무대 안 크기로. (V1.6.1 — 실기기 제보 2건: ① 파티 3마리(원작 전제)+야생 마릿수≤파티 수+수호자 단독 전투 ② 맵이 좁은 135개 화면의 좌우 검은 띠를 반사 지형+비네트로 채움 (V1.6.0 ⑮ 맵·포탈·스폰·NPC — 149개 .mdt 크기·바닥면·통행격자 142,670칸 불일치 0 · 포털 783개 전수 통과(783/783, 갇힘 0, 지도 밖 x<0 포털은 왼쪽 벽 밀기로 이동) · 스폰 종족·가중치 149/149, 스폰 좌표 4지역 정정(56·61·62·72) · 야생 레벨 = mini.mmi byte[1](Map_worldLEVEL 0x433241), 마릿수·레벨 = Game_Ready_Battle_init/ monSetData · NPC = .mif 표 13지역 36개(좌표·번호·방향) + npc.nm 기능코드 역할 -->
 <!-- build v1.5.5 ⑩ 경험치·레벨업 곡선 — 원작 1:1: 필요EXP = lv²×65 (`Ball_stdEXPS` 0x42827c·`Param_expINIT` 주인공 경로 / 영상 R1 Lv.5 754/1625·EP2 5:44 Lv.9 202/5265), 전투 획득EXP = Σ(적 lv×80, 특수변형 ×160)÷3 (`Battle_Win_SetResult` 0x4694dc) 생존 슬롯 공통(분배 없음), 골드 = 적마다 rand()%100<=29 → 50+lv, 레벨업 = while(exp>=need){exp-=need;lv++;Ball_stdBasic;HP·SP 100%} Lv99 상한(만렙 경험치 0), 결과 창에 주인공 행 -->
 <!-- build v1.5.4 ⑨ 스탯·성장 — 원작 1:1: 최대HP `Ball_stdHPS`(0x4282e4) = HP성장+30+지능×(HP성장/20) + (HP%×B+99)/100, 6스탯 표시를 `Ball_stdBasic`(0x2985c) 값으로(ATK/DEF/MATK/MDEF/HP/SPD), 최대SP `Ball_stdSPS`(0x428234) = +0x54+5(특수변형 +10), 행동 순서 SPD(+0x44), 강화 Q(+0x2b)·교감 M(+0x16) 반영, 잡은 개체 HP·SP 100%로 보관함 등록, V1.5.3 이하 세이브는 HP 비율 유지한 채 새 스케일로 1회 환산(hps 플래그) -->
 <!-- build v1.5.2 맵 경계·나무 잘림·전투 칼베기 이펙트 수정 — ① 맵 밖 여백 미러복사/그라데이션 제거 + 원작 Map_Proc 배경색 + Map_posCENTER 카메라 + 음수 열 경계 오브젝트 복원(.mif x 0~4 = 평면 열 -5~-1, 1,268개 중 그릴 수 있는 1,233개) ② 오브젝트 아틀라스를 파츠 타일 앵커(ax,ay) 기준으로 재합성(나무 뿌리가 크라운 좌상단에 찍히던 것 수정) ③ 전투 진입·바람 스킬·적 일반공격에서 b_effect 슬롯23(칼베기 burst) 제거 -->
@@ -15,9 +15,9 @@
 <meta name="application-name" content="몬스터 포획왕">
 <meta name="description" content="배틀몬스터 리부트 1:1 복원 팬게임">
 <title>몬스터 포획왕</title>
-<link rel="manifest" href="manifest.json?v=1.6.1">
-<link rel="apple-touch-icon" href="assets/ui/pwa-512.png?v=1.6.1">
-<link rel="icon" href="assets/ui/pwa-512.png?v=1.6.1">
+<link rel="manifest" href="manifest.json?v=1.6.2">
+<link rel="apple-touch-icon" href="assets/ui/pwa-512.png?v=1.6.2">
+<link rel="icon" href="assets/ui/pwa-512.png?v=1.6.2">
 <script>
 /* ── 고정 주소 자동 업데이트 (V1.4.0 → V1.4.1) ────────────────────
    1) 게임 시작 1.2초 뒤, 그리고 앱으로 돌아올 때(visibilitychange/pageshow)마다
@@ -26,7 +26,7 @@
       브라우저 HTTP 캐시까지 우회 → 곧바로 history.replaceState 로 주소를 깔끔히 되돌림).
    3) localStorage 세이브(mk_save_v2/v3)는 절대 건드리지 않는다.
    4) 같은 버전으로 두 번 새로고침하지 않도록 sessionStorage 가드.          */
-window.MK_BUILD = '1.6.1';
+window.MK_BUILD = '1.6.2';
 (function () {
   try {
     if (history.replaceState && /[?&]u=\d+/.test(location.search)) {
@@ -82,9 +82,9 @@ window.MK_BUILD = '1.6.1';
   }
 })();
 </script>
-<link rel="stylesheet" href="css/game.css?v=1.6.1">
-<link rel="stylesheet" href="css/v126.css?v=1.6.1">
-<link rel="stylesheet" href="css/v130.css?v=1.6.1">
+<link rel="stylesheet" href="css/game.css?v=1.6.2">
+<link rel="stylesheet" href="css/v126.css?v=1.6.2">
+<link rel="stylesheet" href="css/v130.css?v=1.6.2">
 </head>
 <body>
 <div id="rotHint"><i></i><span>가로로 돌려 주세요</span></div>
@@ -92,7 +92,7 @@ window.MK_BUILD = '1.6.1';
 
   <!-- ===================== TITLE ===================== -->
   <section id="titleScreen" class="screen on">
-    <div class="tt-art"><img src="assets/bg/title.webp?v=1.6.1" alt=""></div>
+    <div class="tt-art"><img src="assets/bg/title.webp?v=1.6.2" alt=""></div>
     <div class="tt-glow"></div>
     <div class="tt-shade"></div>
 
@@ -104,8 +104,8 @@ window.MK_BUILD = '1.6.1';
       <button class="tt-btn" data-act="data">네트워크</button>
     </div>
 
-    <div class="tt-logo"><img src="assets/ui/logo.png?v=1.6.1" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
-    <div class="tt-ver">V1.6.1</div>
+    <div class="tt-logo"><img src="assets/ui/logo.png?v=1.6.2" alt="BATTLE MONSTER"><span class="tt-reboot">리부트</span></div>
+    <div class="tt-ver">V1.6.2</div>
     <div class="tt-copy">Copyright @2011 Ensony. All Rights Reserved.</div>
     <div class="tt-meta" id="titleMeta"></div>
 
@@ -113,7 +113,7 @@ window.MK_BUILD = '1.6.1';
     <div class="tt-press" id="ttPress">
       <div class="press-bar" id="pressBar">게임하기</div>
       <div class="press-orb" id="pressOrb"><i class="sp" data-sp="magic0"></i></div>
-      <div class="press-logo"><img src="assets/ui/logo.png?v=1.6.1" alt=""></div>
+      <div class="press-logo"><img src="assets/ui/logo.png?v=1.6.2" alt=""></div>
       <div class="press-flash" id="pressFlash"></div>
     </div>
   </section>
@@ -299,8 +299,8 @@ window.MK_BUILD = '1.6.1';
     <div class="b-skillbar hide" id="battleSub"></div>
 
     <div class="b-entry hide" id="bEntry">
-      <img class="entry-logo el-a" src="assets/ui/logo.png?v=1.6.1" alt="BATTLE">
-      <img class="entry-logo el-b" src="assets/ui/logo.png?v=1.6.1" alt="MONSTER">
+      <img class="entry-logo el-a" src="assets/ui/logo.png?v=1.6.2" alt="BATTLE">
+      <img class="entry-logo el-b" src="assets/ui/logo.png?v=1.6.2" alt="MONSTER">
       <div class="entry-reboot">리부트</div>
       <div class="entry-load"><canvas id="entryHero" width="72" height="72"></canvas><span>LOADING ...</span></div>
     </div>
@@ -351,9 +351,9 @@ window.MK_BUILD = '1.6.1';
   <canvas id="touchFx" class="touch-fx"></canvas>
 </div>
 
-<script src="js/data.v110.js?v=1.6.1"></script>
-<script src="js/data.items.v120.js?v=1.6.1"></script>
-<script src="js/engine.v130.js?v=1.6.1"></script>
-<script src="js/ui.v130.js?v=1.6.1"></script>
+<script src="js/data.v110.js?v=1.6.2"></script>
+<script src="js/data.items.v120.js?v=1.6.2"></script>
+<script src="js/engine.v130.js?v=1.6.2"></script>
+<script src="js/ui.v130.js?v=1.6.2"></script>
 </body>
 </html>

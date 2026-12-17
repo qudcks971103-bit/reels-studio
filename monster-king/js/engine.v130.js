@@ -4578,8 +4578,9 @@ const Battle = {
     if (w) { w.classList.add('capmsg'); const t = $('#popTitle'); if (t) t.textContent = ''; }
   },
 
-  capCleanup(hero) {
+  capCleanup(hero, ball) {
     if (hero && hero.parentNode) hero.remove();
+    if (ball && ball.parentNode) ball.remove();
     document.querySelectorAll('.cap-out-l,.cap-out-r,.cap-slide-l,.cap-target').forEach((n) => {
       n.classList.remove('cap-out-l', 'cap-out-r', 'cap-slide-l', 'cap-target');
     });
@@ -4594,6 +4595,16 @@ const Battle = {
     if (!tgt || !node || !scr) { this.busy = false; return; }
     const others = Array.from(document.querySelectorAll('.mon.enemy')).filter((n) => +n.dataset.i !== ti);
     const allies = Array.from(document.querySelectorAll('.mon.ally'));
+    /* V1.6.2 — 위치는 **연출을 걸기 전에** 잰다. Capture_Hide 가 대상은 −30px, 아군은 +30px 로
+       옴기는 0.3s 트랜지션을 걸기 때문에, 그 뒤에 재면 좌표가 최대 30px 어긋난다(효과가 적 왼쪽에
+       붙어 보이던 원인). */
+    const sr = scr.getBoundingClientRect();
+    const hrRaw = node.getBoundingClientRect();
+    const allyNodes = Array.from(document.querySelectorAll('.b-allies .mon.ally'));
+    const frontA = allyNodes.length ? allyNodes[allyNodes.length - 1] : null;
+    const arRaw = frontA ? frontA.getBoundingClientRect() : null;
+    const hr = { left: hrRaw.left - sr.left, top: hrRaw.top - sr.top, width: hrRaw.width, height: hrRaw.height, bottom: hrRaw.bottom - sr.top };
+    const ar = arRaw ? { left: arRaw.left - sr.left, top: arRaw.top - sr.top, width: arRaw.width, height: arRaw.height, bottom: arRaw.bottom - sr.top } : null;
 
     /* 1) Capture_Hide (state 23) — 다른 몬스터 페이드아웃, 모두 바깥으로 30px (5px×6틱) */
     others.forEach((n) => n.classList.add('cap-out-l'));
@@ -4602,55 +4613,108 @@ const Battle = {
     await wait(300);
     node.classList.remove('cap-slide-l');
 
-    /* 2) Capture_Action_init — 대상 왼쪽 자리, 주인공 h_b_01 등장, 효과음 116 (16_effe2) */
+    /* 2) Capture_Action_init — 대상은 왼쪽, 주인공 h_b_01 은 **아군 진영(오른쪽)**, 효과음 116 (16_effe2)
+       V1.6.2 — 제보 "포획 던질 때 상대편쪽에서 던지고 모션·그래픽이 이상하다" 수정
+         (a) V1.6.1 까지는 투척 프레임의 '볼 도착점(캔버스 x≈15)'을 적 중심에 맞춰 캔버스를 놓았다. 그래서 주인공이
+             적 바로 옆(화면 한가운데 48%)에 서서 적 쪽에서 던지는 것처럼 보였다. 원작 Battle_Capture_Action_init 은
+             주인공을 자기 슬롯(`Battle_objGetPosition(7)`)에 세우므로, 이제 아군 열(오른쪽)에 세운다.
+         (b) 볼은 프레임에 박힌 것을 쓰지 않고(클립 x≥130) 손에서 떼어 적 몸통까지 날린다 — 짧은 제자리 투척이 아니라
+             아군 진영 → 적으로 건너가는 투척이 된다.
+         (c) 스프라이트를 1.38 같은 소수 배율로 그려 픽셀이 뭉개졌다. 기기 픽셀과 1:1 이 되는 **정수 배율**로 그린다. */
     node.classList.add('cap-target');
     Audio2.sfx2('capstart');   /* 원작 Battle_Capture_Action_init → EFC_mdaPlayEFFECT2(116) */
-    const sr = scr.getBoundingClientRect();
-    const hr = node.getBoundingClientRect();
-    const tcx = hr.left - sr.left + hr.width / 2;
-    const tby = hr.bottom - sr.top;
-    const SS = Math.max(1.15, Math.min(2.1, (hr.height * 1.28) / 63));
+    const tcx = hr.left + hr.width / 2;
+    const tcy = hr.top + hr.height * 0.46;
     const HC = MK.hero || {};
     const idleF = ((HC.idle && HC.idle.frames) || []);
     const throwF = ((HC.throw && HC.throw.frames) || []);
+    /* (c) 정수 배율 — K = 백킹 캔버스 배율, SS = 화면 배율(K/dpr) → 기기 픽셀 1:1 로 또렷하게 */
+    const dpr = Math.max(1, Math.min(3, Math.round(window.devicePixelRatio || 1)));
+    const SS0 = Math.max(1.12, Math.min(2.2, (hr.height * 1.26) / 63));
+    const K = Math.max(dpr, Math.round(SS0 * dpr));
+    const SS = K / dpr;
+    /* (a) 주인공 자리 = 아군 열(오른쪽). 발끝은 아군 맨 앞 몬스터의 바닥선에 맞춘다 */
+    const hcx = ar ? (ar.left + ar.width / 2) : (sr.width * 0.69);
+    const hby = ar ? ar.bottom : hr.bottom;
+    const HERO_CX = 167, HERO_FOOT = 58;       /* 204×63 캔버스 안 주인공 몸통 중심·발끝 */
+    const heroLeft = Math.round(hcx - HERO_CX * SS);
+    const heroTop = Math.round(hby - HERO_FOOT * SS);
     const hero = document.createElement('canvas');
     hero.className = 'caphero';
-    hero.width = Math.round(204 * SS); hero.height = Math.round(63 * SS);
-    hero.style.width = hero.width + 'px'; hero.style.height = hero.height + 'px';
-    /* 원작 공통 캔버스: 앵커 기준 x −169..+35, y −7..+56 (204×63). 볼 도착점(프레임13~14) x≈15 에 대상 중심이 오도록 */
-    hero.style.left = Math.round(tcx - 15 * SS) + 'px';
-    hero.style.top = Math.round(tby - 60 * SS) + 'px';
+    hero.width = 204 * K; hero.height = 63 * K;
+    hero.style.width = (204 * K / dpr) + 'px'; hero.style.height = (63 * K / dpr) + 'px';
+    hero.style.left = heroLeft + 'px';
+    hero.style.top = heroTop + 'px';
     scr.appendChild(hero);
     const hg = hero.getContext('2d');
     hg.imageSmoothingEnabled = false;
-    const drawHero = (fr) => {
+    /* 투척 프레임 6~15 에는 빨간 볼이 캔버스 x 1~128 에 박혀 있다 — 주인공만 남기고 잘라낸다 */
+    const drawHero = (fr, clipBall) => {
       if (!fr) return;
       const r = UAR[fr[0]];
       if (!r || !IMG.ui) return;
       hg.clearRect(0, 0, hero.width, hero.height);
-      hg.drawImage(IMG.ui, r[0], r[1], r[2], r[3], fr[1] * SS, fr[2] * SS, fr[3] * SS, fr[4] * SS);
+      hg.save();
+      if (clipBall) { hg.beginPath(); hg.rect(130 * K, 0, 74 * K, hero.height); hg.clip(); }
+      hg.drawImage(IMG.ui, r[0], r[1], r[2], r[3], fr[1] * K, fr[2] * K, fr[3] * K, fr[4] * K);
+      hg.restore();
+    };
+    /* (b) 볼 — 투척 프레임 6 의 볼(ui.webp 702,3402,15×15)을 떼어 따로 날린다 */
+    const BR = [702, 3402, 15, 15];
+    const BK = Math.max(dpr, Math.round(SS0 * dpr * 1.2));
+    const bw = 15 * BK / dpr, bh = 15 * BK / dpr;
+    const ball = document.createElement('canvas');
+    ball.className = 'capball';
+    ball.width = 15 * BK; ball.height = 15 * BK;
+    ball.style.width = bw + 'px'; ball.style.height = bh + 'px';
+    ball.style.display = 'none';
+    scr.appendChild(ball);
+    const bg2 = ball.getContext('2d');
+    bg2.imageSmoothingEnabled = false;
+    bg2.drawImage(IMG.ui, BR[0], BR[1], BR[2], BR[3], 0, 0, 15 * BK, 15 * BK);
+    const putBall = (x, y, a) => {
+      ball.style.display = a > 0.02 ? 'block' : 'none';
+      ball.style.opacity = a;
+      if (a <= 0.02) return;
+      ball.style.left = Math.round(x - bw / 2) + 'px';
+      ball.style.top = Math.round(y - bh / 2) + 'px';
     };
 
     /* 등장 직후 6틱(300ms) 대기 = 주인공 대기 동작(h_b_01 슬롯0, 8프레임) */
     for (let k = 0; k < 6; k++) {
-      drawHero(idleF[k % Math.max(1, idleF.length)]);
+      drawHero(idleF[k % Math.max(1, idleF.length)], false);
       await wait(50);
     }
-    /* 3) 주인공 투척 애니 = h_b_01 슬롯1 16프레임 × 50ms = 800ms */
-    for (let k = 0; k < Math.max(1, throwF.length); k++) {
-      drawHero(throwF[k]);
+    /* 3) 주인공 투척 애니 = h_b_01 슬롯1 16프레임 × 50ms. 6~15 프레임(500ms)에 볼이 손 → 적 몸통까지 날아간다 */
+    const nF = Math.max(1, throwF.length);
+    const relX = heroLeft + 121 * SS;          /* 프레임 6 의 볼 자리 = 손에서 떠나는 지점 */
+    const relY = heroTop + 14 * SS;
+    const dist = Math.hypot(tcx - relX, tcy - relY);
+    const arcH = Math.min(46, Math.max(14, dist * 0.12));
+    for (let k = 0; k < nF; k++) {
+      drawHero(throwF[k], k >= 6);
+      if (k >= 6) {
+        const u = Math.min(1, (k - 6) / Math.max(1, nF - 7));    /* 6 → 0, 마지막 → 1 */
+        const t = 1 - Math.pow(1 - u, 1.6);                       /* 손에서 빠르게, 끝에서 살짝 감속 */
+        putBall(relX + (tcx - relX) * t, relY + (tcy - relY) * t - arcH * 4 * t * (1 - t), 1);
+      }
       await wait(50);
     }
+    putBall(0, 0, 0);
 
     /* 4) Battle_Hero_procNext → Battle_Capture_Action_IsCapture : 볼 1개 소모 + 성공/실패 판정 */
     if (S.items[kind] > 0) S.items[kind]--;
     const ch = this.catchChance(tgt, kind);          /* 원작: 확률 % (정수) */
     const success = Math.floor(Math.random() * 1000) < ch * 10;   /* rand()%1000 < 확률×10 */
 
-    /* Param_atkEFFECT(target.x + 36, target.y + 4, 방향 1, 슬롯 37/38, 0) — 효과는 대상의 주인공 쪽(오른쪽)에 붙는다 */
-    const fxX = Math.round(tcx + hr.width * 0.34);
-    const fxY = Math.round(hr.top - sr.top + hr.height * 0.48);
-    const fsz = 172;
+    /* Param_atkEFFECT(target.x, target.y, 방향 1, 슬롯 37/38) — 효과는 **대상 몸통 중심**에 붙인다.
+       V1.6.2 — V1.6.1 은 대상의 오른쪽(+34%)·아래에 붙여 효과가 적 몸통을 벗어나 있었고,
+       크기 172 를 고정해 무대 아래(메시지 창)에서 잘려 보였다. 몸통 중심에 놓고 무대 안에 들어가는 크기로 줄인다. */
+    const fxX = Math.round(tcx);
+    const fxY = Math.round(hr.top + hr.height * 0.46);
+    const stEl = document.querySelector('.b-stage');
+    const room = stEl ? (stEl.getBoundingClientRect().bottom - sr.top - fxY - 3) : 90;
+    const fsz = Math.round(Math.max(118, Math.min(172, room * 2)));
 
     if (success) {
       FX.playAt(fxX, fxY, 'capok', fsz);          // b_effect 슬롯37 (31프레임)
@@ -4669,7 +4733,7 @@ const Battle = {
       this.render(false);
       await wait((31 - 21) * 50);                 // 프레임31 = 1.55s
       this.capMsg('포획 성공', () => {
-        this.capCleanup(hero);
+        this.capCleanup(hero, ball);
         this.finish(0);                           // 다음 턴 — 남은 적이 없으면 end(true)
       });
     } else {
@@ -4685,7 +4749,7 @@ const Battle = {
       if (escaped) {
         tgt.hp = 0; tgt.fled = 1;
         this.capMsg('몬스터가 포획중 도망갔습니다', () => {
-          this.capCleanup(hero);
+          this.capCleanup(hero, ball);
           this.finish(0);
         });
         return;
@@ -4694,7 +4758,7 @@ const Battle = {
       if (tnode) tnode.style.visibility = '';     // +0x216=5 로 재등장
       await wait(50);                             // 프레임28
       this.capMsg('포획 실패', () => {
-        this.capCleanup(hero);
+        this.capCleanup(hero, ball);
         this.finish(0);
       });
     }
